@@ -55,6 +55,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import pl.ktotaniej.data.BiedronkaFlyers
+import pl.ktotaniej.data.FlyerPages
+import pl.ktotaniej.data.StoreFlyer
 import pl.ktotaniej.R
 import pl.ktotaniej.data.LidlParser
 import pl.ktotaniej.data.PromoType
@@ -82,7 +91,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
-private enum class FlyerTab { TODAY, SOON, MINE }
+private enum class FlyerTab { TODAY, SOON, FLYERS, MINE }
 
 /** Kolejność kategorii jak na stronie sklepu; bez kategorii – na końcu. */
 private val categoryOrder = LidlParser.FOOD_CATEGORIES
@@ -104,7 +113,12 @@ private fun categoryName(slug: String?): String = when (slug) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FlyersScreen(onAdd: () -> Unit, onEdit: (String) -> Unit, onOpen: (String) -> Unit) {
+fun FlyersScreen(
+    onAdd: () -> Unit,
+    onEdit: (String) -> Unit,
+    onOpen: (String) -> Unit,
+    onOpenFlyer: (url: String, title: String, storeId: String?, from: String?) -> Unit,
+) {
     val repo = LocalRepo.current
     val data by repo.data.collectAsStateWithLifecycle()
     val web by repo.web.collectAsStateWithLifecycle()
@@ -123,6 +137,7 @@ fun FlyersScreen(onAdd: () -> Unit, onEdit: (String) -> Unit, onOpen: (String) -
     val soonOffers = remember(web, today) {
         web.all.filter { it.isUpcoming(today) }.sortedWith(compareBy<WebOffer> { it.validFrom }.thenBy { categoryIndex(it) }.thenBy { it.name })
     }
+    val storeFlyers = remember(web, today) { BiedronkaFlyers.relevant(web.flyers, today) }
     val mine = data.userPrices
         .filter { !onlyCurrent || !it.isExpired(today) }
         .sortedWith(compareBy<UserPrice> { it.isExpired(today) }.thenByDescending { it.createdAt }.thenBy { it.productName })
@@ -174,6 +189,11 @@ fun FlyersScreen(onAdd: () -> Unit, onEdit: (String) -> Unit, onOpen: (String) -
                         label = { Text(stringResource(R.string.tab_soon) + countSuffix(soonOffers.size)) },
                     )
                     FilterChip(
+                        selected = tab == FlyerTab.FLYERS,
+                        onClick = { tab = FlyerTab.FLYERS },
+                        label = { Text(stringResource(R.string.tab_flyers) + countSuffix(storeFlyers.size)) },
+                    )
+                    FilterChip(
                         selected = tab == FlyerTab.MINE,
                         onClick = { tab = FlyerTab.MINE },
                         label = { Text(stringResource(R.string.tab_mine) + countSuffix(data.userPrices.count { !it.isExpired(today) })) },
@@ -210,6 +230,49 @@ fun FlyersScreen(onAdd: () -> Unit, onEdit: (String) -> Unit, onOpen: (String) -
                         items(list, key = { it.id }) { o -> WebOfferRow(o, today, onClick = { onOpen(o.id) }) }
                     }
                     item { InfoCard(stringResource(R.string.web_info), Modifier.padding(top = 8.dp)) }
+                }
+                FlyerTab.FLYERS -> {
+                    item { InfoCard(stringResource(R.string.flyers_browse_info)) }
+                    repo.flyerStoreIds.forEach { id ->
+                        val store = Stores.byId(id) ?: return@forEach
+                        val list = storeFlyers.filter { it.storeId == id }
+                        item(key = "fl-head-$id") {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                                StoreBadge(store)
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.flyers_of_store, store.name), style = MaterialTheme.typography.titleSmall)
+                            }
+                        }
+                        val feed = web.feeds[id]
+                        if (list.isEmpty()) item(key = "fl-status-$id") { FeedStatus(id, feed, refreshing) }
+                        items(list.chunked(2), key = { row -> "fl-" + row.first().id }) { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                row.forEach { f ->
+                                    FlyerCard(f, today, Modifier.weight(1f)) { onOpenFlyer(f.url, f.title, f.storeId, f.validFrom) }
+                                }
+                                if (row.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    item(key = "fl-other") { SectionTitle(stringResource(R.string.flyers_other_stores), Modifier.padding(top = 8.dp)) }
+                    FlyerPages.byStore.filterKeys { it !in repo.flyerStoreIds }.forEach { (id, url) ->
+                        val store = Stores.byId(id) ?: return@forEach
+                        item(key = "fl-page-$id") {
+                            val title = stringResource(R.string.flyers_of_store, store.name)
+                            Card(
+                                Modifier.fillMaxWidth().clickable { onOpenFlyer(url, title, id, null) },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                            ) {
+                                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    StoreBadge(store)
+                                    Spacer(Modifier.width(10.dp))
+                                    Text(title, modifier = Modifier.weight(1f))
+                                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                            }
+                        }
+                    }
                 }
                 FlyerTab.MINE -> {
                     item { InfoCard(stringResource(R.string.flyers_info)) }
@@ -292,6 +355,36 @@ private fun FeedStatus(storeId: String, feed: StoreFeed?, refreshing: Boolean) {
             style = MaterialTheme.typography.labelMedium,
             color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/** Okładka gazetki: obrazek ze strony sklepu, tytuł i data początku. */
+@Composable
+private fun FlyerCard(f: StoreFlyer, today: LocalDate, modifier: Modifier, onClick: () -> Unit) {
+    val colors = LocalPriceColors.current
+    Card(
+        modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+    ) {
+        Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
+            Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (f.coverUrl != null) {
+                AsyncImage(model = f.coverUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+            }
+        }
+        Column(Modifier.padding(8.dp)) {
+            Text(f.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
+            f.validFromDate()?.let { from ->
+                val upcoming = from.isAfter(today)
+                Text(
+                    stringResource(R.string.valid_from, Fmt.date(from, today)),
+                    style = MaterialTheme.typography.labelSmall,
+                    fontWeight = if (upcoming) FontWeight.Bold else FontWeight.Normal,
+                    color = if (upcoming) colors.promoFg else MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
     }
 }
 

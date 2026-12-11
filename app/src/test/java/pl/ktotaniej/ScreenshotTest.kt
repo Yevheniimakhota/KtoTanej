@@ -40,6 +40,9 @@ import org.robolectric.annotation.GraphicsMode
 import pl.ktotaniej.data.AppData
 import pl.ktotaniej.data.CompareItem
 import pl.ktotaniej.data.LocalStore
+import pl.ktotaniej.data.StoreFlyer
+import pl.ktotaniej.data.FlyerProvider
+import pl.ktotaniej.data.BiedronkaFlyers
 import pl.ktotaniej.data.WebOffersStore
 import pl.ktotaniej.data.WebOffer
 import pl.ktotaniej.data.OfferProvider
@@ -157,6 +160,27 @@ class ScreenshotTest {
         }
     }
 
+    /** Lista gazetek Biedronki z prawdziwej strony, daty przesunięte na dziś, bez okładek (bez internetu). */
+    private fun fixtureFlyers() = object : FlyerProvider {
+        override val storeId = "biedronka"
+        override suspend fun fetchFlyers(previous: List<StoreFlyer>): List<StoreFlyer> {
+            val shift = ChronoUnit.DAYS.between(LocalDate.of(2026, 12, 11), today)
+            val titles = mapOf(
+                "biedronka:j3y7aw8iu" to "Tani weekend od 11.12",
+                "biedronka:j3yld2hsa" to "Codziennie niskie ceny P - oferta od 10.12",
+                "biedronka:j3vsmq7wz" to "Festiwal wędlin - od 8.12",
+                "biedronka:1wsdocgzt" to "Festiwal nabiału - od 8.12",
+            )
+            return BiedronkaFlyers.parseList(res("biedronka_gazetki.html"), LocalDate.of(2026, 12, 11)).map {
+                it.copy(
+                    title = titles[it.id] ?: it.title,
+                    coverUrl = null,
+                    validFrom = it.validFrom?.let { d -> LocalDate.parse(d).plusDays(shift).toString() },
+                )
+            }
+        }
+    }
+
     /** Przykładowe „zdjęcie” zrobione przez użytkownika: kostka masła. */
     private fun butterPhoto(): Bitmap {
         val bmp = Bitmap.createBitmap(600, 600, Bitmap.Config.ARGB_8888)
@@ -182,7 +206,7 @@ class ScreenshotTest {
         File(dir, "images").apply { mkdirs() }.resolve("p_maslo.jpg").outputStream().use {
             butterPhoto().compress(Bitmap.CompressFormat.JPEG, 90, it)
         }
-        val web = WebOffersStore(File(dir, "offers.json"), listOf(fixtureOffers()))
+        val web = WebOffersStore(File(dir, "offers.json"), listOf(fixtureOffers()), flyerProviders = listOf(fixtureFlyers()))
         val repo = Repository(OpenPricesApi(fakeClient()), LocalStore(file, CoroutineScope(Dispatchers.IO)), web)
         compose.setContent {
             KtoTaniejTheme {
@@ -239,6 +263,10 @@ class ScreenshotTest {
         compose.onNodeWithText("Wkrótce", substring = true).performClick()
         waitText("DESKA SERÓW Ser gran reserva")
         shot("10_offers_soon_pl")
+
+        compose.onAllNodesWithText("Gazetki (", substring = true).onFirst().performClick()
+        waitText("Tani weekend od 11.12")
+        shot("19_flyers_list_pl")
 
         compose.onAllNodesWithText("Moje ceny", substring = true).onFirst().performClick()
         waitText("Aktualne")

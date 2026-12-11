@@ -6,6 +6,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import pl.ktotaniej.data.BiedronkaFlyerProvider
 import pl.ktotaniej.data.LidlProvider
 import pl.ktotaniej.data.LocalStore
 import pl.ktotaniej.data.OpenPricesApi
@@ -32,7 +33,11 @@ class App : Application() {
             }
             .build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val web = WebOffersStore(File(filesDir, "offers.json"), listOf(LidlProvider(client)))
+        val web = WebOffersStore(
+            File(filesDir, "offers.json"),
+            providers = listOf(LidlProvider(client)),
+            flyerProviders = listOf(BiedronkaFlyerProvider(client)),
+        )
         repo = Repository(OpenPricesApi(client), LocalStore(File(filesDir, "data.json"), scope), web)
         scope.launch(Dispatchers.IO) { runCatching { repo.cleanupImages() } }
         // promocje odświeżamy też przy każdym powrocie do aplikacji (AppRoot)

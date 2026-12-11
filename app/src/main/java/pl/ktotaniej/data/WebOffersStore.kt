@@ -76,6 +76,7 @@ class WebOffersStore(
     private val providers: List<OfferProvider>,
     private val clock: () -> Long = System::currentTimeMillis,
     private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val flyerProviders: List<FlyerProvider> = emptyList(),
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
     private val mutex = Mutex()
@@ -86,7 +87,13 @@ class WebOffersStore(
     private val _refreshing = MutableStateFlow(false)
     val refreshing: StateFlow<Boolean> = _refreshing.asStateFlow()
 
+    /** Sieci z ofertami pobieranymi jako dane. */
     val storeIds: List<String> get() = providers.map { it.storeId }
+
+    /** Sieci z listą gazetek do obejrzenia. */
+    val flyerStoreIds: List<String> get() = flyerProviders.map { it.storeId }
+
+    private val allStoreIds: List<String> get() = (storeIds + flyerStoreIds).distinct()
 
     private fun load(): WebOffersFile = try {
         if (file.exists()) json.decodeFromString(WebOffersFile.serializer(), file.readText()) else WebOffersFile()
@@ -105,26 +112,32 @@ class WebOffersStore(
 
     /** Zwraca liczbę sieci, których nie udało się odświeżyć. */
     suspend fun refresh(force: Boolean): Int = mutex.withLock {
-        val todo = providers.filter { force || needsRefresh(it.storeId) }
+        val todo = allStoreIds.filter { force || needsRefresh(it) }
         if (todo.isEmpty()) return 0
         _refreshing.value = true
         var errors = 0
         try {
-            for (provider in todo) {
+            for (storeId in todo) {
                 val now = clock()
-                val old = _offers.value.feeds[provider.storeId]
+                val old = _offers.value.feeds[storeId]
                 val feed = try {
-                    StoreFeed(provider.storeId, fetchedAt = now, offers = provider.fetch(), lastAttempt = now)
+                    StoreFeed(
+                        storeId,
+                        fetchedAt = now,
+                        offers = providers.firstOrNull { it.storeId == storeId }?.fetch().orEmpty(),
+                        flyers = flyerProviders.firstOrNull { it.storeId == storeId }?.fetchFlyers(old?.flyers.orEmpty()).orEmpty(),
+                        lastAttempt = now,
+                    )
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
                     errors++
-                    (old ?: StoreFeed(provider.storeId)).copy(
+                    (old ?: StoreFeed(storeId)).copy(
                         error = e.message ?: e.javaClass.simpleName,
                         lastAttempt = now,
                     )
                 }
-                _offers.value = WebOffers(_offers.value.feeds + (provider.storeId to feed))
+                _offers.value = WebOffers(_offers.value.feeds + (storeId to feed))
                 save()
             }
         } finally {

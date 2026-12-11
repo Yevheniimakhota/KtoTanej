@@ -52,6 +52,7 @@ import pl.ktotaniej.ui.components.LocalUserImages
 import pl.ktotaniej.ui.components.UserImages
 import pl.ktotaniej.ui.screens.AddPriceScreen
 import pl.ktotaniej.ui.screens.CompareScreen
+import pl.ktotaniej.ui.screens.FlyerViewerScreen
 import pl.ktotaniej.ui.screens.FlyersScreen
 import pl.ktotaniej.ui.screens.ProductScreen
 import pl.ktotaniej.ui.screens.ScanScreen
@@ -84,14 +85,20 @@ private val tabs = listOf(
 
 object Routes {
     fun product(key: String) = "product/" + Uri.encode(key)
-    fun addPrice(key: String? = null, id: String? = null, store: String? = null): String {
+    fun addPrice(key: String? = null, id: String? = null, store: String? = null, image: String? = null, from: String? = null): String {
         val params = listOfNotNull(
             key?.let { "key=" + Uri.encode(it) },
             id?.let { "id=" + Uri.encode(it) },
             store?.let { "store=" + Uri.encode(it) },
+            image?.let { "image=" + Uri.encode(it) },
+            from?.let { "from=" + Uri.encode(it) },
         )
         return "addprice" + if (params.isEmpty()) "" else "?" + params.joinToString("&")
     }
+
+    fun flyer(url: String, title: String, store: String?, from: String?): String =
+        "flyer?url=" + Uri.encode(url) + "&title=" + Uri.encode(title) +
+            (store?.let { "&store=" + Uri.encode(it) } ?: "") + (from?.let { "&from=" + Uri.encode(it) } ?: "")
     const val SCAN_PICK = "scan?pick=true"
 }
 
@@ -194,6 +201,7 @@ fun AppRoot() {
                         onAdd = { nav.navigate(Routes.addPrice()) },
                         onEdit = { nav.navigate(Routes.addPrice(id = it)) },
                         onOpen = { nav.navigate(Routes.product(it)) },
+                        onOpenFlyer = { url, title, store, from -> nav.navigate(Routes.flyer(url, title, store, from)) },
                     )
                 }
                 composable("stores") { StoresScreen() }
@@ -210,11 +218,32 @@ fun AppRoot() {
                     )
                 }
                 composable(
-                    "addprice?key={key}&id={id}&store={store}",
+                    "flyer?url={url}&title={title}&store={store}&from={from}",
+                    arguments = listOf(
+                        navArgument("url") { type = NavType.StringType; defaultValue = "" },
+                        navArgument("title") { type = NavType.StringType; defaultValue = "" },
+                        navArgument("store") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        navArgument("from") { type = NavType.StringType; nullable = true; defaultValue = null },
+                    ),
+                ) { entry ->
+                    val args = entry.arguments
+                    FlyerViewerScreen(
+                        url = args?.getString("url").orEmpty(),
+                        title = args?.getString("title").orEmpty(),
+                        onBack = { nav.popBackStack() },
+                        onCaptured = { image ->
+                            nav.navigate(Routes.addPrice(store = args?.getString("store"), image = image, from = args?.getString("from")))
+                        },
+                    )
+                }
+                composable(
+                    "addprice?key={key}&id={id}&store={store}&image={image}&from={from}",
                     arguments = listOf(
                         navArgument("key") { type = NavType.StringType; nullable = true; defaultValue = null },
                         navArgument("id") { type = NavType.StringType; nullable = true; defaultValue = null },
                         navArgument("store") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        navArgument("image") { type = NavType.StringType; nullable = true; defaultValue = null },
+                        navArgument("from") { type = NavType.StringType; nullable = true; defaultValue = null },
                     ),
                 ) { entry ->
                     val scanned by entry.savedStateHandle.getStateFlow<String?>(SCANNED_CODE, null).collectAsStateWithLifecycle()
@@ -222,6 +251,8 @@ fun AppRoot() {
                         productKey = entry.arguments?.getString("key"),
                         editId = entry.arguments?.getString("id"),
                         presetStore = entry.arguments?.getString("store"),
+                        imageUri = entry.arguments?.getString("image"),
+                        flyerFrom = entry.arguments?.getString("from"),
                         scannedCode = scanned,
                         onScannedConsumed = { entry.savedStateHandle[SCANNED_CODE] = null },
                         onScan = { nav.navigate(Routes.SCAN_PICK) },

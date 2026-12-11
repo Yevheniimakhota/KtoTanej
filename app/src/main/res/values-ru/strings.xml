@@ -191,7 +191,7 @@
     <string name="web_error_old">Не удалось обновить (%1$s). Показаны предложения, загруженные %2$s.</string>
     <string name="web_error_none">Не удалось загрузить акции (%1$s). Проверьте подключение к интернету.</string>
     <string name="web_refreshed">Акции обновлены</string>
-    <string name="web_info">Акции Lidl загружаются автоматически с lidl.pl несколько раз в день. Они учитываются только в те дни, когда действуют в магазинах, а после окончания акции сравнивается обычная цена. Biedronka, Kaufland и другие сети не публикуют предложения в открытом виде – их цены можно добавить во вкладке «Мои цены», например по фото газетки.</string>
+    <string name="web_info">Акции Lidl загружаются автоматически с lidl.pl несколько раз в день. Они учитываются только в те дни, когда действуют в магазинах, а после окончания акции сравнивается обычная цена. Biedronka и другие сети не публикуют предложения в виде данных – их газетки можно открыть во вкладке «Газетки» и считать оттуда цены одним нажатием.</string>
     <string name="web_empty_today">Нет действующих акций. Обновите или загляните позже.</string>
     <string name="web_empty_soon">Нет анонсированных акций.</string>
     <string name="web_other_category">Другое</string>
@@ -205,4 +205,12 @@
     <string name="cat_sweets">Сладости и снеки</string>
     <string name="cat_drinks">Напитки</string>
     <string name="cat_frozen">Замороженные продукты</string>
+    <string name="tab_flyers">Газетки</string>
+    <string name="flyers_of_store">Газетки %1$s</string>
+    <string name="flyers_other_stores">Газетки других сетей</string>
+    <string name="flyers_browse_info">Газетка открывается как на сайте магазина. Пролистайте до товара (можно увеличить пальцами) и нажмите «Считать цены» – отметьте цену, и она сохранится в «Моих ценах» с датами газетки.</string>
+    <string name="flyer_read_prices">Считать цены</string>
+    <string name="flyer_viewer_hint">Откройте на экране товар с ценой и нажмите «Считать цены».</string>
+    <string name="open_in_browser">Открыть в браузере</string>
+    <string name="default_valid_to">Без даты окончания акция из газетки будет учитываться до %1$s.</string>
 </resources>

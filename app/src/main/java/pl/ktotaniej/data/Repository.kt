@@ -25,6 +25,7 @@ class Repository(
     val web: StateFlow<WebOffers> = webStore?.offers ?: MutableStateFlow(WebOffers.EMPTY)
     val webRefreshing: StateFlow<Boolean> = webStore?.refreshing ?: MutableStateFlow(false)
     val webStoreIds: List<String> get() = webStore?.storeIds.orEmpty()
+    val flyerStoreIds: List<String> get() = webStore?.flyerStoreIds.orEmpty()
 
     /** Pobiera promocje, jeśli są z poprzedniego dnia lub starsze niż kilka godzin ([force] – zawsze). */
     suspend fun refreshWebOffers(force: Boolean = false): Int = webStore?.refresh(force) ?: 0

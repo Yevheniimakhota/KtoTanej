@@ -157,6 +157,12 @@ class AddPriceViewModel(
     private var product: Product? = null
     private var fullTextParse: FlyerParse? = null
 
+    /** Data początku gazetki otwartej w aplikacji – gdy na stronie nie ma dat. */
+    var flyerFrom: LocalDate? = null
+
+    /** Zrzut gazetki przekazany z przeglądarki gazetek – rozpoznajemy go tylko raz. */
+    var initialImageHandled = false
+
     val isEdit get() = editingId != null
 
     init {
@@ -220,7 +226,7 @@ class AddPriceViewModel(
                     val whole = FlyerParser.parse(r.fullText)
                     fullTextParse = whole
                     if (storeId == null) whole.storeId?.let { storeId = it }
-                    if (validFrom == null) validFrom = whole.validFrom
+                    if (validFrom == null) validFrom = whole.validFrom ?: flyerFrom
                     if (validTo == null) validTo = whole.validTo
                     // jeśli tekstu jest mało (np. zdjęcie jednej cenówki) – od razu wszystko
                     if (r.blocks.size <= 4) {
@@ -304,6 +310,10 @@ class AddPriceViewModel(
         return Product(key = key, name = name, imageUrl = known?.imageUrl)
     }
 
+    /** Koniec promocji z gazetki, gdy nie podano daty: 7 dni od początku (gazetki są tygodniowe). */
+    fun defaultValidTo(promo: Promo = buildPromo()): LocalDate? =
+        if (source == OfferSource.FLYER && promo.isPromo && validTo == null) (validFrom ?: LocalDate.now()).plusDays(6) else null
+
     /** Zapisuje cenę i zwraca klucz produktu albo null, gdy formularz ma błędy. */
     fun save(): String? {
         val p = Fmt.parsePrice(price)
@@ -316,6 +326,9 @@ class AddPriceViewModel(
         }
         if (error != null) return null
         val key = currentKey()
+        val promo = buildPromo()
+        // promocja z gazetki bez daty końca nie może obowiązywać miesiącami – liczymy ją tydzień
+        val end = validTo ?: defaultValidTo(promo)
         repo.saveUserPrice(
             UserPrice(
                 id = editingId ?: repo.newId(),
@@ -327,10 +340,10 @@ class AddPriceViewModel(
                 storeId = storeId!!,
                 price = p!!,
                 regularPrice = Fmt.parsePrice(regular)?.takeIf { it != p },
-                promo = buildPromo(),
+                promo = promo,
                 perKg = perKg,
                 validFrom = validFrom?.toString(),
-                validTo = validTo?.toString(),
+                validTo = end?.toString(),
                 source = source,
                 createdAt = createdAt ?: LocalDate.now().toString(),
             ),
@@ -345,6 +358,8 @@ fun AddPriceScreen(
     productKey: String?,
     editId: String?,
     presetStore: String?,
+    imageUri: String? = null,
+    flyerFrom: String? = null,
     scannedCode: String?,
     onScannedConsumed: () -> Unit,
     onScan: () -> Unit,
@@ -385,6 +400,15 @@ fun AddPriceScreen(
             onDismiss = { cropSource = null },
             onDone = { vm.pendingImage = it; cropSource = null },
         )
+    }
+
+    LaunchedEffect(imageUri) {
+        if (imageUri != null && !vm.initialImageHandled) {
+            vm.initialImageHandled = true
+            vm.flyerFrom = flyerFrom?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+            vm.source = OfferSource.FLYER
+            vm.runOcr(context, Uri.parse(imageUri))
+        }
     }
 
     LaunchedEffect(scannedCode) {
@@ -537,6 +561,13 @@ fun AddPriceScreen(
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 DateField(stringResource(R.string.field_valid_from), vm.validFrom, Modifier.weight(1f)) { vm.validFrom = it }
                 DateField(stringResource(R.string.field_valid_to), vm.validTo, Modifier.weight(1f)) { vm.validTo = it }
+            }
+            vm.defaultValidTo()?.let {
+                Text(
+                    stringResource(R.string.default_valid_to, Fmt.date(it)),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
 
             Text(stringResource(R.string.field_source), style = MaterialTheme.typography.labelLarge)

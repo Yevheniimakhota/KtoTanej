@@ -197,7 +197,7 @@
     <string name="web_error_old">Nie udało się odświeżyć (%1$s). Pokazujemy oferty pobrane %2$s.</string>
     <string name="web_error_none">Nie udało się pobrać promocji (%1$s). Sprawdź połączenie z internetem.</string>
     <string name="web_refreshed">Promocje zaktualizowane</string>
-    <string name="web_info">Promocje Lidla pobieramy automatycznie z lidl.pl kilka razy dziennie. Liczymy je tylko w dniach, w których obowiązują w sklepach, a po promocji porównujemy cenę regularną. Biedronka, Kaufland i inne sieci nie publikują ofert w otwartej formie – ich ceny dodasz w zakładce „Moje ceny”, np. zdjęciem gazetki.</string>
+    <string name="web_info">Promocje Lidla pobieramy automatycznie z lidl.pl kilka razy dziennie. Liczymy je tylko w dniach, w których obowiązują w sklepach, a po promocji porównujemy cenę regularną. Biedronka i inne sieci nie publikują ofert jako danych – ich gazetki otworzysz w zakładce „Gazetki” i odczytasz z nich ceny jednym dotknięciem.</string>
     <string name="web_empty_today">Brak aktualnych promocji. Odśwież albo zajrzyj później.</string>
     <string name="web_empty_soon">Brak zapowiedzianych promocji.</string>
     <string name="web_other_category">Pozostałe</string>
@@ -211,4 +211,12 @@
     <string name="cat_sweets">Słodycze i przekąski</string>
     <string name="cat_drinks">Napoje</string>
     <string name="cat_frozen">Mrożonki</string>
+    <string name="tab_flyers">Gazetki</string>
+    <string name="flyers_of_store">Gazetki %1$s</string>
+    <string name="flyers_other_stores">Gazetki innych sieci</string>
+    <string name="flyers_browse_info">Gazetka otwiera się jak na stronie sklepu. Przewiń do produktu (możesz powiększyć palcami) i naciśnij „Odczytaj ceny” – zaznacz cenę, a zapiszemy ją w „Moich cenach” z datami gazetki.</string>
+    <string name="flyer_read_prices">Odczytaj ceny</string>
+    <string name="flyer_viewer_hint">Pokaż na ekranie produkt z ceną i naciśnij „Odczytaj ceny”.</string>
+    <string name="open_in_browser">Otwórz w przeglądarce</string>
+    <string name="default_valid_to">Bez daty końca promocja z gazetki będzie liczona do %1$s.</string>
 </resources>
