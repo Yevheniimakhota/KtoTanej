@@ -1,0 +1,170 @@
+{
+ "version": 1,
+ "generatedAt": 1796999378091,
+ "stores": {
+  "dino": {
+   "fetchedAt": 1796999375968,
+   "offers": [
+    {
+     "id": "web:dino:380-1630854",
+     "storeId": "dino",
+     "name": "Woda niegaz. witamin wit+min 20% soku Oshee 0,555l",
+     "price": 2.89,
+     "packaging": "0,555 l",
+     "imageUrl": "https://api.marketdino.pl/media/filer_public/3b/4a/3b4a433e-5f87-477c-b28f-5f04468719c7/5901783950320.png",
+     "url": "https://marketdino.pl/produkt/woda-niegaz-witamin-witmin-20-soku-oshee-0555l",
+     "category": "napoje",
+     "regularPrice": 3.79,
+     "promo": {
+      "type": "MULTI_BUY",
+      "qty": 3
+     },
+     "validFrom": "2026-12-09",
+     "validTo": "2026-12-15",
+     "note": "Gazetka: Gazetka 50 / 2026, str. 4",
+     "ean": "5901783950320"
+    },
+    {
+     "id": "web:dino:380-912539",
+     "storeId": "dino",
+     "name": "Ser mascarpone Mlekoma 250g",
+     "price": 6.99,
+     "packaging": "250 g",
+     "imageUrl": "https://api.marketdino.pl/media/filer_public/82/37/8237d913-6852-4dfa-81b7-86c6db0363f3/5903240806607.png",
+     "url": "https://marketdino.pl/produkt/ser-mascarpone-250g",
+     "category": "sery-nabial-i-jaja",
+     "regularPrice": 6.99,
+     "promo": {
+      "type": "BUY_GET",
+      "qty": 2,
+      "free": 1
+     },
+     "validFrom": "2026-12-09",
+     "validTo": "2026-12-15",
+     "note": "Gazetka: Gazetka 50 / 2026, str. 62",
+     "ean": "5903240806607"
+    },
+    {
+     "id": "web:dino:382-319456",
+     "storeId": "dino",
+     "name": "Masło ekstra 82% Polskie 200g",
+     "price": 4.49,
+     "packaging": "200 g",
+     "imageUrl": "https://api.marketdino.pl/media/filer_public/cf/6e/cf6e7a29-17a5-4913-b5b3-d9781b5780af/5900512300108.png",
+     "url": "https://marketdino.pl/produkt/maslo-ekstra-polskie-200g",
+     "category": "sery-nabial-i-jaja",
+     "regularPrice": 5.99,
+     "promo": {
+      "type": "MULTI_BUY",
+      "qty": 2
+     },
+     "validFrom": "2026-12-11",
+     "validTo": "2026-12-13",
+     "note": "Gazetka: Weekendowe okazje, str. 1",
+     "ean": "5900512300108"
+    }
+   ],
+   "flyers": [
+    {
+     "id": "dino:382",
+     "storeId": "dino",
+     "title": "Weekendowe okazje",
+     "url": "https://marketdino.pl/gazetki/lista/standard",
+     "coverUrl": "https://api.marketdino.pl/media/pdf/promo_news_pages/dino_week_v6piatek_page_1_SeTWFw3.webp",
+     "validFrom": "2026-12-11",
+     "validTo": "2026-12-13"
+    },
+    {
+     "id": "dino:380",
+     "storeId": "dino",
+     "title": "Gazetka 50 / 2026",
+     "url": "https://marketdino.pl/gazetki/lista/standard",
+     "coverUrl": "https://api.marketdino.pl/media/pdf/promo_news_pages/page_380_1_38b56c84_FI98hU4.webp",
+     "validFrom": "2026-12-09",
+     "validTo": "2026-12-15"
+    }
+   ]
+  },
+  "aldi": {
+   "fetchedAt": 1796999378091,
+   "offers": [
+    {
+     "id": "web:aldi:62060000-2026-12-07",
+     "storeId": "aldi",
+     "name": "Kaki",
+     "price": 1.99,
+     "imageUrl": "https://prd.an-pcm.com/dam/products/08_fruits-vegetables/08-58_fruits/08-58-07_exotic-fruits/pl/62060000/0/62060000-0-1-KAKI_SZT.png",
+     "url": "https://www.aldi.pl/produkt-szczegoly/kaki-62060000.html",
+     "category": "owoce-i-warzywa",
+     "regularPrice": 4.99,
+     "promo": {
+      "type": "MULTI_BUY",
+      "qty": 2
+     },
+     "validFrom": "2026-12-07",
+     "validTo": "2026-12-13"
+    },
+    {
+     "id": "web:aldi:41980001-2026-12-07",
+     "storeId": "aldi",
+     "name": "WESOŁY KURNIK Jaja ściółkowe L",
+     "price": 11.49,
+     "packaging": "10 szt.",
+     "imageUrl": "https://prd.an-pcm.com/dam/products/04_dairy/04-55_eggs/04-55-01_fresh-eggs/pl/41980001/0/41980001-0-1-JAJA_%C5%9ACI%C3%93%C5%81KOWE_10L_WESO%C5%81Y_KURNIK.png",
+     "url": "https://www.aldi.pl/produkt-szczegoly/jaja-sciolkowe-l-41980001.html",
+     "category": "sery-nabial-i-jaja",
+     "regularPrice": 11.49,
+     "promo": {
+      "type": "NTH_DISCOUNT",
+      "qty": 2,
+      "percent": 50
+     },
+     "validFrom": "2026-12-07",
+     "validTo": "2026-12-13"
+    },
+    {
+     "id": "web:aldi:61690000-2026-12-07",
+     "storeId": "aldi",
+     "name": "Pomidory mięsiste",
+     "price": 9.99,
+     "imageUrl": "https://prd.an-pcm.com/dam/products/08_fruits-vegetables/08-38_vegetables/08-38-03_tomatoes/pl/61690000/0/61690000-0-2-POMIDOR_MI%C4%98SISTY_KG.png",
+     "url": "https://www.aldi.pl/produkt-szczegoly/pomidory-miesiste-61690000.html",
+     "category": "owoce-i-warzywa",
+     "regularPrice": 15.99,
+     "promo": {
+      "type": "DISCOUNT"
+     },
+     "perKg": true,
+     "validFrom": "2026-12-07",
+     "validTo": "2026-12-13"
+    },
+    {
+     "id": "web:aldi:3280001-2026-12-12",
+     "storeId": "aldi",
+     "name": "LAY'S Chipsy zielona cebulka",
+     "price": 7.99,
+     "packaging": "130 g",
+     "imageUrl": "https://prd.an-pcm.com/dam/products/11_snacking/11-86_chips-snacks/11-86-01_chips/pl/3280001/0/3280001-0-1-LAYS_CHIPSY_ZIEL.CEBULKA_130G.png",
+     "url": "https://www.aldi.pl/produkt-szczegoly/chipsy-zielona-cebulka-3280001.html",
+     "category": "slodycze-i-przekaski",
+     "regularPrice": 7.99,
+     "promo": {
+      "type": "BUY_GET",
+      "qty": 2,
+      "free": 2
+     },
+     "validFrom": "2026-12-12",
+     "validTo": "2026-12-13",
+     "note": "Limit: 8 szt. na klienta"
+    }
+   ],
+   "flyers": []
+  },
+  "netto": {
+   "fetchedAt": 0,
+   "offers": [],
+   "flyers": [],
+   "error": "HTTPError: HTTP Error 403: Forbidden"
+  }
+ }
+}

@@ -42,6 +42,14 @@ import pl.ktotaniej.data.CompareItem
 import pl.ktotaniej.data.LocalStore
 import pl.ktotaniej.data.StoreFlyer
 import pl.ktotaniej.data.FlyerProvider
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasScrollToNodeAction
+import pl.ktotaniej.data.OfferFeedClient
+import pl.ktotaniej.data.FeedOfferProvider
+import pl.ktotaniej.data.FeedFlyerProvider
 import pl.ktotaniej.data.BiedronkaFlyers
 import pl.ktotaniej.data.WebOffersStore
 import pl.ktotaniej.data.WebOffer
@@ -181,6 +189,15 @@ class ScreenshotTest {
         }
     }
 
+    /** Plik ofert Dino i Aldi (fragment prawdziwego z 11.12.2026), daty przesunięte na dziś, bez zdjęć. */
+    private val fixtureFeed by lazy {
+        val shift = ChronoUnit.DAYS.between(LocalDate.of(2026, 12, 11), today)
+        val text = Regex(""""(validFrom|validTo)":\s*"(\d{4}-\d{2}-\d{2})"""").replace(res("offer_feed.json")) { m ->
+            "\"${m.groupValues[1]}\": \"${LocalDate.parse(m.groupValues[2]).plusDays(shift)}\""
+        }.replace(Regex(""""(imageUrl|coverUrl)":\s*"[^"]*""""), "\"$1\": null")
+        OfferFeedClient(load = { text })
+    }
+
     /** Przykładowe „zdjęcie” zrobione przez użytkownika: kostka masła. */
     private fun butterPhoto(): Bitmap {
         val bmp = Bitmap.createBitmap(600, 600, Bitmap.Config.ARGB_8888)
@@ -206,7 +223,11 @@ class ScreenshotTest {
         File(dir, "images").apply { mkdirs() }.resolve("p_maslo.jpg").outputStream().use {
             butterPhoto().compress(Bitmap.CompressFormat.JPEG, 90, it)
         }
-        val web = WebOffersStore(File(dir, "offers.json"), listOf(fixtureOffers()), flyerProviders = listOf(fixtureFlyers()))
+        val web = WebOffersStore(
+            File(dir, "offers.json"),
+            listOf(FeedOfferProvider("dino", fixtureFeed), FeedOfferProvider("aldi", fixtureFeed), fixtureOffers()),
+            flyerProviders = listOf(fixtureFlyers(), FeedFlyerProvider("dino", fixtureFeed)),
+        )
         val repo = Repository(OpenPricesApi(fakeClient()), LocalStore(file, CoroutineScope(Dispatchers.IO)), web)
         compose.setContent {
             KtoTaniejTheme {
@@ -264,9 +285,25 @@ class ScreenshotTest {
         waitText("DESKA SERÓW Ser gran reserva")
         shot("10_offers_soon_pl")
 
+        // promocje Dino z gazetki (z kodem EAN) – filtr sieci i karta produktu
+        compose.onNodeWithText("Dziś", substring = true).performClick()
+        compose.onNodeWithTag("store-chip-dino").performClick()
+        waitText("Woda niegaz. witamin wit+min 20% soku Oshee 0,555l")
+        shot("20_offers_dino_pl")
+        compose.onNodeWithText("Woda niegaz. witamin wit+min 20% soku Oshee 0,555l").performClick()
+        waitText("Ceny w sklepach")
+        waitText("przy zakupie 3", substring = true)
+        shot("21_dino_product_pl")
+        compose.onNodeWithContentDescription("Wstecz").performClick()
+        compose.onNodeWithTag("store-chip-dino").performClick()
+
         compose.onAllNodesWithText("Gazetki (", substring = true).onFirst().performClick()
         waitText("Tani weekend od 11.12")
         shot("19_flyers_list_pl")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Weekendowe okazje"))
+        waitText("Gazetka 50 / 2026")
+        shot("22_flyers_dino_pl")
+        compose.onNode(hasScrollToNodeAction()).performScrollToIndex(0)
 
         compose.onAllNodesWithText("Moje ceny", substring = true).onFirst().performClick()
         waitText("Aktualne")

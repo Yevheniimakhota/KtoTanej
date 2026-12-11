@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import java.time.LocalDate
 
 /**
- * Promocja pobrana automatycznie ze strony sklepu (np. lidl.pl).
+ * Promocja pobrana automatycznie ze strony sklepu (np. lidl.pl) albo z pliku ofert zebranych z gazetek (Dino, Aldi).
  * [validFrom]..[validTo] to dni, w których cena obowiązuje w sklepach stacjonarnych (daty ISO).
  */
 @Serializable
@@ -27,7 +27,12 @@ data class WebOffer(
     val note: String? = null,
     /** Owoc/warzywo na wagę, któremu odpowiada oferta („cat:en:apples”), jeśli cena jest za kg. */
     val produceKey: String? = null,
+    /** Kod kreskowy produktu (Dino podaje go w gazetce) – oferta trafia wtedy do karty zeskanowanego produktu. */
+    val ean: String? = null,
 ) {
+    /** Klucz karty produktu: kod EAN, jeśli jest (wtedy ceny innych sklepów z Open Prices też się pokażą). */
+    val productKey: String get() = ean ?: id
+
     fun validFromDate(): LocalDate? = validFrom?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
     fun validToDate(): LocalDate? = validTo?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 
@@ -41,7 +46,7 @@ data class WebOffer(
     fun toProduct(): Product {
         val amount = if (perKg) 1.0 to "kg" else Packaging.parse(packaging)
         return Product(
-            key = id,
+            key = productKey,
             name = name,
             quantity = if (perKg) "1 kg" else packaging,
             quantityValue = amount?.first,
@@ -63,7 +68,7 @@ data class WebOffer(
         validTo = validToDate(),
         source = OfferSource.STORE_SITE,
         note = note,
-        offerName = name.takeIf { forKey != id },
+        offerName = name.takeIf { forKey != id && forKey != ean },
         url = url,
     )
 
@@ -106,14 +111,19 @@ class WebOffers(val feeds: Map<String, StoreFeed>) {
     val all: List<WebOffer> = feeds.values.flatMap { it.offers }
     val flyers: List<StoreFlyer> = feeds.values.flatMap { it.flyers }
     private val byId: Map<String, WebOffer> = all.associateBy { it.id }
+    private val byEan: Map<String, WebOffer> = all.filter { it.ean != null }.associateBy { it.ean!! }
     private val byKey: Map<String, List<WebOffer>> = buildMap<String, MutableList<WebOffer>> {
         all.forEach { o ->
             getOrPut(o.id) { mutableListOf() } += o
             o.produceKey?.let { getOrPut(it) { mutableListOf() } += o }
+            o.ean?.let { getOrPut(it) { mutableListOf() } += o }
         }
     }
 
     fun offer(id: String): WebOffer? = byId[id]
+
+    /** Oferta dla kodu EAN (nazwa i zdjęcie, gdy produktu nie ma w Open Food Facts). */
+    fun offerForEan(ean: String): WebOffer? = byEan[ean]
 
     fun forKey(key: String): List<WebOffer> = byKey[key].orEmpty()
 

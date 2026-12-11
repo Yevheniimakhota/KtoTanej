@@ -53,13 +53,21 @@ class Repository(
                     mergeProducts(remote, off) ?: localProduct(key)
                 } else remote
             } catch (e: IOException) {
-                localProduct(key) ?: throw e
+                localProduct(key) ?: web.value.offerForEan(key)?.toProduct() ?: throw e
             }
         }
         // nazwa nadana ręcznie ma pierwszeństwo, gdy w bazie produkt nie ma nazwy
-        val withLocalName = if (result != null && result.name.isBlank()) {
+        val named = if (result != null && result.name.isBlank()) {
             localProduct(key)?.let { result.copy(name = it.name, brand = result.brand ?: it.brand) } ?: result
         } else result
+        // kod EAN z gazetki sklepu (Dino): nazwa, gramatura i zdjęcie z oferty, jeśli baza ich nie zna
+        val fromOffer = web.value.offerForEan(key)?.toProduct()
+        val withLocalName = when {
+            fromOffer == null -> named
+            named == null || named.name.isBlank() -> fromOffer.copy(brand = named?.brand)
+            named.imageUrl == null -> named.copy(imageUrl = fromOffer.imageUrl)
+            else -> named
+        }
         withLocalName?.let { productCache[key] = it }
         return withLocalName
     }
@@ -137,6 +145,19 @@ class Repository(
             val text = (p.name + " " + (p.brand ?: "")).normalized()
             words.all { text.contains(it) }
         }.distinctBy { it.key }
+            .sortedByDescending { matchScore(it, words) } // stabilnie: przy remisie zostaje dotychczasowa kolejność
+    }
+
+    /** Całe słowo („mleko”) przed początkiem słowa („mlekoma”), a to przed fragmentem w środku. */
+    private fun matchScore(p: Product, words: List<String>): Int {
+        val tokens = (p.name + " " + (p.brand ?: "")).normalized().split(Regex("[^a-z0-9%]+"))
+        return words.sumOf { w ->
+            when {
+                tokens.any { it == w } -> 2
+                tokens.any { it.startsWith(w) } -> 1
+                else -> 0
+            }.toInt()
+        }
     }
 
     // ---------- ceny ----------

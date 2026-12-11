@@ -157,7 +157,7 @@
     <string name="move_up">W górę</string>
     <string name="move_down">W dół</string>
     <string name="about_data_title">Skąd są ceny?</string>
-    <string name="about_data_text">1. Open Prices – otwarta baza cen tworzona przez kupujących (projekt Open Food Facts). Dane z całej Polski, aktualizowane na bieżąco, ale jeszcze niekompletne.\n2. Twoje ceny – z gazetek, cenówek i paragonów (zakładka „Gazetki”), z warunkami typu „przy zakupie 2 szt.”, „2+1”, „z kartą”.\nSieci handlowe nie udostępniają publicznie swoich cenników, dlatego aplikacja łączy te dwa źródła. Możesz pomóc innym, dodając ceny w Open Prices.</string>
+    <string name="about_data_text">1. Open Prices – otwarta baza cen tworzona przez kupujących (projekt Open Food Facts). Dane z całej Polski, aktualizowane na bieżąco, ale jeszcze niekompletne.\n2. Promocje sieci, pobierane automatycznie: Lidl – z lidl.pl, Dino i Aldi – z ich gazetek i stron ofert (zbierane dwa razy dziennie, z warunkami i datami). Liczą się tylko w dniach, w których obowiązują.\n3. Twoje ceny – z gazetek, cenówek i paragonów (zakładka „Gazetki”), z warunkami typu „przy zakupie 2 szt.”, „2+1”, „z kartą”.\nBiedronka, Kaufland i inne sieci nie udostępniają ofert jako danych – ich ceny dodajesz z gazetki jednym dotknięciem. Możesz też pomóc innym, dodając ceny w Open Prices.</string>
     <string name="open_prices_link">Otwórz Open Prices</string>
 
     <!-- zdjęcia produktów -->
@@ -197,7 +197,7 @@
     <string name="web_error_old">Nie udało się odświeżyć (%1$s). Pokazujemy oferty pobrane %2$s.</string>
     <string name="web_error_none">Nie udało się pobrać promocji (%1$s). Sprawdź połączenie z internetem.</string>
     <string name="web_refreshed">Promocje zaktualizowane</string>
-    <string name="web_info">Promocje Lidla pobieramy automatycznie z lidl.pl kilka razy dziennie. Liczymy je tylko w dniach, w których obowiązują w sklepach, a po promocji porównujemy cenę regularną. Biedronka i inne sieci nie publikują ofert jako danych – ich gazetki otworzysz w zakładce „Gazetki” i odczytasz z nich ceny jednym dotknięciem.</string>
+    <string name="web_info">Promocje pobieramy automatycznie: Lidl – z lidl.pl, Dino i Aldi – z ich gazetek i stron ofert (zbierane dwa razy dziennie, razem z warunkami typu „przy zakupie 3 szt.” czy „2+1”). Liczymy je tylko w dniach, w których obowiązują w sklepach, a po promocji porównujemy cenę regularną. Produkty z Dino mają kod kreskowy, więc ich cena pokaże się też po zeskanowaniu. Biedronka i inne sieci nie udostępniają ofert jako danych – ich gazetki otworzysz w zakładce „Gazetki” i odczytasz z nich ceny jednym dotknięciem.</string>
     <string name="web_empty_today">Brak aktualnych promocji. Odśwież albo zajrzyj później.</string>
     <string name="web_empty_soon">Brak zapowiedzianych promocji.</string>
     <string name="web_other_category">Pozostałe</string>
@@ -211,6 +211,10 @@
     <string name="cat_sweets">Słodycze i przekąski</string>
     <string name="cat_drinks">Napoje</string>
     <string name="cat_frozen">Mrożonki</string>
+    <string name="cat_ready">Dania gotowe</string>
+    <string name="cat_household">Chemia i kosmetyki</string>
+    <string name="cat_pets">Dla zwierząt</string>
+    <string name="filter_all_stores">Wszystkie</string>
     <string name="tab_flyers">Gazetki</string>
     <string name="flyers_of_store">Gazetki %1$s</string>
     <string name="flyers_other_stores">Gazetki innych sieci</string>

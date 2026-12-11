@@ -19,8 +19,11 @@ data class StoreFlyer(
     val coverUrl: String? = null,
     /** Data początku z nazwy gazetki („od 11.12”), jeśli jest. */
     val validFrom: String? = null,
+    /** Ostatni dzień gazetki, jeśli sklep go podaje (Dino). */
+    val validTo: String? = null,
 ) {
     fun validFromDate(): LocalDate? = validFrom?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    fun validToDate(): LocalDate? = validTo?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
 }
 
 /** Źródło listy gazetek jednej sieci. */
@@ -111,6 +114,7 @@ object BiedronkaFlyers {
      */
     fun relevant(list: List<StoreFlyer>, today: LocalDate): List<StoreFlyer> = list
         .filter { f -> f.validFromDate()?.let { !it.isBefore(today.minusDays(21)) } ?: true }
+        .filter { f -> f.validToDate()?.let { !it.isBefore(today) } ?: true }
         .sortedWith(
             compareBy<StoreFlyer> { f ->
                 val d = f.validFromDate()

@@ -7,6 +7,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import pl.ktotaniej.data.BiedronkaFlyerProvider
+import pl.ktotaniej.data.FeedFlyerProvider
+import pl.ktotaniej.data.FeedOfferProvider
+import pl.ktotaniej.data.OfferFeedClient
 import pl.ktotaniej.data.LidlProvider
 import pl.ktotaniej.data.LocalStore
 import pl.ktotaniej.data.OpenPricesApi
@@ -33,10 +36,12 @@ class App : Application() {
             }
             .build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+        // Dino i Aldi – z pliku ofert zbieranego z gazetek (jedno pobranie), Lidl – prosto ze strony lidl.pl
+        val feed = OfferFeedClient(client)
         val web = WebOffersStore(
             File(filesDir, "offers.json"),
-            providers = listOf(LidlProvider(client)),
-            flyerProviders = listOf(BiedronkaFlyerProvider(client)),
+            providers = listOf(FeedOfferProvider("dino", feed), FeedOfferProvider("aldi", feed), LidlProvider(client)),
+            flyerProviders = listOf(BiedronkaFlyerProvider(client), FeedFlyerProvider("dino", feed)),
         )
         repo = Repository(OpenPricesApi(client), LocalStore(File(filesDir, "data.json"), scope), web)
         scope.launch(Dispatchers.IO) { runCatching { repo.cleanupImages() } }

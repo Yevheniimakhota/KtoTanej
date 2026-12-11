@@ -45,6 +45,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
@@ -94,7 +95,7 @@ import kotlin.math.roundToInt
 private enum class FlyerTab { TODAY, SOON, FLYERS, MINE }
 
 /** Kolejność kategorii jak na stronie sklepu; bez kategorii – na końcu. */
-private val categoryOrder = LidlParser.FOOD_CATEGORIES
+private val categoryOrder = LidlParser.FOOD_CATEGORIES + listOf("dania-gotowe", "chemia-i-kosmetyki", "dla-zwierzat")
 
 @Composable
 private fun categoryName(slug: String?): String = when (slug) {
@@ -107,6 +108,9 @@ private fun categoryName(slug: String?): String = when (slug) {
     "slodycze-i-przekaski" -> stringResource(R.string.cat_sweets)
     "napoje" -> stringResource(R.string.cat_drinks)
     "mrozonki-mrozona-zywnosc" -> stringResource(R.string.cat_frozen)
+    "dania-gotowe" -> stringResource(R.string.cat_ready)
+    "chemia-i-kosmetyki" -> stringResource(R.string.cat_household)
+    "dla-zwierzat" -> stringResource(R.string.cat_pets)
     null -> stringResource(R.string.web_other_category)
     else -> slug.replace('-', ' ').replaceFirstChar { it.uppercase() }
 }
@@ -129,14 +133,17 @@ fun FlyersScreen(
     val today = LocalToday.current
     var tab by rememberSaveable { mutableStateOf(FlyerTab.TODAY) }
     var onlyCurrent by rememberSaveable { mutableStateOf(true) }
+    var storeFilter by rememberSaveable { mutableStateOf<String?>(null) }
     val deletedText = stringResource(R.string.deleted)
     val undoText = stringResource(R.string.undo)
     val refreshedText = stringResource(R.string.web_refreshed)
 
-    val todayOffers = remember(web, today) { sortOffers(web.all.filter { it.isCurrent(today) }) }
-    val soonOffers = remember(web, today) {
+    val allToday = remember(web, today) { sortOffers(web.all.filter { it.isCurrent(today) }) }
+    val allSoon = remember(web, today) {
         web.all.filter { it.isUpcoming(today) }.sortedWith(compareBy<WebOffer> { it.validFrom }.thenBy { categoryIndex(it) }.thenBy { it.name })
     }
+    val todayOffers = remember(allToday, storeFilter) { allToday.filter { storeFilter == null || it.storeId == storeFilter } }
+    val soonOffers = remember(allSoon, storeFilter) { allSoon.filter { storeFilter == null || it.storeId == storeFilter } }
     val storeFlyers = remember(web, today) { BiedronkaFlyers.relevant(web.flyers, today) }
     val mine = data.userPrices
         .filter { !onlyCurrent || !it.isExpired(today) }
@@ -181,12 +188,12 @@ fun FlyersScreen(
                     FilterChip(
                         selected = tab == FlyerTab.TODAY,
                         onClick = { tab = FlyerTab.TODAY },
-                        label = { Text(stringResource(R.string.tab_today) + countSuffix(todayOffers.size)) },
+                        label = { Text(stringResource(R.string.tab_today) + countSuffix(allToday.size)) },
                     )
                     FilterChip(
                         selected = tab == FlyerTab.SOON,
                         onClick = { tab = FlyerTab.SOON },
-                        label = { Text(stringResource(R.string.tab_soon) + countSuffix(soonOffers.size)) },
+                        label = { Text(stringResource(R.string.tab_soon) + countSuffix(allSoon.size)) },
                     )
                     FilterChip(
                         selected = tab == FlyerTab.FLYERS,
@@ -203,7 +210,12 @@ fun FlyersScreen(
             when (tab) {
                 FlyerTab.TODAY, FlyerTab.SOON -> {
                     val list = if (tab == FlyerTab.TODAY) todayOffers else soonOffers
-                    repo.webStoreIds.forEach { id ->
+                    val all = if (tab == FlyerTab.TODAY) allToday else allSoon
+                    val counts = all.groupingBy { it.storeId }.eachCount()
+                    if (counts.size > 1 || storeFilter != null) {
+                        item(key = "stores") { StoreFilterRow(counts, all.size, storeFilter) { storeFilter = it } }
+                    }
+                    repo.webStoreIds.filter { storeFilter == null || it == storeFilter }.forEach { id ->
                         item(key = "status-$id") { FeedStatus(id, web.feeds[id], refreshing) }
                     }
                     if (list.isEmpty() && !refreshing) {
@@ -224,10 +236,10 @@ fun FlyersScreen(
                                     SectionTitle(categoryName(o.category), Modifier.padding(top = 4.dp))
                                 }
                             }
-                            item(key = o.id) { WebOfferRow(o, today, onClick = { onOpen(o.id) }) }
+                            item(key = o.id) { WebOfferRow(o, today, onClick = { onOpen(o.productKey) }) }
                         }
                     } else {
-                        items(list, key = { it.id }) { o -> WebOfferRow(o, today, onClick = { onOpen(o.id) }) }
+                        items(list, key = { it.id }) { o -> WebOfferRow(o, today, onClick = { onOpen(o.productKey) }) }
                     }
                     item { InfoCard(stringResource(R.string.web_info), Modifier.padding(top = 8.dp)) }
                 }
@@ -312,6 +324,33 @@ fun FlyersScreen(
 }
 
 private fun countSuffix(n: Int) = if (n > 0) " ($n)" else ""
+
+/** Wybór sieci: „Wszystkie (408)”, „Dino (322)”… */
+@Composable
+private fun StoreFilterRow(counts: Map<String, Int>, total: Int, selected: String?, onSelect: (String?) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FilterChip(
+            selected = selected == null,
+            onClick = { onSelect(null) },
+            label = { Text(stringResource(R.string.filter_all_stores) + countSuffix(total)) },
+        )
+        counts.entries.sortedByDescending { it.value }.forEach { (id, n) ->
+            val store = Stores.byId(id) ?: return@forEach
+            FilterChip(
+                selected = selected == id,
+                onClick = { onSelect(if (selected == id) null else id) },
+                leadingIcon = { StoreBadge(store, small = true) },
+                label = { Text(n.toString()) },
+                modifier = Modifier.testTag("store-chip-$id"),
+            )
+        }
+        if (selected != null && selected !in counts) {
+            Stores.byId(selected)?.let { store ->
+                FilterChip(selected = true, onClick = { onSelect(null) }, leadingIcon = { StoreBadge(store, small = true) }, label = { Text("0") })
+            }
+        }
+    }
+}
 
 private fun categoryIndex(o: WebOffer): Int = categoryOrder.indexOf(o.category).let { if (it < 0) categoryOrder.size else it }
 

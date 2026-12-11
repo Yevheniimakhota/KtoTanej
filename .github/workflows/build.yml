@@ -31,6 +31,7 @@ jobs:
           --tests 'pl.ktotaniej.FlyerParserTest'
           --tests 'pl.ktotaniej.LogicTest'
           --tests 'pl.ktotaniej.ApiParsingTest'
+          --tests 'pl.ktotaniej.OfferFeedTest'
           :app:assembleRelease
 
       - name: Przygotuj plik
