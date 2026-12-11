@@ -1,0 +1,62 @@
+name: Oferty z gazetek
+
+# Raz rano i raz po południu (nowe gazetki sieci publikują zwykle dzień przed startem, ok. 15:00).
+on:
+  schedule:
+    - cron: '41 3 * * *'
+    - cron: '41 14 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: write
+
+concurrency:
+  group: flyers-feed
+  cancel-in-progress: false
+
+jobs:
+  feed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Testy parserów
+        run: python -m unittest discover -s tools/flyers/tests -t tools/flyers -v
+
+      - name: Poprzednie dane (gałąź data)
+        run: |
+          git fetch --depth=1 origin data || true
+          git show origin/data:feed.json > previous.json 2>/dev/null || echo '{}' > previous.json
+          git show origin/data:dino-cache.json > cache.json 2>/dev/null || echo '{}' > cache.json
+
+      - name: Pobierz oferty sieci
+        run: >
+          python tools/flyers/feed.py
+          --previous previous.json --cache cache.json
+          --out out/feed.json --cache-out out/dino-cache.json
+
+      - name: Opublikuj na gałęzi data
+        run: |
+          mkdir -p "$RUNNER_TEMP/pub" && cp out/feed.json out/dino-cache.json "$RUNNER_TEMP/pub/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -q --orphan data-new
+          git rm -rfq --cached .
+          git clean -fdxq
+          cp "$RUNNER_TEMP"/pub/* .
+          git add feed.json dino-cache.json
+          git commit -qm "Oferty $(date -u '+%Y-%m-%d %H:%M') UTC"
+          git push -f origin HEAD:data
+
+      # GitHub wyłącza zaplanowane zadania po 60 dniach bez zmian w repozytorium – włączamy je ponownie
+      - name: Podtrzymaj harmonogram
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PUT "repos/${GITHUB_REPOSITORY}/actions/workflows/flyers.yml/enable" || true

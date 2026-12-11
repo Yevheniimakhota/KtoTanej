@@ -5,3 +5,5 @@ local.properties
 *.iml
 .kotlin/
 .robolectric/
+__pycache__/
+*.pyc

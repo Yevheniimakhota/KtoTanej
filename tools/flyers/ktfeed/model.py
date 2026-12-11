@@ -1,0 +1,165 @@
+"""Oferty w formacie WebOffer aplikacji (pl.ktotaniej.data.WebOffer) i wspólne pomocnicze funkcje."""
+import re
+import unicodedata
+
+# Kategorie aplikacji (slugi jak na lidl.pl, nazwy w strings.xml: cat_*)
+FRUIT_VEG = "owoce-i-warzywa"
+MEAT = "mieso-i-drob"
+FISH = "ryby-i-owoce-morza"
+DAIRY = "sery-nabial-i-jaja"
+BAKERY = "piekarnia"
+PANTRY = "spizarnia"
+SWEETS = "slodycze-i-przekaski"
+DRINKS = "napoje"
+FROZEN = "mrozonki-mrozona-zywnosc"
+READY = "dania-gotowe"
+HOUSEHOLD = "chemia-i-kosmetyki"
+PETS = "dla-zwierzat"
+
+def fold(text):
+    """Małe litery bez polskich znaków: „Śledź” → „sledz”."""
+    text = (text or "").lower().replace("ł", "l")
+    return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
+
+
+# Reguły po nazwie produktu (początki słów, bez polskich znaków), sprawdzane po kolei.
+_NAME_RULES = [
+    (None, r"piw[oa]|wodk|whisk|wino|wina\b|likier|brandy|gin\b|rum\b|nalewk|szampan|prosecco|cydr"),
+    (PETS, r"karm[aey]|dla (psa|kota|psow|kotow)|zwirek"),
+    (HOUSEHOLD, r"plyn do|proszek do|zel do (prania|myc)|kapsulk|papier toalet|recznik[i ]*pap|chusteczk|szampon|"
+                r"mydl|pasta do zeb|dezodorant|antyperspir|odswiezacz|tabletki do zmyw|worki na smieci|pieluch|"
+                r"sciereczk|gabk|domestos|ludwik|persil|ariel|lenor|vizir|cillit"),
+    (FROZEN, r"mrozon|lody\b|lod[ay]? |frosta|hortex warzywa"),
+    (READY, r"pierog|uszk[ai]|golabk|krokiet|zup[ay]|danie|lasagn|nalesnik|kopytk|pyz|kluski slaskie|bigos|flaki|"
+            r"pizz"),
+    (FISH, r"ryb[ay]?\b|rybn|sledz|losos|makrel|karp|dorsz|tunczyk|krewet|pstrag|mintaj|morszczuk|sardynk|"
+           r"paluszki surimi|owoce morza|szprot"),
+    (SWEETS, r"czekolad|bombonier|lizak|slodycz|baton|chips|chrupk|wafl|wafel|ciast|zelk|galaretk|przekask|"
+             r"orzesz|orzech|paluszk|krakers|popcorn|pralin|cukierk|piernik|deser|wafelek|sezamk|herbatnik|"
+             r"biszkopt|delicje|pianki|jajko niespodz|goferk|panettone|sekacz|babka|keks|strucl|makowiec|kajmak|"
+             r"marlenk|tort|figurk"),
+    (PANTRY, r"konserw|marynow|suszon|w zalewie|koncentrat|przecier|pomidory krojone|groszek|kukurydz|fasol|"
+             r"ciecierzyc|soczewic|makaron|spaghetti|tortellini|ryz\b|kasz|maka|olej|oliw|ocet|przypraw|"
+             r"sol\b|cukier|sos\b|ketchup|majonez|musztard|chrzan|miod|dzem|powidl|platki|musli|granol|"
+             r"zelatyn|budyn|kisiel|drozdz|aromat|bulion|kostk|nutella|krem czekoladowy|maslo orzech|tortill|"
+             r"buraczki|ogorki konserw|papryka konserw|grzyby|kakao"),
+    (DRINKS, r"wod[ay]\b|woda|sok\b|soki|napoj|nektar|kawa|kawy|herbat|syrop|kwas chlebowy|lemoniad|cola|"
+             r"pepsi|energetyk|izoton|kompot|napar|kakao rozpuszcz"),
+    (DAIRY, r"mlek|mleczn|ser\b|sery|serek|twarog|jogurt|kefir|maslan|smietan|smietank|maslo|masla|jaj[ae]|"
+            r"mozzarell|gouda|edamer|parmez|mascarpone|feta|camembert|brie|budyn mleczny|margaryn"),
+    (MEAT, r"mies|mieso|wedlin|kurczak|indyk|drob|schab|boczek|szynk|kielbas|parow|salami|mortadel|pasztet|"
+           r"polendwic|poledwic|karkowk|lopatk|udk|udzik|skrzyd|filet|stek|gulasz|watrobk|zeberk|golonk|"
+           r"kabanos|pierś|piers|rolada|klops|kotlet|mielone|wolow|wieprz|baleron|lardon"),
+    (BAKERY, r"chleb|bulk|bulecz|bagiet|rogal|rozek|croissant|focaccia|ciabatt|precel|drozdzowk|paczek|"
+             r"chalk|bajgiel|tost"),
+    (FRUIT_VEG, r"pomidor|jablk|banan|mandaryn|pomarancz|cytryn|limonk|grejpfrut|borowk|malin|truskawk|"
+                r"kaki|ziemniak|marchew|cebul|czosn|papryk|ogor|salat|kapust|winogron|gruszk|awokado|kiwi|"
+                r"brokul|kalafior|pieczark|szpinak|rzodkiew|buraki|seler|por\b|pietruszk|cukini|baklazan|"
+                r"ananas|mango|granat|sliwk|brzoskw|nektaryn|arbuz|melon|figi|daktyl|owoc|warzyw"),
+]
+_NAME_RULES = [(cat, re.compile(r"(?:^|[^a-z])(?:" + rx + ")")) for cat, rx in _NAME_RULES]
+
+# Kategorie sklepu (pierwszy poziom) → kategoria aplikacji; None = nie spożywcze, pomijamy
+_TOP_RULES = [
+    (None, r"alkohol|piwo|piwa|wina|wino|zakatek"),
+    (HOUSEHOLD, r"chemi|kosmety|higien|drogeri"),
+    (PETS, r"zwierz"),
+    (FRUIT_VEG, r"warzyw|owoc"),
+    (MEAT, r"mies|wedlin|drob"),
+    (DAIRY, r"nabial|ser|jaj|mlek"),
+    (BAKERY, r"pieczyw|piekar|wypiek"),
+    (FROZEN, r"mrozon|lody"),
+    (READY, r"garmaz|gotow"),
+    (DRINKS, r"napoj|wody|woda|soki|kawa|herbat|bezalkohol"),
+    (SWEETS, r"slodycz|przekask"),
+    (PANTRY, r"przetwor|sniadan|spozyw"),
+]
+_TOP_RULES = [(cat, re.compile(r"(?:^|[^a-z])(?:" + rx + ")")) for cat, rx in _TOP_RULES]
+_NON_FOOD_TOP = re.compile(r"przemysl|kwiat|zabawk|odziez|dom\b|ogrod|elektron|papiernicz|dekorac|swiat|agd|sport")
+
+
+def category_for(path, name=""):
+    """Kategoria aplikacji z kategorii sklepu (od ogólnej) i nazwy; None – inne albo nie do porównywania.
+
+    Zwraca krotkę (kategoria, spożywczy?), żeby można było pominąć towary przemysłowe i alkohol.
+    """
+    top = fold((path or [""])[0])
+    text = fold(name)
+    by_name = next((cat for cat, rx in _NAME_RULES if rx.search(text)), "?")
+    if by_name is None:
+        return None, False  # alkohol
+    for cat, rx in _TOP_RULES:
+        if rx.search(top):
+            if cat is None:
+                return None, False
+            # „Artykuły spożywcze” są ogólne – tam lepiej rozstrzyga nazwa
+            if cat == PANTRY and by_name not in ("?", None):
+                return by_name, True
+            return cat, True
+    if top and _NON_FOOD_TOP.search(top):
+        return None, False
+    return (by_name, True) if by_name != "?" else (None, not top)
+
+
+_AMOUNT = re.compile(r"(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)\b", re.I)
+
+
+def packaging_from_name(name):
+    """Gramatura z końca nazwy: „Mus jabłkowy Tymbark 200g” → „200 g”, „Deser 4x115g” → „4 x 115 g”."""
+    found = list(_AMOUNT.finditer(name or ""))
+    if not found:
+        return None
+    m = found[-1]
+    count, value, unit = m.group(1), m.group(2), m.group(3).lower()
+    return (f"{count} x " if count else "") + f"{value} {unit}"
+
+
+def parse_amount(text):
+    """„7,99 zł” → 7.99"""
+    m = re.search(r"(\d+(?:[.,]\d{1,2})?)", text or "")
+    return float(m.group(1).replace(",", ".")) if m else None
+
+
+def promo(type_="NONE", qty=0, free=0, percent=0, loyalty=False, multiples=False):
+    p = {"type": type_}
+    if qty:
+        p["qty"] = qty
+    if free:
+        p["free"] = free
+    if percent:
+        p["percent"] = percent
+    if loyalty:
+        p["loyalty"] = True
+    if multiples:
+        p["multiples"] = True
+    return p
+
+
+def offer(store_id, local_id, name, price, *, regular=None, promo_=None, packaging=None, image=None, url=None,
+          category=None, per_kg=False, valid_from=None, valid_to=None, note=None, ean=None):
+    """Słownik zgodny z WebOffer (puste pola pomijamy – w aplikacji mają wartości domyślne)."""
+    o = {
+        "id": f"web:{store_id}:{local_id}",
+        "storeId": store_id,
+        "name": re.sub(r"\s+", " ", name).strip(),
+        "price": round(float(price), 2),
+    }
+    optional = {
+        "packaging": packaging,
+        "imageUrl": image,
+        "url": url,
+        "category": category,
+        "regularPrice": round(float(regular), 2) if regular else None,
+        "promo": promo_ if promo_ and promo_.get("type") != "NONE" else None,
+        "perKg": True if per_kg else None,
+        "validFrom": valid_from,
+        "validTo": valid_to,
+        "note": note,
+        "ean": ean,
+    }
+    o.update({k: v for k, v in optional.items() if v is not None})
+    return o
+
+
+def is_ean(code):
+    return bool(code) and code.isdigit() and len(code) in (8, 12, 13, 14)
