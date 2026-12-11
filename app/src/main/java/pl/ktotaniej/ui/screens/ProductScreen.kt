@@ -1,5 +1,15 @@
 package pl.ktotaniej.ui.screens
 
+import android.graphics.Bitmap
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import pl.ktotaniej.ui.components.CropDialog
+import pl.ktotaniej.ui.components.ProductPhotoDialog
+import pl.ktotaniej.ui.components.rememberPhotoSource
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -66,6 +76,7 @@ import pl.ktotaniej.data.PriceObservation
 import pl.ktotaniej.data.Product
 import pl.ktotaniej.data.Repository
 import pl.ktotaniej.data.Stores
+import pl.ktotaniej.ui.LocalAppScope
 import pl.ktotaniej.ui.LocalRepo
 import pl.ktotaniej.ui.LocalSnackbar
 import pl.ktotaniej.ui.components.InfoCard
@@ -142,6 +153,42 @@ fun ProductScreen(
     val inCompare = data.compare.any { it.product.key == productKey }
     val product = state.product
 
+    // ---- zdjęcie produktu ----
+    var showPhoto by remember { mutableStateOf(false) }
+    var cropSource by remember { mutableStateOf<Bitmap?>(null) }
+    val appScope = LocalAppScope.current
+    val photoFailed = stringResource(R.string.photo_failed)
+    val photoSaved = stringResource(R.string.photo_saved)
+    val photos = rememberPhotoSource(
+        onImage = { showPhoto = false; cropSource = it },
+        onError = { scope.launch { snackbar.showSnackbar(photoFailed) } },
+    )
+    val hasUserImage = data.productImages.containsKey(productKey)
+    if (showPhoto && product != null) {
+        ProductPhotoDialog(
+            product = product,
+            hasUserImage = hasUserImage,
+            onDismiss = { showPhoto = false },
+            onCamera = photos.camera,
+            onGallery = photos.gallery,
+            onRemove = { repo.removeProductImage(productKey) },
+        )
+    }
+    cropSource?.let { source ->
+        CropDialog(
+            bitmap = source,
+            allowWhole = true,
+            onDismiss = { cropSource = null },
+            onDone = { cropped ->
+                cropSource = null
+                appScope.launch {
+                    val ok = runCatching { repo.setProductImage(productKey, cropped) }.isSuccess
+                    snackbar.showSnackbar(if (ok) photoSaved else photoFailed)
+                }
+            },
+        )
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -165,7 +212,7 @@ fun ProductScreen(
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
             if (product != null) {
-                item { ProductHeader(product) }
+                item { ProductHeader(product, onPhoto = { showPhoto = true }) }
             } else if (state.loading) {
                 item {
                     Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
@@ -262,9 +309,23 @@ fun ProductScreen(
 }
 
 @Composable
-private fun ProductHeader(product: Product) {
+private fun ProductHeader(product: Product, onPhoto: () -> Unit) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-        ProductImage(product, 84.dp)
+        val photoLabel = stringResource(R.string.photo_edit)
+        Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable(onClickLabel = photoLabel, onClick = onPhoto).semantics { contentDescription = photoLabel }) {
+            ProductImage(product, 84.dp)
+            Box(
+                Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(3.dp)
+                    .size(24.dp)
+                    .clip(CircleShape)
+                    .background(MaterialTheme.colorScheme.primary),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(Icons.Outlined.PhotoCamera, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onPrimary)
+            }
+        }
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(

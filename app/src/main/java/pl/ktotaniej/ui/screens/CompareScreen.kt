@@ -73,6 +73,7 @@ import pl.ktotaniej.data.Repository
 import pl.ktotaniej.data.Store
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.ui.LocalRepo
+import pl.ktotaniej.ui.components.ProductImage
 import pl.ktotaniej.ui.components.bg
 import pl.ktotaniej.ui.components.fg
 import pl.ktotaniej.ui.theme.LocalPriceColors
@@ -101,7 +102,7 @@ class CompareViewModel(private val repo: Repository) : ViewModel() {
     }
 }
 
-private val NAME_COL = 122.dp
+private val NAME_COL = 146.dp
 private val CELL_W = 76.dp
 private val HEADER_H = 34.dp
 private val ROW_H = 58.dp
@@ -240,22 +241,27 @@ private fun BasketTable(items: List<CompareItem>, stores: List<Store>, basket: B
         Column(Modifier.width(NAME_COL)) {
             HeaderCell(stringResource(R.string.product_column), NAME_COL, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface, TextAlign.Start)
             items.forEach { item ->
-                Column(
+                Row(
                     Modifier
                         .width(NAME_COL)
                         .height(ROW_H)
                         .clickable { onItem(item) }
-                        .padding(start = 12.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
-                    verticalArrangement = Arrangement.Center,
+                        .padding(start = 8.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Text(item.product.name, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp)
-                    Text(
-                        "× ${item.qty}" + (item.product.quantity?.let { "  ·  $it" } ?: ""),
-                        fontSize = 11.sp,
-                        color = MaterialTheme.colorScheme.primary,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                    )
+                    ProductImage(item.product, 34.dp)
+                    Spacer(Modifier.width(6.dp))
+                    Column(verticalArrangement = Arrangement.Center) {
+                        Text(item.product.name, fontSize = 12.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 14.sp)
+                        Text(
+                            "× ${item.qty}" + (item.product.quantity?.let { "  ·  $it" } ?: ""),
+                            fontSize = 11.sp,
+                            color = MaterialTheme.colorScheme.primary,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
                 Box(Modifier.width(NAME_COL).height(1.dp).background(line))
             }

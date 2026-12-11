@@ -9,6 +9,10 @@ Android-приложение: сканируете штрих-код или ищ
 |---|---|---|---|
 | ![](docs/screenshots/11_search_ru.png) | ![](docs/screenshots/12_product_ru.png) | ![](docs/screenshots/13_compare_ru.png) | ![](docs/screenshots/04_flyers_pl.png) |
 
+| Своё фото товара | Вырезать фото из газетки | Добавление цены |
+|---|---|---|
+| ![](docs/screenshots/08_photo_dialog_pl.png) | ![](docs/screenshots/15_crop_pl.png) | ![](docs/screenshots/14_addprice_ru.png) |
+
 Интерфейс на польском и русском: язык выбирается по языку телефона.
 
 ## Установка
@@ -37,6 +41,11 @@ Android-приложение: сканируете штрих-код или ищ
     Приложение найдёт блоки текста; нажмите на блок с ценой, и поля заполнятся сами:
     цена, старая цена, «przy zakupie X szt.», «2+1», «N за X zł», «kup 3 zapłać za 2»,
     «-50% na drugi», «z Moją Biedronką / Lidl Plus», даты «11.12–14.12», магазин.
+- **Фото товаров**: у товаров из базы Open Food Facts фото подгружается само. Своё фото можно
+  добавить к любому товару: снять камерой, выбрать из галереи или **вырезать из фото газетки**
+  (провести пальцем вокруг товара). Нажмите на картинку в карточке товара, чтобы открыть её
+  крупно, заменить или удалить. Своё фото показывается вместо фото из базы: в поиске,
+  корзине и списке цен. У овощей и фруктов без фото — значок 🍌🍎🥔.
 - **Магазины**: выбор сетей и порядок колонок (Biedronka, Lidl, Kaufland, Auchan,
   Carrefour, Dino, Żabka, Netto, Aldi, Stokrotka, Lewiatan, Intermarché, POLOmarket,
   E.Leclerc, Spar, Delikatesy Centrum, Topaz, Selgros, Makro, Rossmann, Hebe, Frisco).
@@ -61,7 +70,7 @@ Android-приложение: сканируете штрих-код или ищ
 
 ```bash
 ./gradlew :app:assembleRelease        # APK: app/build/outputs/apk/release/app-release.apk
-./gradlew :app:testDebugUnitTest      # тесты: парсер газеток, логика акций, разбор API, скриншоты
+./gradlew :app:testDebugUnitTest      # тесты: парсер газеток, логика акций, разбор API, фото, скриншоты
 ```
 
 Нужен JDK 17+ и Android SDK (compileSdk 36). Скриншот-тесты (Robolectric + Roborazzi)

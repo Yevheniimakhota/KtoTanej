@@ -1,5 +1,6 @@
 package pl.ktotaniej.ui.components
 
+import android.graphics.Paint
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
@@ -12,11 +13,13 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -26,12 +29,14 @@ import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import pl.ktotaniej.R
 import pl.ktotaniej.data.OfferSource
+import pl.ktotaniej.data.Produce
 import pl.ktotaniej.data.Product
 import pl.ktotaniej.data.Promo
 import pl.ktotaniej.data.PromoMath
 import pl.ktotaniej.data.PromoType
 import pl.ktotaniej.data.Store
 import pl.ktotaniej.util.Fmt
+import java.io.File
 
 fun Store.bg(): Color = Color(color)
 fun Store.fg(): Color = if (darkText) Color(0xFF1A1A1A) else Color.White
@@ -55,14 +60,29 @@ fun StoreBadge(store: Store, modifier: Modifier = Modifier, small: Boolean = fal
     }
 }
 
+/** Zdjęcia zrobione przez użytkownika (klucz produktu → plik); dostarczane przez AppRoot. */
+data class UserImages(val files: Map<String, String> = emptyMap(), val dir: File? = null) {
+    fun file(key: String): File? = files[key]?.let { name -> dir?.let { File(it, name) } }
+}
+
+val LocalUserImages = compositionLocalOf { UserImages() }
+
+/** Czy czcionka telefonu ma ten znak (nowsze emoji nie istnieją na starszych Androidach). */
+private val glyphCache = HashMap<String, Boolean>()
+
+private fun hasGlyph(text: String): Boolean = glyphCache.getOrPut(text) { runCatching { Paint().hasGlyph(text) }.getOrDefault(false) }
+
+/** Obrazek zastępczy: emoji owocu/warzywa albo ikona. */
 @Composable
-fun ProductImage(product: Product, size: Dp, modifier: Modifier = Modifier) {
-    val shape = RoundedCornerShape(10.dp)
-    val placeholder: @Composable () -> Unit = {
-        Box(
-            Modifier.size(size).clip(shape).background(MaterialTheme.colorScheme.surfaceContainerHigh),
-            contentAlignment = Alignment.Center,
-        ) {
+fun ProductPlaceholder(product: Product, size: Dp, modifier: Modifier = Modifier) {
+    val emoji = if (product.isCategory) Produce.byKey(product.key)?.emoji?.takeIf(::hasGlyph) else null
+    Box(
+        modifier.size(size).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
+        contentAlignment = Alignment.Center,
+    ) {
+        if (emoji != null) {
+            Text(emoji, fontSize = with(LocalDensity.current) { (size * 0.56f).toSp() }, lineHeight = with(LocalDensity.current) { (size * 0.7f).toSp() })
+        } else {
             Icon(
                 if (product.isCategory) Icons.Outlined.Eco else Icons.Outlined.ShoppingBasket,
                 contentDescription = null,
@@ -71,17 +91,26 @@ fun ProductImage(product: Product, size: Dp, modifier: Modifier = Modifier) {
             )
         }
     }
-    if (product.imageUrl == null) {
-        Box(modifier) { placeholder() }
+}
+
+/** Model obrazka dla Coil: najpierw zdjęcie użytkownika, potem zdjęcie z bazy. */
+@Composable
+fun productImageModel(product: Product): Any? = LocalUserImages.current.file(product.key) ?: product.imageUrl
+
+@Composable
+fun ProductImage(product: Product, size: Dp, modifier: Modifier = Modifier) {
+    val model = productImageModel(product)
+    if (model == null) {
+        ProductPlaceholder(product, size, modifier)
         return
     }
     SubcomposeAsyncImage(
-        model = product.imageUrl,
+        model = model,
         contentDescription = null,
         contentScale = ContentScale.Fit,
-        modifier = modifier.size(size).clip(shape).background(Color.White),
-        loading = { placeholder() },
-        error = { placeholder() },
+        modifier = modifier.size(size).clip(RoundedCornerShape(10.dp)).background(Color.White),
+        loading = { ProductPlaceholder(product, size) },
+        error = { ProductPlaceholder(product, size) },
     )
 }
 

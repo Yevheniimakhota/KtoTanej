@@ -16,6 +16,8 @@ import pl.ktotaniej.data.Promo
 import pl.ktotaniej.data.PromoMath
 import pl.ktotaniej.data.PromoType
 import pl.ktotaniej.data.Stores
+import pl.ktotaniej.util.Images
+import pl.ktotaniej.util.PixelRect
 import java.time.LocalDate
 
 class LogicTest {
@@ -120,5 +122,22 @@ class LogicTest {
         assertEquals(0.2 to "kg", Product("1", "x", quantityValue = 200.0, quantityUnit = "g").baseAmount)
         assertEquals(1.5 to "l", Product("1", "x", quantityValue = 1500.0, quantityUnit = "ml").baseAmount)
         assertEquals("name:maslo extra laciate", Product.customKey("  Masło  Extra ŁACIATE "))
+    }
+
+    @Test
+    fun cropRectFromSelection() {
+        // zaznaczenie od prawego dolnego do lewego górnego rogu
+        assertEquals(PixelRect(100, 50, 300, 250), Images.cropRect(400, 500, 0.75f, 0.5f, 0.25f, 0.1f))
+        // wychodzi poza obraz – przycinamy do krawędzi
+        assertEquals(PixelRect(0, 0, 400, 500), Images.cropRect(400, 500, -0.2f, -1f, 1.5f, 2f))
+        // przypadkowe dotknięcie – za mało, by było zdjęciem
+        assertNull(Images.cropRect(400, 500, 0.5f, 0.5f, 0.51f, 0.9f))
+    }
+
+    @Test
+    fun produceEmoji() {
+        assertEquals("🍌", Produce.byKey("cat:en:bananas")?.emoji)
+        assertEquals("🥔", Produce.byKey("cat:en:potatoes")?.emoji)
+        assertTrue(Produce.items.count { it.emoji != null } >= 30)
     }
 }

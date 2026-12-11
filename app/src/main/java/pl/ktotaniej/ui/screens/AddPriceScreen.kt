@@ -7,6 +7,16 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.outlined.ContentCut
+import androidx.compose.material3.AssistChip
+import androidx.compose.ui.draw.clip
+import pl.ktotaniej.ui.LocalAppScope
+import pl.ktotaniej.ui.components.CropDialog
+import pl.ktotaniej.ui.components.ProductImage
+import pl.ktotaniej.ui.components.rememberPhotoSource
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -137,6 +147,9 @@ class AddPriceViewModel(
     var selected by mutableStateOf<Set<Int>>(emptySet())
     var ocrBusy by mutableStateOf(false)
     var ocrMessage by mutableStateOf<Int?>(null)
+
+    /** Nowe zdjęcie produktu – zapisywane razem z ceną. */
+    var pendingImage by mutableStateOf<Bitmap?>(null)
 
     private var fixedKey: String? = productKey
     private var editingId: String? = editId
@@ -274,7 +287,25 @@ class AddPriceViewModel(
         }
     }
 
-    fun save(): Boolean {
+    /** Klucz produktu, pod którym zapiszemy cenę: zablokowany, kod EAN albo nazwa. */
+    fun currentKey(): String {
+        val code = Ean.normalize(ean)
+        return when {
+            keyLocked -> fixedKey!!
+            code.length >= 8 && Ean.isValid(code) -> code
+            else -> Product.customKey(name.trim())
+        }
+    }
+
+    /** Produkt do podglądu zdjęcia w formularzu. */
+    fun previewProduct(): Product {
+        val key = currentKey()
+        val known = product?.takeIf { it.key == key }
+        return Product(key = key, name = name, imageUrl = known?.imageUrl)
+    }
+
+    /** Zapisuje cenę i zwraca klucz produktu albo null, gdy formularz ma błędy. */
+    fun save(): String? {
         val p = Fmt.parsePrice(price)
         val cleanName = name.trim()
         error = when {
@@ -283,13 +314,8 @@ class AddPriceViewModel(
             p == null -> R.string.error_price_required
             else -> null
         }
-        if (error != null) return false
-        val code = Ean.normalize(ean)
-        val key = when {
-            keyLocked -> fixedKey!!
-            code.length >= 8 && Ean.isValid(code) -> code
-            else -> Product.customKey(cleanName)
-        }
+        if (error != null) return null
+        val key = currentKey()
         repo.saveUserPrice(
             UserPrice(
                 id = editingId ?: repo.newId(),
@@ -309,7 +335,7 @@ class AddPriceViewModel(
                 createdAt = createdAt ?: LocalDate.now().toString(),
             ),
         )
-        return true
+        return key
     }
 }
 
@@ -330,6 +356,36 @@ fun AddPriceScreen(
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
     val savedText = stringResource(R.string.saved)
+    val appScope = LocalAppScope.current
+    val photoFailed = stringResource(R.string.photo_failed)
+
+    val onSave: () -> Unit = {
+        val key = vm.save()
+        if (key != null) {
+            val image = vm.pendingImage
+            appScope.launch {
+                if (image != null) runCatching { repo.setProductImage(key, image) }
+                snackbar.showSnackbar(savedText)
+            }
+            onDone()
+        }
+    }
+
+    // ---- zdjęcie produktu ----
+    var cropSource by remember { mutableStateOf<Bitmap?>(null) }
+    var cropWhole by remember { mutableStateOf(true) }
+    val photos = rememberPhotoSource(
+        onImage = { cropWhole = true; cropSource = it },
+        onError = { scope.launch { snackbar.showSnackbar(photoFailed) } },
+    )
+    cropSource?.let { source ->
+        CropDialog(
+            bitmap = source,
+            allowWhole = cropWhole,
+            onDismiss = { cropSource = null },
+            onDone = { vm.pendingImage = it; cropSource = null },
+        )
+    }
 
     LaunchedEffect(scannedCode) {
         if (scannedCode != null) {
@@ -356,12 +412,7 @@ fun AddPriceScreen(
                     IconButton(onClick = onDone) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
                 },
                 actions = {
-                    TextButton(onClick = {
-                        if (vm.save()) {
-                            scope.launch { snackbar.showSnackbar(savedText) }
-                            onDone()
-                        }
-                    }) { Text(stringResource(R.string.save), fontWeight = FontWeight.Bold) }
+                    TextButton(onClick = onSave) { Text(stringResource(R.string.save), fontWeight = FontWeight.Bold) }
                 },
             )
         },
@@ -412,12 +463,20 @@ fun AddPriceScreen(
                 )
             }
 
+            // ---- zdjęcie ----
+            PhotoRow(
+                vm = vm,
+                onCamera = photos.camera,
+                onGallery = photos.gallery,
+                onFromFlyer = vm.ocrBitmap?.let { bmp -> { cropWhole = false; cropSource = bmp } },
+            )
+
             // ---- sklep ----
             StorePicker(vm.storeId, isError = vm.error == R.string.error_store_required) { vm.storeId = it }
 
             // ---- rodzaj ceny ----
             Text(stringResource(R.string.promo_type), style = MaterialTheme.typography.labelLarge)
-            androidx.compose.foundation.layout.FlowRow(
+            FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 listOf(
@@ -489,12 +548,7 @@ fun AddPriceScreen(
 
             vm.error?.let { Text(stringResource(it), color = MaterialTheme.colorScheme.error) }
             Button(
-                onClick = {
-                    if (vm.save()) {
-                        scope.launch { snackbar.showSnackbar(savedText) }
-                        onDone()
-                    }
-                },
+                onClick = onSave,
                 modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
             ) { Text(stringResource(R.string.save)) }
         }
@@ -541,6 +595,59 @@ private fun OcrSection(vm: AddPriceViewModel, onPhoto: () -> Unit, onPick: () ->
                     TextButton(onClick = vm::useSelectedAsName) { Text(stringResource(R.string.ocr_use_as_name)) }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun PhotoRow(vm: AddPriceViewModel, onCamera: () -> Unit, onGallery: () -> Unit, onFromFlyer: (() -> Unit)?) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        val pending = vm.pendingImage
+        if (pending != null) {
+            val image = remember(pending) { pending.asImageBitmap() }
+            Image(
+                image,
+                contentDescription = null,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(72.dp).clip(RoundedCornerShape(10.dp)).background(Color.White),
+            )
+        } else {
+            ProductImage(vm.previewProduct(), 72.dp)
+        }
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(stringResource(R.string.photo_section), style = MaterialTheme.typography.labelLarge, modifier = Modifier.weight(1f))
+                if (pending != null) {
+                    IconButton(onClick = { vm.pendingImage = null }, modifier = Modifier.size(28.dp)) {
+                        Icon(Icons.Outlined.Close, stringResource(R.string.delete), Modifier.size(18.dp))
+                    }
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                AssistChip(
+                    onClick = onCamera,
+                    label = { Text(stringResource(R.string.photo_camera)) },
+                    leadingIcon = { Icon(Icons.Outlined.PhotoCamera, null, Modifier.size(18.dp)) },
+                )
+                AssistChip(
+                    onClick = onGallery,
+                    label = { Text(stringResource(R.string.photo_gallery)) },
+                    leadingIcon = { Icon(Icons.Outlined.Image, null, Modifier.size(18.dp)) },
+                )
+                if (onFromFlyer != null) {
+                    AssistChip(
+                        onClick = onFromFlyer,
+                        label = { Text(stringResource(R.string.photo_from_flyer)) },
+                        leadingIcon = { Icon(Icons.Outlined.ContentCut, null, Modifier.size(18.dp)) },
+                    )
+                }
+            }
+            Text(
+                stringResource(R.string.photo_add_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

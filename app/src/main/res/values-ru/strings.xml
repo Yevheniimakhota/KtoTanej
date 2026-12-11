@@ -119,7 +119,7 @@
     <string name="field_valid_to">Действует до</string>
     <string name="field_source">Источник</string>
     <string name="ocr_section">Распознать из газетки</string>
-    <string name="ocr_take_photo">Сфотографировать</string>
+    <string name="ocr_take_photo">Камера</string>
     <string name="ocr_pick_image">Из галереи</string>
     <string name="ocr_processing">Распознаю текст…</string>
     <string name="ocr_tap_hint">Нажмите на рамки с ценой и описанием товара — поля заполнятся сами. Можно выбрать несколько рамок.</string>
@@ -153,4 +153,23 @@
     <string name="about_data_title">Откуда цены?</string>
     <string name="about_data_text">1. Open Prices — открытая база цен, которую пополняют покупатели (проект Open Food Facts). Данные по всей Польше, обновляются постоянно, но пока неполные.\n2. Ваши цены — из газеток, с ценников и чеков (вкладка «Газетки»), с условиями вроде «при покупке 2 шт.», «2+1», «с картой».\nТорговые сети не публикуют свои прайс-листы открыто, поэтому приложение объединяет эти два источника. Вы можете помочь другим, добавляя цены в Open Prices.</string>
     <string name="open_prices_link">Открыть Open Prices</string>
+
+    <!-- фото товаров -->
+    <string name="close">Закрыть</string>
+    <string name="photo_section">Фото товара</string>
+    <string name="photo_add_hint">Будет видно в поиске, корзине и списке цен.</string>
+    <string name="photo_camera">Камера</string>
+    <string name="photo_gallery">Галерея</string>
+    <string name="photo_from_flyer">Вырезать из газетки</string>
+    <string name="photo_crop_title">Вырежьте фото товара</string>
+    <string name="photo_crop_hint">Проведите пальцем по фото, чтобы выделить товар. Касание снимает выделение.</string>
+    <string name="photo_use_whole">Всё фото</string>
+    <string name="photo_crop_use">Вырезать</string>
+    <string name="photo_source_user">Ваше фото</string>
+    <string name="photo_source_off">Фото из Open Food Facts. Можно добавить своё.</string>
+    <string name="photo_none">Фото нет — сделайте снимок или выберите из галереи.</string>
+    <string name="photo_remove">Удалить моё фото</string>
+    <string name="photo_failed">Не удалось загрузить фото</string>
+    <string name="photo_saved">Фото сохранено</string>
+    <string name="photo_edit">Фото товара</string>
 </resources>

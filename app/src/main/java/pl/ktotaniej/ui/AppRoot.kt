@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -37,8 +38,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
+import kotlinx.coroutines.CoroutineScope
 import pl.ktotaniej.R
 import pl.ktotaniej.data.Repository
+import pl.ktotaniej.ui.components.LocalUserImages
+import pl.ktotaniej.ui.components.UserImages
 import pl.ktotaniej.ui.screens.AddPriceScreen
 import pl.ktotaniej.ui.screens.CompareScreen
 import pl.ktotaniej.ui.screens.FlyersScreen
@@ -49,6 +53,9 @@ import pl.ktotaniej.ui.screens.StoresScreen
 
 val LocalRepo = staticCompositionLocalOf<Repository> { error("Repository not provided") }
 val LocalSnackbar = staticCompositionLocalOf<SnackbarHostState> { error("Snackbar not provided") }
+
+/** Zakres korutyn żyjący dłużej niż pojedynczy ekran (zapis po zamknięciu formularza, komunikaty). */
+val LocalAppScope = staticCompositionLocalOf<CoroutineScope> { error("Scope not provided") }
 
 const val SCANNED_CODE = "scanned_code"
 
@@ -92,7 +99,14 @@ fun AppRoot() {
     val repo = LocalRepo.current
     val data by repo.data.collectAsStateWithLifecycle()
 
-    CompositionLocalProvider(LocalSnackbar provides snackbar) {
+    val userImages = remember(data.productImages) { UserImages(data.productImages, repo.images.dir) }
+    val appScope = rememberCoroutineScope()
+
+    CompositionLocalProvider(
+        LocalSnackbar provides snackbar,
+        LocalUserImages provides userImages,
+        LocalAppScope provides appScope,
+    ) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
             bottomBar = {

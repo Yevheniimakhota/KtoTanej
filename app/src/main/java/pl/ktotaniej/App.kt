@@ -4,6 +4,7 @@ import android.app.Application
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import pl.ktotaniej.data.LocalStore
 import pl.ktotaniej.data.OpenPricesApi
@@ -30,5 +31,6 @@ class App : Application() {
             .build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         repo = Repository(OpenPricesApi(client), LocalStore(File(filesDir, "data.json"), scope))
+        scope.launch(Dispatchers.IO) { runCatching { repo.cleanupImages() } }
     }
 }

@@ -2,7 +2,13 @@ package pl.ktotaniej
 
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -119,13 +125,35 @@ class ScreenshotTest {
             ),
             compare = listOf(CompareItem(mleko, 2), CompareItem(maslo, 1), CompareItem(banany, 1), CompareItem(uht, 3)),
             recent = listOf(mleko, uht, banany),
+            productImages = mapOf(maslo.key to "p_maslo.jpg"),
         )
+    }
+
+    /** Przykładowe „zdjęcie” zrobione przez użytkownika: kostka masła. */
+    private fun butterPhoto(): Bitmap {
+        val bmp = Bitmap.createBitmap(600, 600, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        c.drawColor(Color.rgb(236, 239, 241))
+        val p = Paint(Paint.ANTI_ALIAS_FLAG)
+        p.color = Color.rgb(255, 214, 79)
+        c.drawRoundRect(70f, 170f, 530f, 450f, 24f, 24f, p)
+        p.color = Color.rgb(21, 101, 192)
+        c.drawRect(70f, 250f, 530f, 370f, p)
+        p.color = Color.WHITE
+        p.textSize = 64f
+        p.isFakeBoldText = true
+        p.textAlign = Paint.Align.CENTER
+        c.drawText("MASŁO", 300f, 330f, p)
+        return bmp
     }
 
     private fun start() {
         val dir = File(System.getProperty("java.io.tmpdir"), "ktotaniej-" + System.nanoTime()).apply { mkdirs() }
         val file = File(dir, "data.json")
         file.writeText(Json { encodeDefaults = true }.encodeToString(AppData.serializer(), demoData()))
+        File(dir, "images").apply { mkdirs() }.resolve("p_maslo.jpg").outputStream().use {
+            butterPhoto().compress(Bitmap.CompressFormat.JPEG, 90, it)
+        }
         val repo = Repository(OpenPricesApi(fakeClient()), LocalStore(file, CoroutineScope(Dispatchers.IO)))
         compose.setContent {
             KtoTaniejTheme {
@@ -179,6 +207,20 @@ class ScreenshotTest {
         compose.onNodeWithText("Sklepy").performClick()
         waitText("Porównywane sklepy (kolejność kolumn)")
         shot("06_stores_pl")
+
+        // zdjęcie produktu dodane przez użytkownika
+        compose.onNodeWithText("Szukaj").performClick()
+        compose.onNode(hasSetTextAction()).performTextClearance()
+        compose.onNode(hasSetTextAction()).performTextInput("masło")
+        waitText("Masło Extra Łaciate 200 g")
+        waitNoText("…")
+        compose.onAllNodesWithText("Masło Extra Łaciate 200 g")[0].performClick()
+        waitText("Ceny w sklepach")
+        shot("07_product_photo_pl")
+        compose.onNodeWithContentDescription("Zdjęcie produktu").performClick()
+        waitText("Twoje zdjęcie")
+        compose.waitForIdle()
+        compose.onNode(isDialog()).captureRoboImage("build/screenshots/08_photo_dialog_pl.png")
     }
 
     @Test

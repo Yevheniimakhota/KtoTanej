@@ -149,4 +149,6 @@ data class AppData(
     val compare: List<CompareItem> = emptyList(),
     val settings: Settings = Settings(),
     val recent: List<Product> = emptyList(),
+    /** Zdjęcia zrobione przez użytkownika: klucz produktu → nazwa pliku w katalogu images/. */
+    val productImages: Map<String, String> = emptyMap(),
 )

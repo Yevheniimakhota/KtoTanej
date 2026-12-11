@@ -51,6 +51,7 @@ import pl.ktotaniej.R
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.data.UserPrice
 import pl.ktotaniej.ui.LocalRepo
+import pl.ktotaniej.ui.components.ProductImage
 import pl.ktotaniej.ui.LocalSnackbar
 import pl.ktotaniej.ui.components.InfoCard
 import pl.ktotaniej.ui.components.StoreBadge
@@ -136,7 +137,9 @@ private fun UserPriceRow(p: UserPrice, today: LocalDate, onClick: () -> Unit, on
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
-        Row(Modifier.padding(start = 12.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            ProductImage(p.toProduct(), 48.dp)
+            Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (store != null) StoreBadge(store, small = true)

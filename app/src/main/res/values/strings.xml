@@ -159,4 +159,23 @@
     <string name="about_data_title">Skąd są ceny?</string>
     <string name="about_data_text">1. Open Prices – otwarta baza cen tworzona przez kupujących (projekt Open Food Facts). Dane z całej Polski, aktualizowane na bieżąco, ale jeszcze niekompletne.\n2. Twoje ceny – z gazetek, cenówek i paragonów (zakładka „Gazetki”), z warunkami typu „przy zakupie 2 szt.”, „2+1”, „z kartą”.\nSieci handlowe nie udostępniają publicznie swoich cenników, dlatego aplikacja łączy te dwa źródła. Możesz pomóc innym, dodając ceny w Open Prices.</string>
     <string name="open_prices_link">Otwórz Open Prices</string>
+
+    <!-- zdjęcia produktów -->
+    <string name="close">Zamknij</string>
+    <string name="photo_section">Zdjęcie produktu</string>
+    <string name="photo_add_hint">Pokaże się w wyszukiwarce, koszyku i na liście cen.</string>
+    <string name="photo_camera">Aparat</string>
+    <string name="photo_gallery">Galeria</string>
+    <string name="photo_from_flyer">Wytnij z gazetki</string>
+    <string name="photo_crop_title">Wytnij zdjęcie produktu</string>
+    <string name="photo_crop_hint">Przeciągnij palcem po zdjęciu, aby zaznaczyć produkt. Dotknięcie usuwa zaznaczenie.</string>
+    <string name="photo_use_whole">Całe zdjęcie</string>
+    <string name="photo_crop_use">Wytnij</string>
+    <string name="photo_source_user">Twoje zdjęcie</string>
+    <string name="photo_source_off">Zdjęcie z Open Food Facts. Możesz dodać własne.</string>
+    <string name="photo_none">Brak zdjęcia – zrób je albo wybierz z galerii.</string>
+    <string name="photo_remove">Usuń moje zdjęcie</string>
+    <string name="photo_failed">Nie udało się wczytać zdjęcia</string>
+    <string name="photo_saved">Zdjęcie zapisane</string>
+    <string name="photo_edit">Zdjęcie produktu</string>
 </resources>

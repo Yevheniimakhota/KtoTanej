@@ -21,6 +21,9 @@ class LocalStore(private val file: File, private val scope: CoroutineScope) {
         coerceInputValues = true
     }
     private val mutex = Mutex()
+
+    /** Katalog z plikiem danych – obok trzymamy zdjęcia produktów. */
+    val dir: File get() = file.absoluteFile.parentFile!!
     private val _data = MutableStateFlow(load())
     val data: StateFlow<AppData> = _data.asStateFlow()
 

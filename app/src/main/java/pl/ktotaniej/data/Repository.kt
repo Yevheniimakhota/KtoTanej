@@ -1,6 +1,10 @@
 package pl.ktotaniej.data
 
+import android.graphics.Bitmap
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.withContext
+import java.io.File
 import java.io.IOException
 import java.time.LocalDate
 import java.util.UUID
@@ -11,6 +15,8 @@ data class SearchResult(val products: List<Product>, val hasMore: Boolean)
 class Repository(private val api: OpenPricesApi, private val local: LocalStore) {
 
     val data: StateFlow<AppData> get() = local.data
+
+    val images = ImageFiles(File(local.dir, "images"))
 
     private val productCache = ConcurrentHashMap<String, Product>()
 
@@ -172,6 +178,27 @@ class Repository(private val api: OpenPricesApi, private val local: LocalStore) 
     fun deleteUserPrice(id: String) = local.update { d -> d.copy(userPrices = d.userPrices.filter { it.id != id }) }
 
     fun restoreUserPrice(p: UserPrice) = saveUserPrice(p)
+
+    // ---------- zdjęcia produktów ----------
+
+    /** Plik ze zdjęciem zrobionym przez użytkownika (ma pierwszeństwo przed zdjęciem z bazy). */
+    fun userImage(key: String, d: AppData = data.value): File? = d.productImages[key]?.let(images::file)
+
+    suspend fun setProductImage(key: String, bitmap: Bitmap) {
+        val name = images.save(bitmap)
+        val old = data.value.productImages[key]
+        local.update { d -> d.copy(productImages = d.productImages + (key to name)) }
+        if (old != null && old != name) withContext(Dispatchers.IO) { images.delete(old) }
+    }
+
+    fun removeProductImage(key: String) {
+        val old = data.value.productImages[key] ?: return
+        local.update { d -> d.copy(productImages = d.productImages - key) }
+        images.delete(old)
+    }
+
+    /** Sprzątanie przy starcie: pliki bez wpisu w danych. */
+    fun cleanupImages() = images.deleteAllExcept(data.value.productImages.values.toSet())
 
     fun setSelectedStores(ids: List<String>) = local.update { d -> d.copy(settings = d.settings.copy(selectedStores = ids)) }
 
