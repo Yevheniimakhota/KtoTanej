@@ -165,6 +165,94 @@
    "offers": [],
    "flyers": [],
    "error": "HTTPError: HTTP Error 403: Forbidden"
+  },
+  "stokrotka": {
+   "fetchedAt": 1797020342593,
+   "offers": [
+    {
+     "id": "web:stokrotka:1498-8-2",
+     "storeId": "stokrotka",
+     "name": "Banany",
+     "price": 2.99,
+     "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
+     "category": "owoce-i-warzywa",
+     "regularPrice": 6.99,
+     "promo": {
+      "type": "DISCOUNT",
+      "loyalty": true
+     },
+     "perKg": true,
+     "validFrom": "2026-12-12",
+     "validTo": "2026-12-12",
+     "note": "Limit: 2 kg/aplikacja · Gazetka Supermarket, str. 8",
+     "imageUrl": "https://raw.githubusercontent.com/Yevheniimakhota/KtoTanej/data/img/stokrotka/1498/8-2.jpg"
+    },
+    {
+     "id": "web:stokrotka:1498-39-14",
+     "storeId": "stokrotka",
+     "name": "Mascarpone Galbani",
+     "price": 7.99,
+     "packaging": "250 g",
+     "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
+     "category": "sery-nabial-i-jaja",
+     "regularPrice": 9.99,
+     "promo": {
+      "type": "MULTI_BUY",
+      "qty": 2
+     },
+     "validFrom": "2026-12-10",
+     "validTo": "2026-12-16",
+     "note": "Gazetka Supermarket, str. 39",
+     "imageUrl": "https://raw.githubusercontent.com/Yevheniimakhota/KtoTanej/data/img/stokrotka/1498/39-14.jpg"
+    },
+    {
+     "id": "web:stokrotka:1498-3-4",
+     "storeId": "stokrotka",
+     "name": "Schab Hetmański",
+     "price": 19.9,
+     "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
+     "category": "mieso-i-drob",
+     "regularPrice": 36.9,
+     "promo": {
+      "type": "DISCOUNT",
+      "loyalty": true
+     },
+     "perKg": true,
+     "validFrom": "2026-12-10",
+     "validTo": "2026-12-16",
+     "note": "cena za 100 g: 1,99 zł · bez aplikacji: 29,90 zł/kg · Gazetka Supermarket, str. 3",
+     "imageUrl": "https://raw.githubusercontent.com/Yevheniimakhota/KtoTanej/data/img/stokrotka/1498/3-4.jpg"
+    },
+    {
+     "id": "web:stokrotka:1498-8-5",
+     "storeId": "stokrotka",
+     "name": "Jaja z Wolnego Wybiegu O!jajo",
+     "price": 8.99,
+     "packaging": "10 szt.",
+     "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
+     "category": "sery-nabial-i-jaja",
+     "regularPrice": 12.99,
+     "promo": {
+      "type": "MULTI_BUY",
+      "qty": 3
+     },
+     "validFrom": "2026-12-13",
+     "validTo": "2026-12-16",
+     "note": "Gazetka Supermarket, str. 8",
+     "imageUrl": "https://raw.githubusercontent.com/Yevheniimakhota/KtoTanej/data/img/stokrotka/1498/8-5.jpg"
+    }
+   ],
+   "flyers": [
+    {
+     "id": "stokrotka:1498",
+     "storeId": "stokrotka",
+     "title": "Gazetka Supermarket",
+     "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
+     "coverUrl": "https://stokrotka.pl/data/domains/1/pl/c_browser_press_online/214/1498/01-supermarket-50-26-www.jpg",
+     "validFrom": "2026-12-10",
+     "validTo": "2026-12-16"
+    }
+   ]
   }
  }
 }

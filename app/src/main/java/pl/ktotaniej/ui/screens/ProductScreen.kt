@@ -99,8 +99,6 @@ data class ProductState(
     val product: Product? = null,
     val loading: Boolean = true,
     val error: Boolean = false,
-    val remote: List<PriceObservation> = emptyList(),
-    val pricesLoading: Boolean = true,
 )
 
 class ProductViewModel(private val repo: Repository, private val key: String) : ViewModel() {
@@ -113,7 +111,8 @@ class ProductViewModel(private val repo: Repository, private val key: String) : 
 
     fun load(force: Boolean) {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = false, pricesLoading = true) }
+            _state.update { it.copy(loading = true, error = false) }
+            if (force) launch { runCatching { repo.refreshWebOffers(force = true) } }
             val product = try {
                 repo.product(key)
             } catch (e: CancellationException) {
@@ -125,14 +124,6 @@ class ProductViewModel(private val repo: Repository, private val key: String) : 
             val shown = product ?: _state.value.product ?: Product(key = key, name = "")
             _state.update { it.copy(product = shown, loading = false) }
             if (product != null) repo.addRecent(product)
-            try {
-                val remote = repo.remoteObservations(listOf(key), force)[key].orEmpty()
-                _state.update { it.copy(remote = remote, pricesLoading = false) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(pricesLoading = false, error = true) }
-            }
         }
     }
 }
@@ -154,7 +145,7 @@ fun ProductScreen(
     val addedText = stringResource(R.string.added_to_compare)
     val web by repo.web.collectAsStateWithLifecycle()
     val today = LocalToday.current
-    val offers = remember(state.remote, data, web, today) { repo.offers(productKey, state.remote, data, web, today) }
+    val offers = remember(data, web, today) { repo.offers(productKey, data, web, today) }
     val stores = data.settings.selectedStores.mapNotNull(Stores::byId)
     val inCompare = data.compare.any { it.product.key == productKey }
     val product = state.product
@@ -214,7 +205,7 @@ fun ProductScreen(
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            if (state.loading || state.pricesLoading) {
+            if (state.loading) {
                 item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
             }
             if (product != null) {
@@ -312,7 +303,7 @@ fun ProductScreen(
             }
 
             item { SectionTitle(stringResource(R.string.price_history), Modifier.padding(top = 6.dp)) }
-            if (offers.history.isEmpty() && !state.pricesLoading) {
+            if (offers.history.isEmpty() && !state.loading) {
                 item { InfoCard(stringResource(R.string.no_history)) }
             }
             items(offers.history.take(60)) { obs ->

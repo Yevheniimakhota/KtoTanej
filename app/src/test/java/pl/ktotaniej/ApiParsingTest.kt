@@ -13,25 +13,6 @@ class ApiParsingTest {
     private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
 
     @Test
-    fun prices() {
-        val items = api.parsePrices(res("prices_codes.json"))
-        assertTrue(items.isNotEmpty())
-        val obs = items.mapNotNull { it.toObservation() }
-        assertEquals(items.size, obs.size)
-        assertTrue(obs.all { it.price > 0 && it.date != null })
-        // znane sieci rozpoznane po nazwie lokalizacji
-        assertTrue(obs.any { it.storeId == "lidl" })
-        assertTrue(obs.count { it.storeId != null } >= obs.size / 2)
-    }
-
-    @Test
-    fun categoryPricesPerKg() {
-        val obs = api.parsePrices(res("prices_bananas.json")).mapNotNull { it.toObservation() }
-        assertTrue(obs.isNotEmpty())
-        assertTrue(obs.any { it.perKg })
-    }
-
-    @Test
     fun productsPage() {
         val page = api.parseProductPage(res("products_maslo.json"))
         assertTrue(page.products.isNotEmpty())

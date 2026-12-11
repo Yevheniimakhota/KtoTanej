@@ -33,7 +33,7 @@ _NAME_RULES = [
     (READY, r"pierog|uszk[ai]|golabk|krokiet|zup[ay]|danie|lasagn|nalesnik|kopytk|pyz|kluski slaskie|bigos|flaki|"
             r"pizz"),
     (FISH, r"ryb[ay]?\b|rybn|sledz|losos|makrel|karp|dorsz|tunczyk|krewet|pstrag|mintaj|morszczuk|sardynk|"
-           r"paluszki surimi|owoce morza|szprot"),
+           r"paluszki surimi|owoce morza|szprot|mirun|halibut|tilapi|panga\b"),
     (SWEETS, r"czekolad|bombonier|lizak|slodycz|baton|chips|chrupk|wafl|wafel|ciast|zelk|galaretk|przekask|"
              r"orzesz|orzech|paluszk|krakers|popcorn|pralin|cukierk|piernik|deser|wafelek|sezamk|herbatnik|"
              r"biszkopt|delicje|pianki|jajko niespodz|goferk|panettone|sekacz|babka|keks|strucl|makowiec|kajmak|"
@@ -42,7 +42,8 @@ _NAME_RULES = [
              r"ciecierzyc|soczewic|makaron|spaghetti|tortellini|ryz\b|kasz|maka|olej|oliw|ocet|przypraw|"
              r"sol\b|cukier|sos\b|ketchup|majonez|musztard|chrzan|miod|dzem|powidl|platki|musli|granol|"
              r"zelatyn|budyn|kisiel|drozdz|aromat|bulion|kostk|nutella|krem czekoladowy|maslo orzech|tortill|"
-             r"buraczki|ogorki konserw|papryka konserw|grzyby|kakao"),
+             r"buraczki|ogorki konserw|papryka konserw|grzyby|kakao|zurawin|korniszon|pulpa pomidor|passata|"
+             r"salatka jarzyn"),
     (DRINKS, r"wod[ay]\b|woda|sok\b|soki|napoj|nektar|kawa|kawy|herbat|syrop|kwas chlebowy|lemoniad|cola|"
              r"pepsi|energetyk|izoton|kompot|napar|kakao rozpuszcz"),
     (DAIRY, r"mlek|mleczn|ser\b|sery|serek|twarog|jogurt|kefir|maslan|smietan|smietank|maslo|masla|jaj[ae]|"

@@ -1,9 +1,6 @@
 package pl.ktotaniej.data
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
@@ -19,11 +16,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
-import java.time.LocalDate
 
 /**
- * Klient Open Prices (prices.openfoodfacts.org) – otwartej bazy cen tworzonej przez społeczność
- * Open Food Facts (licencja ODbL) – oraz API produktów Open Food Facts.
+ * Baza produktów Open Food Facts (przez API Open Prices i bezpośrednio) – tylko nazwa, marka,
+ * gramatura i zdjęcie po kodzie kreskowym. Ceny bierzemy wyłącznie z gazetek sklepów.
  */
 class OpenPricesApi(private val client: OkHttpClient) {
 
@@ -78,31 +74,6 @@ class OpenPricesApi(private val client: OkHttpClient) {
         return parseProductPage(text)
     }
 
-    /** Ceny w PLN dla wielu kodów naraz (po 20 kodów na zapytanie). */
-    suspend fun pricesForCodes(codes: Collection<String>): List<Pair<String, PriceObservation>> = coroutineScope {
-        codes.distinct().chunked(20).map { chunk ->
-            async { fetchPrices { addQueryParameter("product_code__in", chunk.joinToString(",")) } }
-        }.awaitAll().flatten().mapNotNull { dto ->
-            val code = dto.productCode ?: return@mapNotNull null
-            dto.toObservation()?.let { code to it }
-        }
-    }
-
-    suspend fun pricesForCategory(tags: List<String>): List<PriceObservation> = coroutineScope {
-        tags.map { tag -> async { fetchPrices { addQueryParameter("category_tag", tag) } } }
-            .awaitAll().flatten().mapNotNull { it.toObservation() }
-    }
-
-    private suspend fun fetchPrices(filter: HttpUrl.Builder.() -> Unit): List<PriceDto> {
-        val b = BASE.toHttpUrl().newBuilder().addPathSegment("prices")
-            .addQueryParameter("currency", "PLN")
-            .addQueryParameter("order_by", "-date")
-            .addQueryParameter("size", "100")
-        b.filter()
-        val text = get(b.build()) ?: return emptyList()
-        return parsePrices(text)
-    }
-
     // ---- parsowanie (publiczne dla testów) ----
 
     fun parseProduct(text: String): Product? = json.decodeFromString<ProductDto>(text).toProduct()
@@ -111,8 +82,6 @@ class OpenPricesApi(private val client: OkHttpClient) {
         val dto = json.decodeFromString<PageDto<ProductDto>>(text)
         return ProductPage(dto.items.mapNotNull { it.toProduct() }, dto.total, dto.page, dto.pages)
     }
-
-    fun parsePrices(text: String): List<PriceDto> = json.decodeFromString<PageDto<PriceDto>>(text).items
 
     fun parseOffProduct(code: String, text: String): Product? {
         val r = json.decodeFromString<OffResponse>(text)
@@ -167,55 +136,6 @@ data class ProductDto(
             quantityUnit = productQuantityUnit,
             imageUrl = imageUrl,
             priceCount = priceCount,
-        )
-    }
-}
-
-@Serializable
-data class LocationDto(
-    val type: String? = null,
-    @SerialName("osm_name") val osmName: String? = null,
-    @SerialName("osm_brand") val osmBrand: String? = null,
-    @SerialName("osm_address_city") val city: String? = null,
-    @SerialName("website_url") val websiteUrl: String? = null,
-)
-
-@Serializable
-data class PriceDto(
-    val id: Long = 0,
-    val type: String? = null,
-    @SerialName("product_code") val productCode: String? = null,
-    @SerialName("category_tag") val categoryTag: String? = null,
-    val price: Double = 0.0,
-    @SerialName("price_is_discounted") val isDiscounted: Boolean? = null,
-    @SerialName("price_without_discount") val priceWithoutDiscount: Double? = null,
-    @SerialName("discount_type") val discountType: String? = null,
-    @SerialName("price_per") val pricePer: String? = null,
-    val currency: String? = null,
-    val date: String? = null,
-    val location: LocationDto? = null,
-) {
-    fun toObservation(): PriceObservation? {
-        if (currency != null && currency != "PLN") return null
-        if (price <= 0) return null
-        val loc = location
-        val store = Stores.match(loc?.osmBrand) ?: Stores.match(loc?.osmName) ?: Stores.matchDomain(loc?.websiteUrl)
-        val promo = when {
-            isDiscounted != true -> Promo()
-            discountType == "QUANTITY" -> Promo(PromoType.MULTI_BUY, qty = 0)
-            discountType == "LOYALTY_PROGRAM" -> Promo(PromoType.DISCOUNT, loyalty = true)
-            else -> Promo(PromoType.DISCOUNT)
-        }
-        return PriceObservation(
-            storeId = store?.id,
-            storeName = store?.name ?: loc?.osmBrand ?: loc?.osmName ?: loc?.websiteUrl ?: "?",
-            price = price,
-            regularPrice = priceWithoutDiscount?.takeIf { it > price },
-            promo = promo,
-            perKg = pricePer == "KILOGRAM",
-            date = date?.let { runCatching { LocalDate.parse(it) }.getOrNull() },
-            city = loc?.city,
-            source = OfferSource.OPEN_PRICES,
         )
     }
 }

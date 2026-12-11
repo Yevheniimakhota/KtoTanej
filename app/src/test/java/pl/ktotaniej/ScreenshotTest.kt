@@ -21,11 +21,6 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.jsonArray
-import kotlinx.serialization.json.jsonObject
-import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
@@ -88,7 +83,7 @@ class ScreenshotTest {
 
     private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
 
-    /** Serwer udający Open Prices – odpowiada zapisanymi plikami JSON. */
+    /** Serwer udający bazę produktów – odpowiada zapisanymi plikami JSON. */
     private fun fakeClient(): OkHttpClient = OkHttpClient.Builder().addInterceptor { chain ->
         val url = chain.request().url
         val path = url.encodedPath
@@ -97,14 +92,6 @@ class ScreenshotTest {
             path.endsWith("/products") -> emptyPage
             path.endsWith("/products/code/5900512320335") -> res("product_mleko2.json")
             path.endsWith("/products/code/5905784329192") -> res("product_code.json")
-            path.endsWith("/prices") && url.queryParameter("product_code__in") != null -> {
-                val codes = url.queryParameter("product_code__in")!!.split(",").toSet()
-                val all = json.parseToJsonElement(res("search_mleko_prices.json")).jsonObject
-                val items = all["items"]!!.jsonArray.filter { it.jsonObject["product_code"]?.jsonPrimitive?.content in codes }
-                JsonObject(all + ("items" to JsonArray(items))).toString()
-            }
-            path.endsWith("/prices") && url.queryParameter("category_tag") == "en:bananas" -> res("prices_bananas.json")
-            path.endsWith("/prices") -> emptyPage
             else -> null
         }
         Response.Builder()

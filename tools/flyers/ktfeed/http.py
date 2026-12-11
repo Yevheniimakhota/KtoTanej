@@ -17,6 +17,9 @@ class Fetcher:
         self.requests = 0
 
     def get(self, url, accept="text/html,application/json;q=0.9,*/*;q=0.5"):
+        return self.get_bytes(url, accept).decode("utf-8", errors="replace")
+
+    def get_bytes(self, url, accept="*/*", max_bytes=100 * 1024 * 1024):
         for attempt in range(self.retries + 1):
             wait = self._last + self.pause - time.monotonic()
             if wait > 0:
@@ -29,11 +32,13 @@ class Fetcher:
             })
             try:
                 with urllib.request.urlopen(req, timeout=self.timeout) as r:
-                    data = r.read()
+                    data = r.read(max_bytes + 1)
+                    if len(data) > max_bytes:
+                        raise ValueError(f"plik większy niż {max_bytes // 1024 // 1024} MB: {url}")
                     if r.headers.get("Content-Encoding") == "gzip":
                         data = gzip.decompress(data)
                     self.requests += 1
-                    return data.decode("utf-8", errors="replace")
+                    return data
             except urllib.error.HTTPError as e:
                 # 4xx (np. 403 – strona nie chce automatów) nie ponawiamy
                 if e.code < 500 or attempt == self.retries:

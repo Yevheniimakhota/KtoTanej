@@ -36,12 +36,21 @@ class App : Application() {
             }
             .build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        // Dino i Aldi – z pliku ofert zbieranego z gazetek (jedno pobranie), Lidl – prosto ze strony lidl.pl
+        // Dino, Aldi i Stokrotka – z pliku ofert zbieranego z gazetek (jedno pobranie), Lidl – prosto ze strony lidl.pl
         val feed = OfferFeedClient(client)
         val web = WebOffersStore(
             File(filesDir, "offers.json"),
-            providers = listOf(FeedOfferProvider("dino", feed), FeedOfferProvider("aldi", feed), LidlProvider(client)),
-            flyerProviders = listOf(BiedronkaFlyerProvider(client), FeedFlyerProvider("dino", feed)),
+            providers = listOf(
+                FeedOfferProvider("dino", feed),
+                FeedOfferProvider("aldi", feed),
+                FeedOfferProvider("stokrotka", feed),
+                LidlProvider(client),
+            ),
+            flyerProviders = listOf(
+                BiedronkaFlyerProvider(client),
+                FeedFlyerProvider("dino", feed),
+                FeedFlyerProvider("stokrotka", feed),
+            ),
         )
         repo = Repository(OpenPricesApi(client), LocalStore(File(filesDir, "data.json"), scope), web)
         scope.launch(Dispatchers.IO) { runCatching { repo.cleanupImages() } }

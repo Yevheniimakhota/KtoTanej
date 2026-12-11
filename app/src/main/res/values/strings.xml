@@ -38,7 +38,7 @@
     <string name="add_price">Dodaj cenę</string>
     <string name="add_price_from_flyer">Dodaj cenę z gazetki</string>
     <string name="price_history">Wszystkie zgłoszone ceny</string>
-    <string name="no_history">Nikt jeszcze nie zgłosił ceny tego produktu. Dodaj cenę z gazetki lub cenówki – zapamiętamy ją i porównamy.</string>
+    <string name="no_history">Tego produktu nie ma teraz w gazetkach. Dodaj cenę z gazetki lub cenówki – zapamiętamy ją i porównamy.</string>
     <string name="savings">Kupując w %1$s oszczędzasz do %2$s na sztuce</string>
     <string name="observations">%1$d cen</string>
     <string name="refresh">Odśwież</string>
@@ -66,7 +66,7 @@
     <string name="single_price">1 szt.: %1$s</string>
     <string name="regular_price">reg. %1$s</string>
 
-    <string name="data_attribution">Ceny: Open Prices (Open Food Facts), licencja ODbL · Twoje ceny z gazetek</string>
+    <string name="data_attribution">Ceny z gazetek i stron sklepów oraz Twoje · dane produktów: Open Food Facts (ODbL)</string>
 
     <string name="compare_title">Koszyk – porównanie</string>
     <string name="compare_empty">Dodaj produkty z wyszukiwarki lub skanera (przycisk „Do koszyka”), a zobaczysz w tabeli, w którym sklepie cały koszyk wyjdzie najtaniej.</string>
@@ -157,8 +157,7 @@
     <string name="move_up">W górę</string>
     <string name="move_down">W dół</string>
     <string name="about_data_title">Skąd są ceny?</string>
-    <string name="about_data_text">1. Open Prices – otwarta baza cen tworzona przez kupujących (projekt Open Food Facts). Dane z całej Polski, aktualizowane na bieżąco, ale jeszcze niekompletne.\n2. Promocje sieci, pobierane automatycznie: Lidl – z lidl.pl, Dino i Aldi – z ich gazetek i stron ofert (zbierane dwa razy dziennie, z warunkami i datami). Liczą się tylko w dniach, w których obowiązują.\n3. Twoje ceny – z gazetek, cenówek i paragonów (zakładka „Gazetki”), z warunkami typu „przy zakupie 2 szt.”, „2+1”, „z kartą”.\nBiedronka, Kaufland i inne sieci nie udostępniają ofert jako danych – ich ceny dodajesz z gazetki jednym dotknięciem. Możesz też pomóc innym, dodając ceny w Open Prices.</string>
-    <string name="open_prices_link">Otwórz Open Prices</string>
+    <string name="about_data_text">1. Gazetki i promocje sieci, pobierane automatycznie: Lidl – z lidl.pl, Dino, Aldi i Stokrotka – z ich gazetek i stron ofert (zbierane dwa razy dziennie, z warunkami i datami). Liczą się tylko w dniach, w których obowiązują.\n2. Twoje ceny – z gazetek, cenówek i paragonów (zakładka „Gazetki”), z warunkami typu „przy zakupie 2 szt.”, „2+1”, „z aplikacją”.\nBiedronka, Kaufland, Carrefour i inne sieci nie udostępniają ofert jako danych – ich ceny dodajesz z gazetki jednym dotknięciem. Nazwy i zdjęcia produktów po kodzie kreskowym pochodzą z Open Food Facts.</string>
 
     <!-- zdjęcia produktów -->
     <string name="close">Zamknij</string>
@@ -172,7 +171,7 @@
     <string name="photo_use_whole">Całe zdjęcie</string>
     <string name="photo_crop_use">Wytnij</string>
     <string name="photo_source_user">Twoje zdjęcie</string>
-    <string name="photo_source_off">Zdjęcie z Open Food Facts. Możesz dodać własne.</string>
+    <string name="photo_source_off">Zdjęcie z bazy produktów lub z gazetki. Możesz dodać własne.</string>
     <string name="photo_none">Brak zdjęcia – zrób je albo wybierz z galerii.</string>
     <string name="photo_remove">Usuń moje zdjęcie</string>
     <string name="photo_failed">Nie udało się wczytać zdjęcia</string>
@@ -197,7 +196,7 @@
     <string name="web_error_old">Nie udało się odświeżyć (%1$s). Pokazujemy oferty pobrane %2$s.</string>
     <string name="web_error_none">Nie udało się pobrać promocji (%1$s). Sprawdź połączenie z internetem.</string>
     <string name="web_refreshed">Promocje zaktualizowane</string>
-    <string name="web_info">Promocje pobieramy automatycznie: Lidl – z lidl.pl, Dino i Aldi – z ich gazetek i stron ofert (zbierane dwa razy dziennie, razem z warunkami typu „przy zakupie 3 szt.” czy „2+1”). Liczymy je tylko w dniach, w których obowiązują w sklepach, a po promocji porównujemy cenę regularną. Produkty z Dino mają kod kreskowy, więc ich cena pokaże się też po zeskanowaniu. Biedronka i inne sieci nie udostępniają ofert jako danych – ich gazetki otworzysz w zakładce „Gazetki” i odczytasz z nich ceny jednym dotknięciem.</string>
+    <string name="web_info">Promocje pobieramy automatycznie: Lidl – z lidl.pl, Dino, Aldi i Stokrotka – z ich gazetek i stron ofert (zbierane dwa razy dziennie, razem z warunkami typu „przy zakupie 3 szt.”, „2+1” czy „z aplikacją”). Liczymy je tylko w dniach, w których obowiązują w sklepach, a po promocji porównujemy cenę regularną. Zdjęcia produktów Stokrotki to wycinki z gazetki. Produkty z Dino mają kod kreskowy, więc ich cena pokaże się też po zeskanowaniu. Biedronka i inne sieci nie udostępniają ofert jako danych – ich gazetki otworzysz w zakładce „Gazetki” i odczytasz z nich ceny jednym dotknięciem.</string>
     <string name="web_empty_today">Brak aktualnych promocji. Odśwież albo zajrzyj później.</string>
     <string name="web_empty_soon">Brak zapowiedzianych promocji.</string>
     <string name="web_other_category">Pozostałe</string>

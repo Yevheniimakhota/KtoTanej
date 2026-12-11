@@ -34,10 +34,6 @@ class Repository(
 
     private val productCache = ConcurrentHashMap<String, Product>()
 
-    private data class Cached(val time: Long, val obs: List<PriceObservation>)
-
-    private val priceCache = ConcurrentHashMap<String, Cached>()
-
     // ---------- produkty ----------
 
     suspend fun product(key: String): Product? {
@@ -96,9 +92,23 @@ class Repository(
 
     // ---------- wyszukiwanie ----------
 
+    /**
+     * [onlyWithPrices] – tylko produkty z cenami z gazetek i Twoimi (bez sieci);
+     * bez filtra dochodzą produkty z bazy Open Food Facts (nazwa, zdjęcie – bez cen).
+     */
     suspend fun search(query: String, onlyWithPrices: Boolean, page: Int): SearchResult {
         val q = query.trim()
-        val remote = searchRemote(q, onlyWithPrices, page)
+        if (onlyWithPrices) {
+            if (page > 1) return SearchResult(emptyList(), false)
+            val d = data.value
+            val w = web.value
+            val hits = (Produce.search(q).map { it.toProduct() } + searchLocal(q))
+                .distinctBy { it.key }
+                .filter { p -> localObservations(p.key, d, w).isNotEmpty() }
+            hits.forEach { if (it.name.isNotBlank()) productCache.putIfAbsent(it.key, it) }
+            return SearchResult(hits, false)
+        }
+        val remote = searchRemote(q, page)
         if (page > 1) return SearchResult(remote.products, remote.page < remote.pages)
         val localHits = searchLocal(q)
         val produce = Produce.search(q).map { it.toProduct() }
@@ -108,23 +118,23 @@ class Repository(
         return SearchResult(merged, remote.page < remote.pages)
     }
 
-    private suspend fun searchRemote(q: String, onlyWithPrices: Boolean, page: Int): ProductPage {
-        val byName = api.searchProducts(q, "product_name", onlyWithPrices, page, PAGE_SIZE)
+    private suspend fun searchRemote(q: String, page: Int): ProductPage {
+        val byName = api.searchProducts(q, "product_name", false, page, PAGE_SIZE)
         if (byName.products.isNotEmpty() || page > 1) {
             if (page == 1 && byName.products.size < PAGE_SIZE / 2) {
                 // dopełniamy wynikami po marce, np. „mlekovita”
-                val byBrand = runCatching { api.searchProducts(q, "brands", onlyWithPrices, 1, PAGE_SIZE) }.getOrNull()
+                val byBrand = runCatching { api.searchProducts(q, "brands", false, 1, PAGE_SIZE) }.getOrNull()
                 if (byBrand != null) return byName.copy(products = byName.products + byBrand.products)
             }
             return byName
         }
-        val byBrand = api.searchProducts(q, "brands", onlyWithPrices, page, PAGE_SIZE)
+        val byBrand = api.searchProducts(q, "brands", false, page, PAGE_SIZE)
         if (byBrand.products.isNotEmpty()) return byBrand
         // kilka słów („mleko 2%”) – szukamy po najdłuższym i filtrujemy resztą
         val words = q.split(Regex("\\s+")).filter { it.isNotBlank() }
         if (words.size < 2) return byBrand
         val longest = words.maxBy { it.length }
-        val wide = api.searchProducts(longest, "product_name", onlyWithPrices, 1, 100)
+        val wide = api.searchProducts(longest, "product_name", false, 1, 100)
         val normalizedWords = words.map { it.normalized() }
         val filtered = wide.products.filter { p ->
             val text = (p.name + " " + (p.brand ?: "") + " " + (p.quantity ?: "")).normalized()
@@ -162,38 +172,18 @@ class Repository(
 
     // ---------- ceny ----------
 
-    /** Ceny z Open Prices dla wielu produktów naraz (z pamięcią podręczną na 15 min). */
-    suspend fun remoteObservations(keys: Collection<String>, force: Boolean = false): Map<String, List<PriceObservation>> {
-        val now = System.currentTimeMillis()
-        val need = keys.filter { k ->
-            !k.startsWith(Product.CUSTOM_PREFIX) && (force || priceCache[k]?.let { now - it.time > CACHE_MS } ?: true)
-        }
-        val eans = need.filter { it.isNotEmpty() && it.all(Char::isDigit) }
-        if (eans.isNotEmpty()) {
-            val grouped = api.pricesForCodes(eans).groupBy({ it.first }, { it.second })
-            eans.forEach { priceCache[it] = Cached(now, grouped[it].orEmpty()) }
-        }
-        need.filter { it.startsWith(ProduceItem.KEY_PREFIX) }.forEach { key ->
-            val item = Produce.byKey(key) ?: return@forEach
-            priceCache[key] = Cached(now, api.pricesForCategory(item.tags))
-        }
-        return keys.associateWith { priceCache[it]?.obs.orEmpty() }
-    }
-
-    fun cachedObservations(key: String): List<PriceObservation>? = priceCache[key]?.obs
-
+    /** Ceny produktu: z gazetek i stron sklepów oraz wpisane przez Ciebie. */
     fun localObservations(key: String, d: AppData = data.value, w: WebOffers = web.value): List<PriceObservation> =
         d.userPrices.filter { it.productKey == key }.map { it.toObservation() } +
             w.forKey(key).map { it.toObservation(key, w.fetchedDate(it.storeId)) }
 
     fun offers(
         key: String,
-        remote: List<PriceObservation>,
         d: AppData,
         w: WebOffers = web.value,
         today: LocalDate = LocalDate.now(),
     ): ProductOffers =
-        OfferLogic.build(remote + localObservations(key, d, w), d.settings.selectedStores, d.settings.maxAgeDays, today)
+        OfferLogic.build(localObservations(key, d, w), d.settings.selectedStores, d.settings.maxAgeDays, today)
 
     // ---------- dane użytkownika ----------
 
@@ -254,6 +244,5 @@ class Repository(
 
     companion object {
         private const val PAGE_SIZE = 30
-        private const val CACHE_MS = 15 * 60 * 1000L
     }
 }

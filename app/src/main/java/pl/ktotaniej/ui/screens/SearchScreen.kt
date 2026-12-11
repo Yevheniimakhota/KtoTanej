@@ -37,7 +37,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -62,7 +61,6 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pl.ktotaniej.R
-import pl.ktotaniej.data.PriceObservation
 import pl.ktotaniej.data.Product
 import pl.ktotaniej.data.ProductOffers
 import pl.ktotaniej.data.Repository
@@ -85,8 +83,6 @@ data class SearchState(
     val searched: Boolean = false,
     val page: Int = 1,
     val hasMore: Boolean = false,
-    val remote: Map<String, List<PriceObservation>> = emptyMap(),
-    val pricesLoading: Set<String> = emptySet(),
 )
 
 class SearchViewModel(private val repo: Repository) : ViewModel() {
@@ -119,7 +115,6 @@ class SearchViewModel(private val repo: Repository) : ViewModel() {
             try {
                 val r = repo.search(q, _state.value.onlyWithPrices, 1)
                 _state.update { it.copy(results = r.products, page = 1, hasMore = r.hasMore, loading = false, searched = true) }
-                loadPrices(r.products)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -138,31 +133,10 @@ class SearchViewModel(private val repo: Repository) : ViewModel() {
                 val known = s.results.map { it.key }.toSet()
                 val fresh = r.products.filter { it.key !in known }
                 _state.update { it.copy(results = it.results + fresh, page = s.page + 1, hasMore = r.hasMore, loadingMore = false) }
-                loadPrices(fresh)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 _state.update { it.copy(loadingMore = false) }
-            }
-        }
-    }
-
-    /** Ceny dla wszystkich wyników jednym zapytaniem. */
-    fun loadPrices(products: List<Product>, onlyKnown: Boolean = true) {
-        val keys = products.filter { p ->
-            p.key !in _state.value.remote && (p.isCategory || (p.ean != null && (!onlyKnown || p.priceCount > 0)))
-        }.map { it.key }
-        if (keys.isEmpty()) return
-        viewModelScope.launch {
-            _state.update { it.copy(pricesLoading = it.pricesLoading + keys) }
-            try {
-                val m = repo.remoteObservations(keys)
-                _state.update { it.copy(remote = it.remote + m) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-            } finally {
-                _state.update { it.copy(pricesLoading = it.pricesLoading - keys.toSet()) }
             }
         }
     }
@@ -183,13 +157,10 @@ fun SearchScreen(onOpen: (Product) -> Unit) {
 
     val showRecent = state.query.trim().length < 2
     val list = if (showRecent) data.recent else state.results
-    LaunchedEffect(showRecent, data.recent) {
-        if (showRecent) vm.loadPrices(data.recent, onlyKnown = false)
-    }
     val web by repo.web.collectAsStateWithLifecycle()
     val today = LocalToday.current
-    val offers: Map<String, ProductOffers> = remember(list, state.remote, data, web, today) {
-        list.associate { p -> p.key to repo.offers(p.key, state.remote[p.key].orEmpty(), data, web, today) }
+    val offers: Map<String, ProductOffers> = remember(list, data, web, today) {
+        list.associate { p -> p.key to repo.offers(p.key, data, web, today) }
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -243,7 +214,7 @@ fun SearchScreen(onOpen: (Product) -> Unit) {
                         product = p,
                         stores = stores,
                         offers = offers[p.key],
-                        loading = p.key in state.pricesLoading,
+                        loading = false,
                         inCompare = p.key in compareKeys,
                         onClick = { onOpen(p) },
                         onAdd = {

@@ -59,16 +59,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.collectLatest
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pl.ktotaniej.R
 import pl.ktotaniej.data.BasketResult
 import pl.ktotaniej.data.CompareItem
 import pl.ktotaniej.data.OfferLogic
-import pl.ktotaniej.data.PriceObservation
 import pl.ktotaniej.data.Repository
 import pl.ktotaniej.data.Store
 import pl.ktotaniej.data.Stores
@@ -81,23 +76,12 @@ import pl.ktotaniej.ui.theme.LocalPriceColors
 import pl.ktotaniej.util.Fmt
 
 class CompareViewModel(private val repo: Repository) : ViewModel() {
-    val remote = MutableStateFlow<Map<String, List<PriceObservation>>>(emptyMap())
     val loading = MutableStateFlow(false)
 
-    init {
-        viewModelScope.launch {
-            repo.data.map { d -> d.compare.map { it.product.key }.toSet() }.distinctUntilChanged().collectLatest { keys ->
-                fetch(keys.filter { it !in remote.value }, false)
-            }
-        }
-    }
-
-    fun refresh() = viewModelScope.launch { fetch(repo.data.value.compare.map { it.product.key }, true) }
-
-    private suspend fun fetch(keys: List<String>, force: Boolean) {
-        if (keys.isEmpty()) return
+    /** Ponowne pobranie gazetek. */
+    fun refresh() = viewModelScope.launch {
         loading.value = true
-        runCatching { repo.remoteObservations(keys, force) }.onSuccess { m -> remote.update { it + m } }
+        runCatching { repo.refreshWebOffers(force = true) }
         loading.value = false
     }
 }
@@ -114,13 +98,12 @@ fun CompareScreen(onOpen: (String) -> Unit, onSearch: () -> Unit) {
     val repo = LocalRepo.current
     val vm: CompareViewModel = viewModel { CompareViewModel(repo) }
     val data by repo.data.collectAsStateWithLifecycle()
-    val remote by vm.remote.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
     val stores = data.settings.selectedStores.mapNotNull(Stores::byId)
     val web by repo.web.collectAsStateWithLifecycle()
     val today = LocalToday.current
-    val basket = remember(data, remote, web, today) {
-        val offers = data.compare.associate { it.product.key to repo.offers(it.product.key, remote[it.product.key].orEmpty(), data, web, today) }
+    val basket = remember(data, web, today) {
+        val offers = data.compare.associate { it.product.key to repo.offers(it.product.key, data, web, today) }
         OfferLogic.basket(data.compare, offers, stores.map { it.id })
     }
     var editing by remember { mutableStateOf<CompareItem?>(null) }
