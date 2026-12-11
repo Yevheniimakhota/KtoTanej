@@ -1,0 +1,186 @@
+package pl.ktotaniej.data
+
+import kotlinx.coroutines.flow.StateFlow
+import java.io.IOException
+import java.time.LocalDate
+import java.util.UUID
+import java.util.concurrent.ConcurrentHashMap
+
+data class SearchResult(val products: List<Product>, val hasMore: Boolean)
+
+class Repository(private val api: OpenPricesApi, private val local: LocalStore) {
+
+    val data: StateFlow<AppData> get() = local.data
+
+    private val productCache = ConcurrentHashMap<String, Product>()
+
+    private data class Cached(val time: Long, val obs: List<PriceObservation>)
+
+    private val priceCache = ConcurrentHashMap<String, Cached>()
+
+    // ---------- produkty ----------
+
+    suspend fun product(key: String): Product? {
+        productCache[key]?.takeIf { it.name.isNotBlank() }?.let { return it }
+        val result = when {
+            key.startsWith(ProduceItem.KEY_PREFIX) -> Produce.byKey(key)?.toProduct()
+            key.startsWith(Product.CUSTOM_PREFIX) -> localProduct(key)
+            else -> try {
+                val remote = api.product(key)
+                if (remote == null || remote.name.isBlank()) {
+                    val off = runCatching { api.offProduct(key) }.getOrNull()
+                    mergeProducts(remote, off) ?: localProduct(key)
+                } else remote
+            } catch (e: IOException) {
+                localProduct(key) ?: throw e
+            }
+        }
+        // nazwa nadana ręcznie ma pierwszeństwo, gdy w bazie produkt nie ma nazwy
+        val withLocalName = if (result != null && result.name.isBlank()) {
+            localProduct(key)?.let { result.copy(name = it.name, brand = result.brand ?: it.brand) } ?: result
+        } else result
+        withLocalName?.let { productCache[key] = it }
+        return withLocalName
+    }
+
+    private fun mergeProducts(a: Product?, b: Product?): Product? = when {
+        a == null -> b
+        b == null -> a
+        else -> a.copy(
+            name = a.name.ifBlank { b.name },
+            brand = a.brand ?: b.brand,
+            quantity = a.quantity ?: b.quantity,
+            quantityValue = a.quantityValue ?: b.quantityValue,
+            quantityUnit = a.quantityUnit ?: b.quantityUnit,
+            imageUrl = a.imageUrl ?: b.imageUrl,
+        )
+    }
+
+    fun cachedProduct(key: String): Product? = productCache[key]
+
+    private fun localProduct(key: String): Product? {
+        val d = data.value
+        return d.compare.firstOrNull { it.product.key == key }?.product
+            ?: d.recent.firstOrNull { it.key == key && it.name.isNotBlank() }
+            ?: d.userPrices.lastOrNull { it.productKey == key }?.toProduct()
+    }
+
+    // ---------- wyszukiwanie ----------
+
+    suspend fun search(query: String, onlyWithPrices: Boolean, page: Int): SearchResult {
+        val q = query.trim()
+        val remote = searchRemote(q, onlyWithPrices, page)
+        if (page > 1) return SearchResult(remote.products, remote.page < remote.pages)
+        val localHits = searchLocal(q)
+        val produce = Produce.search(q).map { it.toProduct() }
+        val seen = HashSet<String>()
+        val merged = (produce + localHits + remote.products).filter { seen.add(it.key) }
+        merged.forEach { if (it.name.isNotBlank()) productCache.putIfAbsent(it.key, it) }
+        return SearchResult(merged, remote.page < remote.pages)
+    }
+
+    private suspend fun searchRemote(q: String, onlyWithPrices: Boolean, page: Int): ProductPage {
+        val byName = api.searchProducts(q, "product_name", onlyWithPrices, page, PAGE_SIZE)
+        if (byName.products.isNotEmpty() || page > 1) {
+            if (page == 1 && byName.products.size < PAGE_SIZE / 2) {
+                // dopełniamy wynikami po marce, np. „mlekovita”
+                val byBrand = runCatching { api.searchProducts(q, "brands", onlyWithPrices, 1, PAGE_SIZE) }.getOrNull()
+                if (byBrand != null) return byName.copy(products = byName.products + byBrand.products)
+            }
+            return byName
+        }
+        val byBrand = api.searchProducts(q, "brands", onlyWithPrices, page, PAGE_SIZE)
+        if (byBrand.products.isNotEmpty()) return byBrand
+        // kilka słów („mleko 2%”) – szukamy po najdłuższym i filtrujemy resztą
+        val words = q.split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (words.size < 2) return byBrand
+        val longest = words.maxBy { it.length }
+        val wide = api.searchProducts(longest, "product_name", onlyWithPrices, 1, 100)
+        val normalizedWords = words.map { it.normalized() }
+        val filtered = wide.products.filter { p ->
+            val text = (p.name + " " + (p.brand ?: "") + " " + (p.quantity ?: "")).normalized()
+            normalizedWords.all { text.contains(it) }
+        }
+        return ProductPage(filtered, filtered.size, 1, 1)
+    }
+
+    private fun searchLocal(q: String): List<Product> {
+        val words = q.normalized().split(Regex("\\s+")).filter { it.isNotBlank() }
+        if (words.isEmpty()) return emptyList()
+        val d = data.value
+        val candidates = d.userPrices.map { it.toProduct() } + d.compare.map { it.product } + d.recent
+        return candidates.filter { p ->
+            val text = (p.name + " " + (p.brand ?: "")).normalized()
+            words.all { text.contains(it) }
+        }.distinctBy { it.key }
+    }
+
+    // ---------- ceny ----------
+
+    /** Ceny z Open Prices dla wielu produktów naraz (z pamięcią podręczną na 15 min). */
+    suspend fun remoteObservations(keys: Collection<String>, force: Boolean = false): Map<String, List<PriceObservation>> {
+        val now = System.currentTimeMillis()
+        val need = keys.filter { k ->
+            !k.startsWith(Product.CUSTOM_PREFIX) && (force || priceCache[k]?.let { now - it.time > CACHE_MS } ?: true)
+        }
+        val eans = need.filter { it.isNotEmpty() && it.all(Char::isDigit) }
+        if (eans.isNotEmpty()) {
+            val grouped = api.pricesForCodes(eans).groupBy({ it.first }, { it.second })
+            eans.forEach { priceCache[it] = Cached(now, grouped[it].orEmpty()) }
+        }
+        need.filter { it.startsWith(ProduceItem.KEY_PREFIX) }.forEach { key ->
+            val item = Produce.byKey(key) ?: return@forEach
+            priceCache[key] = Cached(now, api.pricesForCategory(item.tags))
+        }
+        return keys.associateWith { priceCache[it]?.obs.orEmpty() }
+    }
+
+    fun cachedObservations(key: String): List<PriceObservation>? = priceCache[key]?.obs
+
+    fun localObservations(key: String, d: AppData = data.value): List<PriceObservation> =
+        d.userPrices.filter { it.productKey == key }.map { it.toObservation() }
+
+    fun offers(key: String, remote: List<PriceObservation>, d: AppData, today: LocalDate = LocalDate.now()): ProductOffers =
+        OfferLogic.build(remote + localObservations(key, d), d.settings.selectedStores, d.settings.maxAgeDays, today)
+
+    // ---------- dane użytkownika ----------
+
+    fun addRecent(p: Product) {
+        if (p.name.isBlank()) return
+        local.update { d -> d.copy(recent = (listOf(p) + d.recent.filter { it.key != p.key }).take(30)) }
+    }
+
+    fun clearRecent() = local.update { it.copy(recent = emptyList()) }
+
+    fun addToCompare(p: Product) = local.update { d ->
+        if (d.compare.any { it.product.key == p.key }) d else d.copy(compare = d.compare + CompareItem(p))
+    }
+
+    fun setCompareQty(key: String, qty: Int) = local.update { d ->
+        d.copy(compare = d.compare.map { if (it.product.key == key) it.copy(qty = qty.coerceIn(1, 99)) else it })
+    }
+
+    fun removeFromCompare(key: String) = local.update { d -> d.copy(compare = d.compare.filter { it.product.key != key }) }
+
+    fun clearCompare() = local.update { it.copy(compare = emptyList()) }
+
+    fun saveUserPrice(p: UserPrice) {
+        local.update { d -> d.copy(userPrices = d.userPrices.filter { it.id != p.id } + p) }
+        productCache.remove(p.productKey)
+    }
+
+    fun deleteUserPrice(id: String) = local.update { d -> d.copy(userPrices = d.userPrices.filter { it.id != id }) }
+
+    fun restoreUserPrice(p: UserPrice) = saveUserPrice(p)
+
+    fun setSelectedStores(ids: List<String>) = local.update { d -> d.copy(settings = d.settings.copy(selectedStores = ids)) }
+
+    fun setMaxAge(days: Int) = local.update { d -> d.copy(settings = d.settings.copy(maxAgeDays = days)) }
+
+    fun newId(): String = UUID.randomUUID().toString()
+
+    companion object {
+        private const val PAGE_SIZE = 30
+        private const val CACHE_MS = 15 * 60 * 1000L
+    }
+}

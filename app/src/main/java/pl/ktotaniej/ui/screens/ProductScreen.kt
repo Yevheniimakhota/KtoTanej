@@ -1,0 +1,316 @@
+package pl.ktotaniej.ui.screens
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.outlined.AddShoppingCart
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.LocalOffer
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.viewmodel.compose.viewModel
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import pl.ktotaniej.R
+import pl.ktotaniej.data.OfferSource
+import pl.ktotaniej.data.PriceObservation
+import pl.ktotaniej.data.Product
+import pl.ktotaniej.data.Repository
+import pl.ktotaniej.data.Stores
+import pl.ktotaniej.ui.LocalRepo
+import pl.ktotaniej.ui.LocalSnackbar
+import pl.ktotaniej.ui.components.InfoCard
+import pl.ktotaniej.ui.components.ProductImage
+import pl.ktotaniej.ui.components.SectionTitle
+import pl.ktotaniej.ui.components.StoreBadge
+import pl.ktotaniej.ui.components.StoreOfferCard
+import pl.ktotaniej.ui.components.promoText
+import pl.ktotaniej.ui.components.sourceText
+import pl.ktotaniej.ui.theme.LocalPriceColors
+import pl.ktotaniej.util.Fmt
+import java.time.LocalDate
+
+data class ProductState(
+    val product: Product? = null,
+    val loading: Boolean = true,
+    val error: Boolean = false,
+    val remote: List<PriceObservation> = emptyList(),
+    val pricesLoading: Boolean = true,
+)
+
+class ProductViewModel(private val repo: Repository, private val key: String) : ViewModel() {
+    private val _state = MutableStateFlow(ProductState(product = repo.cachedProduct(key)))
+    val state = _state.asStateFlow()
+
+    init {
+        load(false)
+    }
+
+    fun load(force: Boolean) {
+        viewModelScope.launch {
+            _state.update { it.copy(loading = true, error = false, pricesLoading = true) }
+            val product = try {
+                repo.product(key)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(error = true) }
+                null
+            }
+            val shown = product ?: _state.value.product ?: Product(key = key, name = "")
+            _state.update { it.copy(product = shown, loading = false) }
+            if (product != null) repo.addRecent(product)
+            try {
+                val remote = repo.remoteObservations(listOf(key), force)[key].orEmpty()
+                _state.update { it.copy(remote = remote, pricesLoading = false) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(pricesLoading = false, error = true) }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ProductScreen(
+    productKey: String,
+    onBack: () -> Unit,
+    onAddPrice: (storeId: String?) -> Unit,
+    onEditPrice: (id: String) -> Unit,
+) {
+    val repo = LocalRepo.current
+    val vm: ProductViewModel = viewModel(key = "product-$productKey") { ProductViewModel(repo, productKey) }
+    val state by vm.state.collectAsStateWithLifecycle()
+    val data by repo.data.collectAsStateWithLifecycle()
+    val snackbar = LocalSnackbar.current
+    val scope = rememberCoroutineScope()
+    val addedText = stringResource(R.string.added_to_compare)
+    val today = remember { LocalDate.now() }
+    val offers = remember(state.remote, data) { repo.offers(productKey, state.remote, data, today) }
+    val stores = data.settings.selectedStores.mapNotNull(Stores::byId)
+    val inCompare = data.compare.any { it.product.key == productKey }
+    val product = state.product
+
+    Scaffold(
+        contentWindowInsets = WindowInsets(0),
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.product_title)) },
+                navigationIcon = {
+                    IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.back)) }
+                },
+                actions = {
+                    IconButton(onClick = { vm.load(true) }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.refresh)) }
+                },
+            )
+        },
+    ) { padding ->
+        LazyColumn(
+            Modifier.fillMaxSize().padding(padding),
+            contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            if (state.loading || state.pricesLoading) {
+                item { LinearProgressIndicator(Modifier.fillMaxWidth()) }
+            }
+            if (product != null) {
+                item { ProductHeader(product) }
+            } else if (state.loading) {
+                item {
+                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                }
+            }
+            if (product != null && product.name.isBlank() && !state.loading) {
+                item { InfoCard(stringResource(R.string.unknown_product_hint)) }
+            }
+            if (state.error) {
+                item { Message(stringResource(R.string.error_network), stringResource(R.string.retry)) { vm.load(true) } }
+            }
+
+            // oszczędność
+            val cheapest = offers.cheapest
+            val max = offers.maxFresh
+            if (cheapest != null && max != null && max - cheapest.unitPrice > 0.009) {
+                item {
+                    val colors = LocalPriceColors.current
+                    Text(
+                        stringResource(R.string.savings, cheapest.store.name, Fmt.price(max - cheapest.unitPrice)),
+                        color = colors.cheapFg,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(colors.cheapBg).padding(10.dp),
+                    )
+                }
+            }
+
+            item { SectionTitle(stringResource(R.string.prices_in_stores)) }
+            // sklepy z ceną – od najtańszego; potem stare ceny i brak ceny
+            val sorted = stores.sortedWith(
+                compareBy(
+                    { s -> offers.byStore[s.id]?.let { if (it.stale) 1 else 0 } ?: 2 },
+                    { s -> offers.byStore[s.id]?.unitPrice ?: Double.MAX_VALUE },
+                ),
+            )
+            items(sorted.chunked(2)) { pair ->
+                Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    pair.forEach { store ->
+                        StoreOfferCard(
+                            store = store,
+                            offer = offers.byStore[store.id],
+                            cheapest = offers.cheapestStoreId == store.id,
+                            product = product,
+                            onAdd = { onAddPrice(store.id) },
+                            modifier = Modifier.weight(1f).fillMaxHeight(),
+                        )
+                    }
+                    if (pair.size == 1) Spacer(Modifier.weight(1f))
+                }
+            }
+
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = { onAddPrice(null) }, modifier = Modifier.weight(1f)) {
+                        Icon(Icons.Outlined.LocalOffer, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.add_price), maxLines = 1)
+                    }
+                    Button(
+                        onClick = {
+                            product?.takeIf { it.name.isNotBlank() }?.let {
+                                repo.addToCompare(it)
+                                scope.launch { snackbar.showSnackbar(addedText) }
+                            }
+                        },
+                        enabled = !inCompare && product != null && product.name.isNotBlank(),
+                        modifier = Modifier.weight(1f),
+                    ) {
+                        Icon(if (inCompare) Icons.Filled.Check else Icons.Outlined.AddShoppingCart, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(if (inCompare) R.string.in_compare else R.string.add_to_compare), maxLines = 1)
+                    }
+                }
+            }
+
+            item { SectionTitle(stringResource(R.string.price_history), Modifier.padding(top = 6.dp)) }
+            if (offers.history.isEmpty() && !state.pricesLoading) {
+                item { InfoCard(stringResource(R.string.no_history)) }
+            }
+            items(offers.history.take(60)) { obs ->
+                HistoryRow(obs, onEdit = obs.userPriceId?.let { id -> { onEditPrice(id) } })
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
+            }
+            item {
+                Text(
+                    stringResource(R.string.data_attribution),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 8.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProductHeader(product: Product) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        ProductImage(product, 84.dp)
+        Spacer(Modifier.width(12.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                product.name.ifBlank { stringResource(R.string.unknown_product) },
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.SemiBold,
+            )
+            val sub = listOfNotNull(product.brand, product.quantity).joinToString(" · ")
+            if (sub.isNotEmpty()) Text(sub, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            when {
+                product.isCategory -> Text(stringResource(R.string.produce_label), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                product.ean != null -> Text(stringResource(R.string.ean_label, product.ean!!), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistoryRow(obs: PriceObservation, onEdit: (() -> Unit)?) {
+    val store = Stores.byId(obs.storeId)
+    Row(
+        Modifier.fillMaxWidth().then(if (onEdit != null) Modifier.clickable(onClick = onEdit) else Modifier).padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (store != null) StoreBadge(store, small = true) else Text(obs.storeName, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                obs.city?.let { Text("  $it", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            }
+            val meta = listOfNotNull(
+                sourceText(obs.source),
+                obs.date?.let { Fmt.date(it) },
+                promoText(obs.promo),
+            ).joinToString(" · ")
+            Text(meta, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text(
+                Fmt.price(obs.price) + if (obs.perKg) "/kg" else "",
+                fontWeight = FontWeight.Bold,
+                color = if (obs.promo.isPromo) LocalPriceColors.current.promoFg else MaterialTheme.colorScheme.onSurface,
+            )
+            obs.regularPrice?.let { Text(Fmt.price(it), fontSize = 11.sp, textDecoration = TextDecoration.LineThrough, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+        if (onEdit != null && obs.source != OfferSource.OPEN_PRICES) {
+            Icon(Icons.Outlined.Edit, null, Modifier.padding(start = 8.dp).size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+    }
+}

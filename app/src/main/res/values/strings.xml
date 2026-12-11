@@ -1,0 +1,162 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">KtoTaniej</string>
+
+    <string name="nav_search">Szukaj</string>
+    <string name="nav_scan">Skanuj</string>
+    <string name="nav_compare">Koszyk</string>
+    <string name="nav_flyers">Gazetki</string>
+    <string name="nav_stores">Sklepy</string>
+
+    <string name="search_hint">Szukaj produktu, np. masło</string>
+    <string name="search_only_with_prices">Tylko z cenami</string>
+    <string name="search_recent">Ostatnio oglądane</string>
+    <string name="search_clear_recent">Wyczyść</string>
+    <string name="search_empty_title">Porównaj ceny obok siebie</string>
+    <string name="search_empty_hint">Wpisz nazwę produktu albo zeskanuj kod kreskowy. Ceny z wybranych sklepów zobaczysz w jednym wierszu – najtańsza jest zaznaczona na zielono.</string>
+    <string name="search_no_results">Nic nie znaleziono</string>
+    <string name="search_no_results_try">Spróbuj innej nazwy albo wyłącz filtr „Tylko z cenami”.</string>
+    <string name="load_more">Pokaż więcej</string>
+    <string name="error_network">Brak połączenia z bazą cen</string>
+    <string name="retry">Spróbuj ponownie</string>
+    <string name="clear">Wyczyść</string>
+    <string name="back">Wstecz</string>
+
+    <string name="add_to_compare">Do koszyka</string>
+    <string name="added_to_compare">Dodano do koszyka porównania</string>
+    <string name="in_compare">W koszyku</string>
+
+    <string name="product_title">Produkt</string>
+    <string name="unknown_product">Nieznany produkt</string>
+    <string name="unknown_product_hint">Tego kodu nie ma w bazie. Dodaj cenę z gazetki lub cenówki i nadaj produktowi nazwę.</string>
+    <string name="ean_label">EAN %1$s</string>
+    <string name="produce_label">Owoce i warzywa · cena za kg</string>
+    <string name="prices_in_stores">Ceny w sklepach</string>
+    <string name="cheapest">NAJTANIEJ</string>
+    <string name="old_price">stara cena</string>
+    <string name="no_price_in_store">brak ceny</string>
+    <string name="add_price">Dodaj cenę</string>
+    <string name="add_price_from_flyer">Dodaj cenę z gazetki</string>
+    <string name="price_history">Wszystkie zgłoszone ceny</string>
+    <string name="no_history">Nikt jeszcze nie zgłosił ceny tego produktu. Dodaj cenę z gazetki lub cenówki – zapamiętamy ją i porównamy.</string>
+    <string name="savings">Kupując w %1$s oszczędzasz do %2$s na sztuce</string>
+    <string name="observations">%1$d cen</string>
+    <string name="refresh">Odśwież</string>
+
+    <string name="source_open_prices" translatable="false">Open Prices</string>
+    <string name="source_flyer">gazetka</string>
+    <string name="source_tag">cenówka</string>
+    <string name="source_receipt">paragon</string>
+    <string name="source_other">inne</string>
+
+    <string name="valid_until">do %1$s</string>
+    <string name="valid_range">%1$s – %2$s</string>
+    <string name="expired">wygasła</string>
+    <string name="no_expiry">bez terminu</string>
+    <string name="per_kg_suffix">/kg</string>
+    <string name="unit_price" translatable="false">%1$s/%2$s</string>
+
+    <string name="promo_multibuy">przy zakupie %1$d szt.</string>
+    <string name="promo_quantity">promocja ilościowa</string>
+    <string name="promo_buyget">%1$d+%2$d gratis</string>
+    <string name="promo_nth">%1$d. szt. −%2$d%%</string>
+    <string name="promo_discount">promocja</string>
+    <string name="promo_loyalty">z kartą/aplikacją</string>
+    <string name="promo_effective">≈ %1$s/szt.</string>
+    <string name="single_price">1 szt.: %1$s</string>
+    <string name="regular_price">reg. %1$s</string>
+
+    <string name="data_attribution">Ceny: Open Prices (Open Food Facts), licencja ODbL · Twoje ceny z gazetek</string>
+
+    <string name="compare_title">Koszyk – porównanie</string>
+    <string name="compare_empty">Dodaj produkty z wyszukiwarki lub skanera (przycisk „Do koszyka”), a zobaczysz w tabeli, w którym sklepie cały koszyk wyjdzie najtaniej.</string>
+    <string name="compare_total">Razem</string>
+    <string name="compare_best_single">Najtaniej w jednym sklepie: %1$s – %2$s</string>
+    <string name="compare_best_partial">Najwięcej cen (%1$d z %2$d) ma %3$s – %4$s</string>
+    <string name="compare_split">Każdy produkt tam, gdzie najtaniej: %1$s</string>
+    <string name="compare_split_missing">(bez %1$d produktów bez ceny)</string>
+    <string name="compare_no_prices">Brak cen dla produktów w koszyku. Dodaj ceny z gazetek.</string>
+    <string name="compare_covered" translatable="false">%1$d/%2$d</string>
+    <string name="compare_clear_confirm">Usunąć wszystkie produkty z koszyka?</string>
+    <string name="compare_legend">Zielone – najtaniej. Szare – stara cena (nie liczona). Kwoty za podaną ilość z uwzględnieniem promocji.</string>
+    <string name="quantity">Ilość</string>
+    <string name="open">Otwórz</string>
+    <string name="remove">Usuń</string>
+    <string name="cancel">Anuluj</string>
+    <string name="ok">OK</string>
+    <string name="save">Zapisz</string>
+    <string name="delete">Usuń</string>
+    <string name="undo">Cofnij</string>
+    <string name="deleted">Usunięto</string>
+    <string name="product_column">Produkt</string>
+
+    <string name="flyers_title">Moje ceny</string>
+    <string name="flyers_info">Tu zapisujesz ceny z gazetek, cenówek i paragonów. Zrób zdjęcie lub zrzut ekranu gazetki – aplikacja rozpozna cenę i warunki, np. „przy zakupie 2 szt.”, „2+1 gratis”.</string>
+    <string name="flyers_empty">Nie masz jeszcze zapisanych cen.</string>
+    <string name="filter_current">Aktualne</string>
+    <string name="filter_all">Wszystkie</string>
+
+    <string name="addprice_title">Nowa cena</string>
+    <string name="editprice_title">Edycja ceny</string>
+    <string name="field_product_name">Nazwa produktu</string>
+    <string name="field_ean">Kod kreskowy (opcjonalnie)</string>
+    <string name="scan_code">Skanuj kod</string>
+    <string name="field_store">Sklep</string>
+    <string name="choose_store">Wybierz sklep</string>
+    <string name="field_price">Cena (zł)</string>
+    <string name="field_price_multibuy">Cena za 1 szt. w promocji (zł)</string>
+    <string name="field_price_single">Cena za 1 szt. (zł)</string>
+    <string name="field_regular_price">Cena regularna (zł, opcjonalnie)</string>
+    <string name="promo_type">Rodzaj ceny</string>
+    <string name="promo_none">Zwykła</string>
+    <string name="promo_type_multibuy">Przy zakupie X szt.</string>
+    <string name="promo_type_buyget">X+Y gratis</string>
+    <string name="promo_type_nth">N-ta sztuka taniej</string>
+    <string name="promo_type_discount">Obniżka</string>
+    <string name="field_min_qty">Od ilu sztuk</string>
+    <string name="field_buy">Kup</string>
+    <string name="field_free">Gratis</string>
+    <string name="field_nth">Która sztuka</string>
+    <string name="field_percent">Rabat %</string>
+    <string name="field_loyalty">Wymaga karty lub aplikacji (Moja Biedronka, Lidl Plus…)</string>
+    <string name="field_per_kg">Cena za kg (na wagę)</string>
+    <string name="field_valid_from">Ważna od</string>
+    <string name="field_valid_to">Ważna do</string>
+    <string name="field_source">Źródło</string>
+    <string name="not_set" translatable="false">—</string>
+    <string name="ocr_section">Rozpoznaj z gazetki</string>
+    <string name="ocr_take_photo">Zrób zdjęcie</string>
+    <string name="ocr_pick_image">Z galerii</string>
+    <string name="ocr_processing">Rozpoznawanie tekstu…</string>
+    <string name="ocr_tap_hint">Dotknij ramek z ceną i opisem produktu – pola wypełnią się same. Możesz zaznaczyć kilka ramek.</string>
+    <string name="ocr_no_text">Nie znaleziono tekstu na zdjęciu.</string>
+    <string name="ocr_failed">Nie udało się rozpoznać tekstu.</string>
+    <string name="ocr_selected">Zaznaczony tekst:</string>
+    <string name="ocr_use_as_name">Użyj jako nazwy</string>
+    <string name="effective_preview">Wychodzi: %1$s</string>
+    <string name="error_name_required">Podaj nazwę produktu</string>
+    <string name="error_store_required">Wybierz sklep</string>
+    <string name="error_price_required">Podaj poprawną cenę</string>
+    <string name="saved">Zapisano</string>
+
+    <string name="scan_title">Skanuj kod kreskowy</string>
+    <string name="scan_hint">Skieruj aparat na kod kreskowy</string>
+    <string name="scan_manual">Wpisz kod ręcznie</string>
+    <string name="scan_go">Szukaj</string>
+    <string name="scan_permission">Aplikacja potrzebuje aparatu, żeby skanować kody kreskowe.</string>
+    <string name="scan_grant">Zezwól na aparat</string>
+    <string name="torch">Latarka</string>
+    <string name="invalid_ean">Niepoprawny kod kreskowy</string>
+
+    <string name="stores_title">Sklepy</string>
+    <string name="stores_selected">Porównywane sklepy (kolejność kolumn)</string>
+    <string name="stores_available">Dodaj sklep</string>
+    <string name="max_age">Porównuj ceny nie starsze niż</string>
+    <string name="days">%1$d dni</string>
+    <string name="no_limit">bez limitu</string>
+    <string name="move_up">W górę</string>
+    <string name="move_down">W dół</string>
+    <string name="about_data_title">Skąd są ceny?</string>
+    <string name="about_data_text">1. Open Prices – otwarta baza cen tworzona przez kupujących (projekt Open Food Facts). Dane z całej Polski, aktualizowane na bieżąco, ale jeszcze niekompletne.\n2. Twoje ceny – z gazetek, cenówek i paragonów (zakładka „Gazetki”), z warunkami typu „przy zakupie 2 szt.”, „2+1”, „z kartą”.\nSieci handlowe nie udostępniają publicznie swoich cenników, dlatego aplikacja łączy te dwa źródła. Możesz pomóc innym, dodając ceny w Open Prices.</string>
+    <string name="open_prices_link">Otwórz Open Prices</string>
+</resources>

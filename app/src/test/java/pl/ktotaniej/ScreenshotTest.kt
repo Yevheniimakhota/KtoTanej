@@ -1,0 +1,208 @@
+package pl.ktotaniej
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
+import com.github.takahirom.roborazzi.captureRoboImage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.Protocol
+import okhttp3.Response
+import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import pl.ktotaniej.data.AppData
+import pl.ktotaniej.data.CompareItem
+import pl.ktotaniej.data.LocalStore
+import pl.ktotaniej.data.OfferSource
+import pl.ktotaniej.data.OpenPricesApi
+import pl.ktotaniej.data.Product
+import pl.ktotaniej.data.Promo
+import pl.ktotaniej.data.PromoType
+import pl.ktotaniej.data.Repository
+import pl.ktotaniej.data.UserPrice
+import pl.ktotaniej.ui.AppRoot
+import pl.ktotaniej.ui.LocalRepo
+import pl.ktotaniej.ui.theme.KtoTaniejTheme
+import java.io.File
+import java.time.LocalDate
+
+/**
+ * Zrzuty ekranów aplikacji (bez emulatora). Ceny z Open Prices pochodzą z prawdziwych
+ * odpowiedzi API zapisanych w resources; „gazetkowe” ceny to przykładowe wpisy użytkownika.
+ * Wynik: app/build/screenshots/…png
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [36], qualifiers = "w400dp-h860dp-xxhdpi")
+class ScreenshotTest {
+
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val json = Json { ignoreUnknownKeys = true }
+    private val today = LocalDate.now()
+    private val emptyPage = """{"items":[],"total":0,"page":1,"pages":0}"""
+
+    private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
+
+    /** Serwer udający Open Prices – odpowiada zapisanymi plikami JSON. */
+    private fun fakeClient(): OkHttpClient = OkHttpClient.Builder().addInterceptor { chain ->
+        val url = chain.request().url
+        val path = url.encodedPath
+        val body: String? = when {
+            path.endsWith("/products") && url.queryParameter("product_name__like") == "mleko" && url.queryParameter("page") == "1" -> res("search_mleko.json")
+            path.endsWith("/products") -> emptyPage
+            path.endsWith("/products/code/5900512320335") -> res("product_mleko2.json")
+            path.endsWith("/products/code/5905784329192") -> res("product_code.json")
+            path.endsWith("/prices") && url.queryParameter("product_code__in") != null -> {
+                val codes = url.queryParameter("product_code__in")!!.split(",").toSet()
+                val all = json.parseToJsonElement(res("search_mleko_prices.json")).jsonObject
+                val items = all["items"]!!.jsonArray.filter { it.jsonObject["product_code"]?.jsonPrimitive?.content in codes }
+                JsonObject(all + ("items" to JsonArray(items))).toString()
+            }
+            path.endsWith("/prices") && url.queryParameter("category_tag") == "en:bananas" -> res("prices_bananas.json")
+            path.endsWith("/prices") -> emptyPage
+            else -> null
+        }
+        Response.Builder()
+            .request(chain.request())
+            .protocol(Protocol.HTTP_1_1)
+            .code(if (body == null) 404 else 200)
+            .message("OK")
+            .body((body ?: "").toResponseBody("application/json".toMediaType()))
+            .build()
+    }.build()
+
+    private fun demoData(): AppData {
+        val mleko = Product("5900512320335", "Mleko 2%", "Mlekovita", "1l", 1000.0, "ml")
+        val maslo = Product(Product.customKey("Masło Extra Łaciate 200 g"), "Masło Extra Łaciate 200 g")
+        val banany = Product("cat:en:bananas", "Banany", quantity = "1 kg", quantityValue = 1.0, quantityUnit = "kg")
+        val uht = Product("5905784329192", "Mleko UHT 0.5%", "Carrefour", "1 l", 1000.0, "ml")
+        fun up(id: String, p: Product, store: String, price: Double, promo: Promo = Promo(), regular: Double? = null, days: Long? = 3, src: OfferSource = OfferSource.FLYER, perKg: Boolean = false) =
+            UserPrice(
+                id = id, productKey = p.key, productName = p.name, productQuantity = p.quantity, storeId = store,
+                price = price, regularPrice = regular, promo = promo, perKg = perKg,
+                validFrom = days?.let { today.minusDays(1).toString() }, validTo = days?.let { today.plusDays(it).toString() },
+                source = src, createdAt = today.minusDays(1).toString(),
+            )
+        return AppData(
+            userPrices = listOf(
+                up("1", mleko, "kaufland", 2.99, Promo(PromoType.MULTI_BUY, qty = 2), regular = 3.99),
+                up("2", mleko, "dino", 3.79, days = null, src = OfferSource.PRICE_TAG),
+                up("3", maslo, "biedronka", 7.99, Promo(PromoType.NTH_DISCOUNT, qty = 2, percent = 50, loyalty = true)),
+                up("4", maslo, "lidl", 6.99, Promo(PromoType.MULTI_BUY, qty = 3), regular = 8.49),
+                up("5", maslo, "kaufland", 7.49),
+                up("6", maslo, "auchan", 8.29, days = null, src = OfferSource.RECEIPT),
+                up("7", banany, "lidl", 4.49, Promo(PromoType.DISCOUNT, loyalty = true), perKg = true),
+                up("8", uht, "biedronka", 2.69, Promo(PromoType.BUY_GET, qty = 2, free = 1)),
+                up("9", uht, "lidl", 3.19, days = null, src = OfferSource.PRICE_TAG),
+            ),
+            compare = listOf(CompareItem(mleko, 2), CompareItem(maslo, 1), CompareItem(banany, 1), CompareItem(uht, 3)),
+            recent = listOf(mleko, uht, banany),
+        )
+    }
+
+    private fun start() {
+        val dir = File(System.getProperty("java.io.tmpdir"), "ktotaniej-" + System.nanoTime()).apply { mkdirs() }
+        val file = File(dir, "data.json")
+        file.writeText(Json { encodeDefaults = true }.encodeToString(AppData.serializer(), demoData()))
+        val repo = Repository(OpenPricesApi(fakeClient()), LocalStore(file, CoroutineScope(Dispatchers.IO)))
+        compose.setContent {
+            KtoTaniejTheme {
+                CompositionLocalProvider(LocalRepo provides repo) { AppRoot() }
+            }
+        }
+    }
+
+    private fun waitText(text: String, substring: Boolean = false) =
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(text, substring = substring).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun waitNoText(text: String) =
+        compose.waitUntil(15_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+
+    @Test
+    fun polishScreens() {
+        start()
+        waitText("Ostatnio oglądane")
+        waitNoText("…")
+        shot("00_start_pl")
+
+        compose.onNode(hasSetTextAction()).performTextInput("mleko")
+        waitText("Mleko świeże 3.8%")
+        waitNoText("…")
+        shot("01_search_pl")
+
+        compose.onNodeWithText("Mleko 2%").performClick()
+        waitText("Ceny w sklepach")
+        waitText("NAJTANIEJ")
+        shot("02_product_pl")
+
+        compose.onNodeWithContentDescription("Wstecz").performClick()
+        compose.onNodeWithText("Koszyk").performClick()
+        waitText("Razem")
+        shot("03_compare_pl")
+
+        compose.onNodeWithText("Gazetki").performClick()
+        waitText("Moje ceny")
+        shot("04_flyers_pl")
+
+        compose.onNodeWithText("Dodaj cenę", useUnmergedTree = true).performClick()
+        waitText("Rozpoznaj z gazetki")
+        shot("05_addprice_pl")
+
+        compose.onNodeWithContentDescription("Wstecz").performClick()
+        compose.onNodeWithText("Sklepy").performClick()
+        waitText("Porównywane sklepy (kolejność kolumn)")
+        shot("06_stores_pl")
+    }
+
+    @Test
+    @Config(qualifiers = "ru-w400dp-h860dp-xxhdpi")
+    fun russianScreens() {
+        start()
+        compose.onNode(hasSetTextAction()).performTextInput("mleko")
+        waitText("Mleko świeże 3.8%")
+        waitNoText("…")
+        shot("11_search_ru")
+
+        compose.onNodeWithText("Mleko 2%").performClick()
+        waitText("Цены в магазинах")
+        waitText("ДЕШЕВЛЕ ВСЕГО")
+        shot("12_product_ru")
+
+        compose.onNodeWithContentDescription("Назад").performClick()
+        compose.onNodeWithText("Корзина").performClick()
+        waitText("Итого")
+        shot("13_compare_ru")
+
+        compose.onNodeWithText("Газетки").performClick()
+        compose.onNodeWithText("Добавить цену", useUnmergedTree = true).performClick()
+        waitText("Распознать из газетки")
+        shot("14_addprice_ru")
+    }
+}

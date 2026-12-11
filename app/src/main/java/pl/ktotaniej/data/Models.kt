@@ -1,0 +1,152 @@
+package pl.ktotaniej.data
+
+import kotlinx.serialization.Serializable
+import java.time.LocalDate
+
+/**
+ * Produkt. [key] to:
+ *  - kod EAN (same cyfry),
+ *  - „cat:en:bananas” – owoce/warzywa na wagę,
+ *  - „name:…” – produkt bez kodu dodany ręcznie (np. z gazetki).
+ */
+@Serializable
+data class Product(
+    val key: String,
+    val name: String,
+    val brand: String? = null,
+    val quantity: String? = null,
+    val quantityValue: Double? = null,
+    val quantityUnit: String? = null,
+    val imageUrl: String? = null,
+    val priceCount: Int = 0,
+) {
+    val ean: String? get() = key.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
+    val isCategory: Boolean get() = key.startsWith(ProduceItem.KEY_PREFIX)
+    val isCustom: Boolean get() = key.startsWith(CUSTOM_PREFIX)
+
+    /** Ilość w kg albo litrach – do ceny jednostkowej. */
+    val baseAmount: Pair<Double, String>?
+        get() {
+            val v = quantityValue ?: return null
+            if (v <= 0) return null
+            return when (quantityUnit?.lowercase()?.trim()) {
+                "g" -> v / 1000 to "kg"
+                "kg" -> v to "kg"
+                "ml" -> v / 1000 to "l"
+                "cl" -> v / 100 to "l"
+                "l" -> v to "l"
+                else -> null
+            }
+        }
+
+    companion object {
+        const val CUSTOM_PREFIX = "name:"
+        fun customKey(name: String) = CUSTOM_PREFIX + name.normalized().trim().replace(Regex("\\s+"), " ")
+    }
+}
+
+@Serializable
+enum class PromoType { NONE, MULTI_BUY, BUY_GET, NTH_DISCOUNT, DISCOUNT }
+
+/**
+ * Warunki promocji:
+ *  - MULTI_BUY: cena za 1 szt. przy zakupie co najmniej [qty] szt. (qty=0 – nieznana liczba),
+ *  - BUY_GET: kup [qty], [free] gratis (np. 2+1),
+ *  - NTH_DISCOUNT: [qty]-ta sztuka taniej o [percent]%,
+ *  - DISCOUNT: zwykła obniżka.
+ *  [loyalty] – wymaga karty lub aplikacji (Moja Biedronka, Lidl Plus…).
+ */
+@Serializable
+data class Promo(
+    val type: PromoType = PromoType.NONE,
+    val qty: Int = 0,
+    val free: Int = 0,
+    val percent: Int = 0,
+    val loyalty: Boolean = false,
+) {
+    val isPromo: Boolean get() = type != PromoType.NONE || loyalty
+}
+
+@Serializable
+enum class OfferSource { OPEN_PRICES, FLYER, PRICE_TAG, RECEIPT, OTHER }
+
+/** Pojedyncza obserwacja ceny (z Open Prices albo dodana przez użytkownika). */
+data class PriceObservation(
+    val storeId: String?,
+    val storeName: String,
+    val price: Double,
+    val regularPrice: Double?,
+    val promo: Promo,
+    val perKg: Boolean,
+    val date: LocalDate?,
+    val validFrom: LocalDate? = null,
+    val validTo: LocalDate? = null,
+    val city: String? = null,
+    val source: OfferSource,
+    val userPriceId: String? = null,
+)
+
+/** Cena zapisana przez użytkownika – z gazetki, cenówki lub paragonu. */
+@Serializable
+data class UserPrice(
+    val id: String,
+    val productKey: String,
+    val productName: String,
+    val productBrand: String? = null,
+    val productQuantity: String? = null,
+    val productImage: String? = null,
+    val storeId: String,
+    val price: Double,
+    val regularPrice: Double? = null,
+    val promo: Promo = Promo(),
+    val perKg: Boolean = false,
+    val validFrom: String? = null,
+    val validTo: String? = null,
+    val source: OfferSource = OfferSource.FLYER,
+    val createdAt: String,
+) {
+    fun validToDate(): LocalDate? = validTo?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+    fun validFromDate(): LocalDate? = validFrom?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
+
+    fun isExpired(today: LocalDate): Boolean = validToDate()?.isBefore(today) == true
+
+    fun toObservation(): PriceObservation = PriceObservation(
+        storeId = storeId,
+        storeName = Stores.byId(storeId)?.name ?: storeId,
+        price = price,
+        regularPrice = regularPrice,
+        promo = promo,
+        perKg = perKg,
+        date = validFromDate() ?: runCatching { LocalDate.parse(createdAt) }.getOrNull(),
+        validFrom = validFromDate(),
+        validTo = validToDate(),
+        source = source,
+        userPriceId = id,
+    )
+
+    fun toProduct(): Product = Product(
+        key = productKey,
+        name = productName,
+        brand = productBrand,
+        quantity = productQuantity,
+        imageUrl = productImage,
+    )
+}
+
+@Serializable
+data class CompareItem(val product: Product, val qty: Int = 1)
+
+@Serializable
+data class Settings(
+    val selectedStores: List<String> = Stores.defaultSelected,
+    /** Ceny starsze niż tyle dni nie biorą udziału w porównaniu (0 = bez limitu). */
+    val maxAgeDays: Int = 180,
+)
+
+@Serializable
+data class AppData(
+    val userPrices: List<UserPrice> = emptyList(),
+    val compare: List<CompareItem> = emptyList(),
+    val settings: Settings = Settings(),
+    val recent: List<Product> = emptyList(),
+)

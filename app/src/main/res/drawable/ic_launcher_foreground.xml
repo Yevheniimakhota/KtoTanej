@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Metka cenowa z kodem kreskowym -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- metka -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M34,36 L62,36 L76,54 L62,72 L34,72 Q30,72 30,68 L30,40 Q30,36 34,36 Z" />
+    <!-- otwór -->
+    <path
+        android:fillColor="#FF1E7D45"
+        android:pathData="M64,54 m-4,0 a4,4 0 1,0 8,0 a4,4 0 1,0 -8,0" />
+    <!-- kod kreskowy -->
+    <path android:fillColor="#FF1E7D45" android:pathData="M35,43 h2.5 v22 h-2.5 z" />
+    <path android:fillColor="#FF1E7D45" android:pathData="M39,43 h1.2 v22 h-1.2 z" />
+    <path android:fillColor="#FF1E7D45" android:pathData="M42,43 h3 v22 h-3 z" />
+    <path android:fillColor="#FF1E7D45" android:pathData="M47,43 h1.2 v22 h-1.2 z" />
+    <path android:fillColor="#FF1E7D45" android:pathData="M50,43 h2 v22 h-2 z" />
+    <path android:fillColor="#FF1E7D45" android:pathData="M54,43 h1.2 v22 h-1.2 z" />
+    <!-- strzałka w dół (taniej) -->
+    <path
+        android:fillColor="#FFFFC83D"
+        android:pathData="M70,30 h8 v10 h5 l-9,10 l-9,-10 h5 z" />
+</vector>

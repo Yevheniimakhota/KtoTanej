@@ -1,0 +1,49 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Testy i budowa APK
+        run: >
+          ./gradlew --no-daemon
+          :app:testDebugUnitTest
+          --tests 'pl.ktotaniej.FlyerParserTest'
+          --tests 'pl.ktotaniej.LogicTest'
+          --tests 'pl.ktotaniej.ApiParsingTest'
+          :app:assembleRelease
+
+      - name: Przygotuj plik
+        run: cp app/build/outputs/apk/release/app-release.apk KtoTaniej.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KtoTaniej-apk
+          path: KtoTaniej.apk
+
+      - name: Opublikuj w Releases (tag „latest”)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest KtoTaniej.apk \
+            --title "KtoTaniej – najnowsza wersja (build ${GITHUB_RUN_NUMBER})" \
+            --notes "APK zbudowany automatycznie z commita ${GITHUB_SHA::7}. Pobierz KtoTaniej.apk i zainstaluj na telefonie." \
+            --latest

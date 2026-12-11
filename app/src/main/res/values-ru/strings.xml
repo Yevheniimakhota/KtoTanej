@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="nav_search">Поиск</string>
+    <string name="nav_scan">Сканер</string>
+    <string name="nav_compare">Корзина</string>
+    <string name="nav_flyers">Газетки</string>
+    <string name="nav_stores">Магазины</string>
+
+    <string name="search_hint">Товар, например masło</string>
+    <string name="search_only_with_prices">Только с ценами</string>
+    <string name="search_recent">Недавно просмотренные</string>
+    <string name="search_clear_recent">Очистить</string>
+    <string name="search_empty_title">Сравнивайте цены рядом</string>
+    <string name="search_empty_hint">Введите название товара или отсканируйте штрих-код. Цены выбранных магазинов будут в одной строке, самая низкая выделена зелёным.</string>
+    <string name="search_no_results">Ничего не найдено</string>
+    <string name="search_no_results_try">Попробуйте другое название (лучше по-польски) или выключите фильтр «Только с ценами».</string>
+    <string name="load_more">Показать ещё</string>
+    <string name="error_network">Нет связи с базой цен</string>
+    <string name="retry">Повторить</string>
+    <string name="clear">Очистить</string>
+    <string name="back">Назад</string>
+
+    <string name="add_to_compare">В корзину</string>
+    <string name="added_to_compare">Добавлено в корзину сравнения</string>
+    <string name="in_compare">В корзине</string>
+
+    <string name="product_title">Товар</string>
+    <string name="unknown_product">Неизвестный товар</string>
+    <string name="unknown_product_hint">Этого кода нет в базе. Добавьте цену из газетки или с ценника и дайте товару название.</string>
+    <string name="ean_label">EAN %1$s</string>
+    <string name="produce_label">Овощи и фрукты · цена за кг</string>
+    <string name="prices_in_stores">Цены в магазинах</string>
+    <string name="cheapest">ДЕШЕВЛЕ ВСЕГО</string>
+    <string name="old_price">старая цена</string>
+    <string name="no_price_in_store">нет цены</string>
+    <string name="add_price">Добавить цену</string>
+    <string name="add_price_from_flyer">Добавить цену из газетки</string>
+    <string name="price_history">Все известные цены</string>
+    <string name="no_history">Цену этого товара ещё никто не добавил. Добавьте её из газетки или с ценника — приложение запомнит и будет сравнивать.</string>
+    <string name="savings">В %1$s экономия до %2$s за штуку</string>
+    <string name="observations">%1$d цен</string>
+    <string name="refresh">Обновить</string>
+
+    <string name="source_flyer">газетка</string>
+    <string name="source_tag">ценник</string>
+    <string name="source_receipt">чек</string>
+    <string name="source_other">другое</string>
+
+    <string name="valid_until">до %1$s</string>
+    <string name="valid_range">%1$s – %2$s</string>
+    <string name="expired">истекла</string>
+    <string name="no_expiry">без срока</string>
+    <string name="per_kg_suffix">/кг</string>
+
+    <string name="promo_multibuy">при покупке %1$d шт.</string>
+    <string name="promo_quantity">акция за количество</string>
+    <string name="promo_buyget">%1$d+%2$d бесплатно</string>
+    <string name="promo_nth">%1$d-я шт. −%2$d%%</string>
+    <string name="promo_discount">акция</string>
+    <string name="promo_loyalty">с картой/приложением</string>
+    <string name="promo_effective">≈ %1$s/шт.</string>
+    <string name="single_price">1 шт.: %1$s</string>
+    <string name="regular_price">обычн. %1$s</string>
+
+    <string name="data_attribution">Цены: Open Prices (Open Food Facts), лицензия ODbL · ваши цены из газеток</string>
+
+    <string name="compare_title">Корзина — сравнение</string>
+    <string name="compare_empty">Добавляйте товары из поиска или сканера (кнопка «В корзину») — в таблице будет видно, где вся корзина обойдётся дешевле.</string>
+    <string name="compare_total">Итого</string>
+    <string name="compare_best_single">Дешевле всего в одном магазине: %1$s — %2$s</string>
+    <string name="compare_best_partial">Больше всего цен (%1$d из %2$d) у %3$s — %4$s</string>
+    <string name="compare_split">Каждый товар там, где дешевле: %1$s</string>
+    <string name="compare_split_missing">(без %1$d товаров без цены)</string>
+    <string name="compare_no_prices">Для товаров в корзине нет цен. Добавьте цены из газеток.</string>
+    <string name="compare_clear_confirm">Удалить все товары из корзины?</string>
+    <string name="compare_legend">Зелёным — дешевле всего. Серым — старая цена (не учитывается). Суммы за указанное количество с учётом акций.</string>
+    <string name="quantity">Количество</string>
+    <string name="open">Открыть</string>
+    <string name="remove">Убрать</string>
+    <string name="cancel">Отмена</string>
+    <string name="ok">OK</string>
+    <string name="save">Сохранить</string>
+    <string name="delete">Удалить</string>
+    <string name="undo">Вернуть</string>
+    <string name="deleted">Удалено</string>
+    <string name="product_column">Товар</string>
+
+    <string name="flyers_title">Мои цены</string>
+    <string name="flyers_info">Здесь хранятся цены из газеток, с ценников и чеков. Сфотографируйте газетку или сделайте скриншот — приложение распознает цену и условия, например «przy zakupie 2 szt.», «2+1 gratis».</string>
+    <string name="flyers_empty">Сохранённых цен пока нет.</string>
+    <string name="filter_current">Действующие</string>
+    <string name="filter_all">Все</string>
+
+    <string name="addprice_title">Новая цена</string>
+    <string name="editprice_title">Изменить цену</string>
+    <string name="field_product_name">Название товара</string>
+    <string name="field_ean">Штрих-код (необязательно)</string>
+    <string name="scan_code">Сканировать код</string>
+    <string name="field_store">Магазин</string>
+    <string name="choose_store">Выберите магазин</string>
+    <string name="field_price">Цена (zł)</string>
+    <string name="field_price_multibuy">Цена за 1 шт. по акции (zł)</string>
+    <string name="field_price_single">Цена за 1 шт. (zł)</string>
+    <string name="field_regular_price">Обычная цена (zł, необязательно)</string>
+    <string name="promo_type">Тип цены</string>
+    <string name="promo_none">Обычная</string>
+    <string name="promo_type_multibuy">При покупке X шт.</string>
+    <string name="promo_type_buyget">X+Y бесплатно</string>
+    <string name="promo_type_nth">N-я штука дешевле</string>
+    <string name="promo_type_discount">Скидка</string>
+    <string name="field_min_qty">От скольки штук</string>
+    <string name="field_buy">Купи</string>
+    <string name="field_free">Бесплатно</string>
+    <string name="field_nth">Какая штука</string>
+    <string name="field_percent">Скидка %</string>
+    <string name="field_loyalty">Нужна карта или приложение (Moja Biedronka, Lidl Plus…)</string>
+    <string name="field_per_kg">Цена за кг (на вес)</string>
+    <string name="field_valid_from">Действует с</string>
+    <string name="field_valid_to">Действует до</string>
+    <string name="field_source">Источник</string>
+    <string name="ocr_section">Распознать из газетки</string>
+    <string name="ocr_take_photo">Сфотографировать</string>
+    <string name="ocr_pick_image">Из галереи</string>
+    <string name="ocr_processing">Распознаю текст…</string>
+    <string name="ocr_tap_hint">Нажмите на рамки с ценой и описанием товара — поля заполнятся сами. Можно выбрать несколько рамок.</string>
+    <string name="ocr_no_text">На фото не найден текст.</string>
+    <string name="ocr_failed">Не удалось распознать текст.</string>
+    <string name="ocr_selected">Выбранный текст:</string>
+    <string name="ocr_use_as_name">Взять как название</string>
+    <string name="effective_preview">Получается: %1$s</string>
+    <string name="error_name_required">Введите название товара</string>
+    <string name="error_store_required">Выберите магазин</string>
+    <string name="error_price_required">Введите правильную цену</string>
+    <string name="saved">Сохранено</string>
+
+    <string name="scan_title">Сканирование штрих-кода</string>
+    <string name="scan_hint">Наведите камеру на штрих-код</string>
+    <string name="scan_manual">Ввести код вручную</string>
+    <string name="scan_go">Найти</string>
+    <string name="scan_permission">Для сканирования штрих-кодов приложению нужен доступ к камере.</string>
+    <string name="scan_grant">Разрешить камеру</string>
+    <string name="torch">Фонарик</string>
+    <string name="invalid_ean">Неверный штрих-код</string>
+
+    <string name="stores_title">Магазины</string>
+    <string name="stores_selected">Сравниваемые магазины (порядок колонок)</string>
+    <string name="stores_available">Добавить магазин</string>
+    <string name="max_age">Сравнивать цены не старше</string>
+    <string name="days">%1$d дн.</string>
+    <string name="no_limit">без ограничения</string>
+    <string name="move_up">Выше</string>
+    <string name="move_down">Ниже</string>
+    <string name="about_data_title">Откуда цены?</string>
+    <string name="about_data_text">1. Open Prices — открытая база цен, которую пополняют покупатели (проект Open Food Facts). Данные по всей Польше, обновляются постоянно, но пока неполные.\n2. Ваши цены — из газеток, с ценников и чеков (вкладка «Газетки»), с условиями вроде «при покупке 2 шт.», «2+1», «с картой».\nТорговые сети не публикуют свои прайс-листы открыто, поэтому приложение объединяет эти два источника. Вы можете помочь другим, добавляя цены в Open Prices.</string>
+    <string name="open_prices_link">Открыть Open Prices</string>
+</resources>
