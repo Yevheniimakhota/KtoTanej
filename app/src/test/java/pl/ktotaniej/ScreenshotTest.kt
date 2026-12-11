@@ -11,6 +11,7 @@ import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -39,6 +40,10 @@ import org.robolectric.annotation.GraphicsMode
 import pl.ktotaniej.data.AppData
 import pl.ktotaniej.data.CompareItem
 import pl.ktotaniej.data.LocalStore
+import pl.ktotaniej.data.WebOffersStore
+import pl.ktotaniej.data.WebOffer
+import pl.ktotaniej.data.OfferProvider
+import pl.ktotaniej.data.LidlParser
 import pl.ktotaniej.data.OfferSource
 import pl.ktotaniej.data.OpenPricesApi
 import pl.ktotaniej.data.Product
@@ -50,6 +55,7 @@ import pl.ktotaniej.ui.AppRoot
 import pl.ktotaniej.ui.LocalRepo
 import pl.ktotaniej.ui.theme.KtoTaniejTheme
 import java.io.File
+import java.time.temporal.ChronoUnit
 import java.time.LocalDate
 
 /**
@@ -129,6 +135,28 @@ class ScreenshotTest {
         )
     }
 
+    /**
+     * Promocje Lidla z prawdziwych kafelków lidl.pl (piątek 11.12.2026), z datami przesuniętymi na dziś,
+     * żeby zrzuty wyglądały tak samo każdego dnia. Bez zdjęć – testy nie łączą się z internetem.
+     */
+    private fun fixtureOffers() = object : OfferProvider {
+        override val storeId = "lidl"
+        override suspend fun fetch(): List<WebOffer> {
+            val shift = ChronoUnit.DAYS.between(LocalDate.of(2026, 12, 11), today)
+            fun move(d: String?) = d?.let { LocalDate.parse(it).plusDays(shift).toString() }
+            fun category(name: String) = when {
+                listOf("Kiwi", "Kaki", "Borówki", "Buraki", "szalotka", "jabłka").any { it in name } -> "owoce-i-warzywa"
+                listOf("Mleko", "Masło", "SERÓW").any { it in name } -> "sery-nabial-i-jaja"
+                "Kaczka" in name -> "mieso-i-drob"
+                "Pepsi" in name -> "napoje"
+                else -> "slodycze-i-przekaski"
+            }
+            return LidlParser.parsePage(res("lidl_page.html"), null).map {
+                it.copy(validFrom = move(it.validFrom), validTo = move(it.validTo), imageUrl = null, category = category(it.name))
+            }
+        }
+    }
+
     /** Przykładowe „zdjęcie” zrobione przez użytkownika: kostka masła. */
     private fun butterPhoto(): Bitmap {
         val bmp = Bitmap.createBitmap(600, 600, Bitmap.Config.ARGB_8888)
@@ -154,7 +182,8 @@ class ScreenshotTest {
         File(dir, "images").apply { mkdirs() }.resolve("p_maslo.jpg").outputStream().use {
             butterPhoto().compress(Bitmap.CompressFormat.JPEG, 90, it)
         }
-        val repo = Repository(OpenPricesApi(fakeClient()), LocalStore(file, CoroutineScope(Dispatchers.IO)))
+        val web = WebOffersStore(File(dir, "offers.json"), listOf(fixtureOffers()))
+        val repo = Repository(OpenPricesApi(fakeClient()), LocalStore(file, CoroutineScope(Dispatchers.IO)), web)
         compose.setContent {
             KtoTaniejTheme {
                 CompositionLocalProvider(LocalRepo provides repo) { AppRoot() }
@@ -181,7 +210,7 @@ class ScreenshotTest {
         shot("00_start_pl")
 
         compose.onNode(hasSetTextAction()).performTextInput("mleko")
-        waitText("Mleko świeże 3.8%")
+        waitText("PILOS Mleko UHT 3,2%, edycja limitowana")
         waitNoText("…")
         shot("01_search_pl")
 
@@ -195,9 +224,25 @@ class ScreenshotTest {
         waitText("Razem")
         shot("03_compare_pl")
 
+        // promocje pobrane automatycznie – tylko te, które obowiązują dziś
         compose.onNodeWithText("Gazetki").performClick()
-        waitText("Moje ceny")
+        waitText("Owoce i warzywa")
+        waitText("Kiwi")
         shot("04_flyers_pl")
+
+        compose.onNodeWithText("Kiwi").performClick()
+        waitText("Ceny w sklepach")
+        waitText("Limit: 6 szt. na kupon")
+        shot("09_offer_product_pl")
+        compose.onNodeWithContentDescription("Wstecz").performClick()
+
+        compose.onNodeWithText("Wkrótce", substring = true).performClick()
+        waitText("DESKA SERÓW Ser gran reserva")
+        shot("10_offers_soon_pl")
+
+        compose.onAllNodesWithText("Moje ceny", substring = true).onFirst().performClick()
+        waitText("Aktualne")
+        shot("16_my_prices_pl")
 
         compose.onNodeWithText("Dodaj cenę", useUnmergedTree = true).performClick()
         waitText("Rozpoznaj z gazetki")
@@ -208,8 +253,18 @@ class ScreenshotTest {
         waitText("Porównywane sklepy (kolejność kolumn)")
         shot("06_stores_pl")
 
-        // zdjęcie produktu dodane przez użytkownika
+        // promocja na buraki była do środy – dziś (piątek) liczy się cena regularna
         compose.onNodeWithText("Szukaj").performClick()
+        compose.onNode(hasSetTextAction()).performTextClearance()
+        compose.onNode(hasSetTextAction()).performTextInput("buraki")
+        waitText("Ryneczek Lidla Buraki czerwone, luzem")
+        compose.onNodeWithText("Buraki").performClick()
+        waitText("Ceny w sklepach")
+        waitText("cena regularna", substring = true)
+        shot("17_regular_after_promo_pl")
+        compose.onNodeWithContentDescription("Wstecz").performClick()
+
+        // zdjęcie produktu dodane przez użytkownika
         compose.onNode(hasSetTextAction()).performTextClearance()
         compose.onNode(hasSetTextAction()).performTextInput("masło")
         waitText("Masło Extra Łaciate 200 g")
@@ -228,7 +283,7 @@ class ScreenshotTest {
     fun russianScreens() {
         start()
         compose.onNode(hasSetTextAction()).performTextInput("mleko")
-        waitText("Mleko świeże 3.8%")
+        waitText("PILOS Mleko UHT 3,2%, edycja limitowana")
         waitNoText("…")
         shot("11_search_ru")
 
@@ -243,6 +298,9 @@ class ScreenshotTest {
         shot("13_compare_ru")
 
         compose.onNodeWithText("Газетки").performClick()
+        waitText("Овощи и фрукты")
+        shot("18_offers_ru")
+        compose.onAllNodesWithText("Мои цены", substring = true).onFirst().performClick()
         compose.onNodeWithText("Добавить цену", useUnmergedTree = true).performClick()
         waitText("Распознать из газетки")
         shot("14_addprice_ru")

@@ -73,12 +73,12 @@ import pl.ktotaniej.data.Repository
 import pl.ktotaniej.data.Store
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.ui.LocalRepo
+import pl.ktotaniej.ui.LocalToday
 import pl.ktotaniej.ui.components.ProductImage
 import pl.ktotaniej.ui.components.bg
 import pl.ktotaniej.ui.components.fg
 import pl.ktotaniej.ui.theme.LocalPriceColors
 import pl.ktotaniej.util.Fmt
-import java.time.LocalDate
 
 class CompareViewModel(private val repo: Repository) : ViewModel() {
     val remote = MutableStateFlow<Map<String, List<PriceObservation>>>(emptyMap())
@@ -117,9 +117,10 @@ fun CompareScreen(onOpen: (String) -> Unit, onSearch: () -> Unit) {
     val remote by vm.remote.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
     val stores = data.settings.selectedStores.mapNotNull(Stores::byId)
-    val today = remember { LocalDate.now() }
-    val basket = remember(data, remote) {
-        val offers = data.compare.associate { it.product.key to repo.offers(it.product.key, remote[it.product.key].orEmpty(), data, today) }
+    val web by repo.web.collectAsStateWithLifecycle()
+    val today = LocalToday.current
+    val basket = remember(data, remote, web, today) {
+        val offers = data.compare.associate { it.product.key to repo.offers(it.product.key, remote[it.product.key].orEmpty(), data, web, today) }
         OfferLogic.basket(data.compare, offers, stores.map { it.id })
     }
     var editing by remember { mutableStateOf<CompareItem?>(null) }

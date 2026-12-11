@@ -70,6 +70,25 @@ object Produce {
 
     fun byKey(key: String): ProduceItem? = byKey[key]
 
+    /** Odmiany, których nie porównujemy ze zwykłymi (szalotka ≠ cebula, pomidory czekoladowe ≠ pomidory). */
+    private val OTHER_VARIETY = listOf(
+        "szalotk", "dymk", "czekoladow", "koktajl", "malinow", "suszon", "mrozon", "kandyz", "nashi", "bio", "eko",
+    )
+
+    /**
+     * Owoc lub warzywo z nazwy oferty sklepu, np. „Ryneczek Lidla Polskie jabłka Szampion, luzem” → Jabłka.
+     * Tylko jednoznaczne dopasowania – lepiej nie porównać niż porównać różne produkty.
+     */
+    fun matchTitle(title: String): ProduceItem? {
+        val words = title.normalized().split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }
+        if (words.any { w -> OTHER_VARIETY.any { w.startsWith(it) || w == it } }) return null
+        return items.filter { item ->
+            val names = (listOf(item.namePl) + item.aliases).map { it.normalized().trim() }
+                .filter { a -> a.length >= 4 && a.all { it in 'a'..'z' } }
+            words.any { w -> names.any { a -> w.startsWith(a) || a.startsWith(w) && w.length >= 5 } }
+        }.singleOrNull()
+    }
+
     /** Dopasowanie po początku słowa, np. „bana” → Banany, „яблоки” → Jabłka. */
     fun search(query: String): List<ProduceItem> {
         val q = query.normalized().trim()

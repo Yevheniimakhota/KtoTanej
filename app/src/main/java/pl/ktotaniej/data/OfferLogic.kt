@@ -18,6 +18,8 @@ data class ProductOffers(
     val byStore: Map<String, StoreOffer>,
     val cheapestStoreId: String?,
     val history: List<PriceObservation>,
+    /** Promocje, które dopiero się zaczną – pokazywane osobno, nie liczone w porównaniu. */
+    val upcoming: List<PriceObservation> = emptyList(),
 ) {
     val cheapest: StoreOffer? get() = cheapestStoreId?.let { byStore[it] }
 
@@ -51,10 +53,9 @@ object OfferLogic {
         maxAgeDays: Int,
         today: LocalDate,
     ): ProductOffers {
-        // wygasłe i jeszcze nieaktualne promocje z gazetek pomijamy
-        val active = observations.filter { o ->
-            (o.validTo == null || !o.validTo.isBefore(today)) && (o.validFrom == null || !o.validFrom.isAfter(today))
-        }
+        val active = current(observations, today)
+        val upcoming = observations.filter { it.validFrom?.isAfter(today) == true && it.storeId in selected }
+            .sortedWith(compareBy<PriceObservation> { it.validFrom }.thenBy { it.price })
         val byStore = LinkedHashMap<String, StoreOffer>()
         for (id in selected) {
             val store = Stores.byId(id) ?: continue
@@ -76,7 +77,36 @@ object OfferLogic {
         }
         val cheapest = byStore.values.filter { !it.stale }.minByOrNull { it.unitPrice }?.store?.id
         val history = observations.sortedByDescending { it.date ?: LocalDate.MIN }
-        return ProductOffers(byStore, cheapest, history)
+        return ProductOffers(byStore, cheapest, history, upcoming)
+    }
+
+    /**
+     * Ceny obowiązujące [today]. Promocja, która się skończyła (np. była tylko we wtorek, a dziś jest piątek)
+     * albo jeszcze się nie zaczęła, nie jest liczona – w jej miejsce wchodzi cena regularna, jeśli ją znamy.
+     */
+    fun current(observations: List<PriceObservation>, today: LocalDate): List<PriceObservation> {
+        val out = ArrayList<PriceObservation>(observations.size)
+        for (o in observations) {
+            val ended = o.validTo?.isBefore(today) == true
+            val notYet = o.validFrom?.isAfter(today) == true
+            if (!ended && !notYet) {
+                out += o
+                continue
+            }
+            val regular = o.regularPrice ?: continue
+            if (regular <= 0) continue
+            out += o.copy(
+                price = regular,
+                regularPrice = null,
+                promo = Promo(),
+                validFrom = null,
+                validTo = null,
+                // cena regularna była aktualna w dniu końca promocji; przed promocją – jest aktualna dziś
+                date = if (ended) o.validTo else today,
+                regularOf = o,
+            )
+        }
+        return out
     }
 
     fun basket(items: List<CompareItem>, offers: Map<String, ProductOffers>, selected: List<String>): BasketResult {

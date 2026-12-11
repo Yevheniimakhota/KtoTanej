@@ -6,9 +6,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
+import pl.ktotaniej.data.LidlProvider
 import pl.ktotaniej.data.LocalStore
 import pl.ktotaniej.data.OpenPricesApi
 import pl.ktotaniej.data.Repository
+import pl.ktotaniej.data.WebOffersStore
 import java.io.File
 import java.util.concurrent.TimeUnit
 
@@ -30,7 +32,10 @@ class App : Application() {
             }
             .build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        repo = Repository(OpenPricesApi(client), LocalStore(File(filesDir, "data.json"), scope))
+        val web = WebOffersStore(File(filesDir, "offers.json"), listOf(LidlProvider(client)))
+        repo = Repository(OpenPricesApi(client), LocalStore(File(filesDir, "data.json"), scope), web)
         scope.launch(Dispatchers.IO) { runCatching { repo.cleanupImages() } }
+        // promocje odświeżamy też przy każdym powrocie do aplikacji (AppRoot)
+        scope.launch { runCatching { repo.refreshWebOffers() } }
     }
 }

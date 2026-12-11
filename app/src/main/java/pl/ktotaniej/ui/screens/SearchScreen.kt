@@ -69,11 +69,11 @@ import pl.ktotaniej.data.Repository
 import pl.ktotaniej.data.Store
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.ui.LocalRepo
+import pl.ktotaniej.ui.LocalToday
 import pl.ktotaniej.ui.LocalSnackbar
 import pl.ktotaniej.ui.components.PriceStrip
 import pl.ktotaniej.ui.components.ProductImage
 import pl.ktotaniej.ui.components.SectionTitle
-import java.time.LocalDate
 
 data class SearchState(
     val query: String = "",
@@ -186,9 +186,10 @@ fun SearchScreen(onOpen: (Product) -> Unit) {
     LaunchedEffect(showRecent, data.recent) {
         if (showRecent) vm.loadPrices(data.recent, onlyKnown = false)
     }
-    val today = remember { LocalDate.now() }
-    val offers: Map<String, ProductOffers> = remember(list, state.remote, data) {
-        list.associate { p -> p.key to repo.offers(p.key, state.remote[p.key].orEmpty(), data, today) }
+    val web by repo.web.collectAsStateWithLifecycle()
+    val today = LocalToday.current
+    val offers: Map<String, ProductOffers> = remember(list, state.remote, data, web, today) {
+        list.associate { p -> p.key to repo.offers(p.key, state.remote[p.key].orEmpty(), data, web, today) }
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {

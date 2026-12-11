@@ -119,9 +119,11 @@ fun ProductImage(product: Product, size: Dp, modifier: Modifier = Modifier) {
 fun promoText(promo: Promo): String? {
     val parts = mutableListOf<String>()
     when (promo.type) {
-        PromoType.MULTI_BUY -> parts += if (promo.qty > 1) {
-            stringResource(R.string.promo_multibuy, promo.qty)
-        } else stringResource(R.string.promo_quantity)
+        PromoType.MULTI_BUY -> parts += when {
+            promo.qty > 1 && promo.multiples -> stringResource(R.string.promo_multibuy_multiples, promo.qty)
+            promo.qty > 1 -> stringResource(R.string.promo_multibuy, promo.qty)
+            else -> stringResource(R.string.promo_quantity)
+        }
         PromoType.BUY_GET -> parts += stringResource(R.string.promo_buyget, promo.qty, promo.free)
         PromoType.NTH_DISCOUNT -> parts += stringResource(R.string.promo_nth, promo.qty, promo.percent)
         PromoType.DISCOUNT -> if (!promo.loyalty) parts += stringResource(R.string.promo_discount)
@@ -154,6 +156,7 @@ fun sourceText(source: OfferSource): String = stringResource(
         OfferSource.PRICE_TAG -> R.string.source_tag
         OfferSource.RECEIPT -> R.string.source_receipt
         OfferSource.OTHER -> R.string.source_other
+        OfferSource.STORE_SITE -> R.string.source_store_site
     },
 )
 

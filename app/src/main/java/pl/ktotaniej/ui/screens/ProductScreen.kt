@@ -71,6 +71,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pl.ktotaniej.R
+import pl.ktotaniej.ui.components.validityText
+import androidx.compose.material.icons.automirrored.outlined.OpenInNew
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.platform.LocalUriHandler
 import pl.ktotaniej.data.OfferSource
 import pl.ktotaniej.data.PriceObservation
 import pl.ktotaniej.data.Product
@@ -78,6 +82,7 @@ import pl.ktotaniej.data.Repository
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.ui.LocalAppScope
 import pl.ktotaniej.ui.LocalRepo
+import pl.ktotaniej.ui.LocalToday
 import pl.ktotaniej.ui.LocalSnackbar
 import pl.ktotaniej.ui.components.InfoCard
 import pl.ktotaniej.ui.components.ProductImage
@@ -147,8 +152,9 @@ fun ProductScreen(
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
     val addedText = stringResource(R.string.added_to_compare)
-    val today = remember { LocalDate.now() }
-    val offers = remember(state.remote, data) { repo.offers(productKey, state.remote, data, today) }
+    val web by repo.web.collectAsStateWithLifecycle()
+    val today = LocalToday.current
+    val offers = remember(state.remote, data, web, today) { repo.offers(productKey, state.remote, data, web, today) }
     val stores = data.settings.selectedStores.mapNotNull(Stores::byId)
     val inCompare = data.compare.any { it.product.key == productKey }
     val product = state.product
@@ -264,6 +270,11 @@ fun ProductScreen(
                 }
             }
 
+            if (offers.upcoming.isNotEmpty()) {
+                item { SectionTitle(stringResource(R.string.upcoming_title), Modifier.padding(top = 4.dp)) }
+                items(offers.upcoming.take(10)) { obs -> UpcomingRow(obs, today) }
+            }
+
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { onAddPrice(null) }, modifier = Modifier.weight(1f)) {
@@ -288,12 +299,24 @@ fun ProductScreen(
                 }
             }
 
+            val siteUrl = web.offer(productKey)?.url
+            if (siteUrl != null) {
+                item {
+                    val uri = LocalUriHandler.current
+                    TextButton(onClick = { runCatching { uri.openUri(siteUrl) } }) {
+                        Icon(Icons.AutoMirrored.Outlined.OpenInNew, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.open_store_site))
+                    }
+                }
+            }
+
             item { SectionTitle(stringResource(R.string.price_history), Modifier.padding(top = 6.dp)) }
             if (offers.history.isEmpty() && !state.pricesLoading) {
                 item { InfoCard(stringResource(R.string.no_history)) }
             }
             items(offers.history.take(60)) { obs ->
-                HistoryRow(obs, onEdit = obs.userPriceId?.let { id -> { onEditPrice(id) } })
+                HistoryRow(obs, today, onEdit = obs.userPriceId?.let { id -> { onEditPrice(id) } })
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f))
             }
             item {
@@ -343,8 +366,28 @@ private fun ProductHeader(product: Product, onPhoto: () -> Unit) {
     }
 }
 
+/** Promocja, która się dopiero zacznie: „Lidl · tylko 12.12 · z kartą/aplikacją   19,99 zł”. */
 @Composable
-private fun HistoryRow(obs: PriceObservation, onEdit: (() -> Unit)?) {
+private fun UpcomingRow(obs: PriceObservation, today: LocalDate) {
+    val store = Stores.byId(obs.storeId)
+    val colors = LocalPriceColors.current
+    Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
+        if (store != null) StoreBadge(store, small = true)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            listOfNotNull(validityText(obs.validFrom, obs.validTo, today), promoText(obs.promo)).joinToString(" · "),
+            fontSize = 13.sp,
+            modifier = Modifier.weight(1f),
+        )
+        Column(horizontalAlignment = Alignment.End) {
+            Text(Fmt.price(obs.price) + if (obs.perKg) "/kg" else "", fontWeight = FontWeight.Bold, color = colors.promoFg)
+            obs.regularPrice?.let { Text(Fmt.price(it), fontSize = 11.sp, textDecoration = TextDecoration.LineThrough, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        }
+    }
+}
+
+@Composable
+private fun HistoryRow(obs: PriceObservation, today: LocalDate, onEdit: (() -> Unit)?) {
     val store = Stores.byId(obs.storeId)
     Row(
         Modifier.fillMaxWidth().then(if (onEdit != null) Modifier.clickable(onClick = onEdit) else Modifier).padding(vertical = 6.dp),
@@ -357,7 +400,7 @@ private fun HistoryRow(obs: PriceObservation, onEdit: (() -> Unit)?) {
             }
             val meta = listOfNotNull(
                 sourceText(obs.source),
-                obs.date?.let { Fmt.date(it) },
+                validityText(obs.validFrom, obs.validTo, today) ?: obs.date?.let { Fmt.date(it) },
                 promoText(obs.promo),
             ).joinToString(" · ")
             Text(meta, fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -370,7 +413,7 @@ private fun HistoryRow(obs: PriceObservation, onEdit: (() -> Unit)?) {
             )
             obs.regularPrice?.let { Text(Fmt.price(it), fontSize = 11.sp, textDecoration = TextDecoration.LineThrough, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        if (onEdit != null && obs.source != OfferSource.OPEN_PRICES) {
+        if (onEdit != null && obs.source != OfferSource.OPEN_PRICES && obs.source != OfferSource.STORE_SITE) {
             Icon(Icons.Outlined.Edit, null, Modifier.padding(start = 8.dp).size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }

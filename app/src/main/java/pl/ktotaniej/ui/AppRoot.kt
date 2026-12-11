@@ -21,6 +21,10 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -29,6 +33,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavHostController
@@ -39,6 +44,8 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import pl.ktotaniej.R
 import pl.ktotaniej.data.Repository
 import pl.ktotaniej.ui.components.LocalUserImages
@@ -50,12 +57,18 @@ import pl.ktotaniej.ui.screens.ProductScreen
 import pl.ktotaniej.ui.screens.ScanScreen
 import pl.ktotaniej.ui.screens.SearchScreen
 import pl.ktotaniej.ui.screens.StoresScreen
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
 
 val LocalRepo = staticCompositionLocalOf<Repository> { error("Repository not provided") }
 val LocalSnackbar = staticCompositionLocalOf<SnackbarHostState> { error("Snackbar not provided") }
 
 /** Zakres korutyn żyjący dłużej niż pojedynczy ekran (zapis po zamknięciu formularza, komunikaty). */
 val LocalAppScope = staticCompositionLocalOf<CoroutineScope> { error("Scope not provided") }
+
+/** Dzisiejsza data – zmienia się o północy i przy powrocie do aplikacji, a z nią to, które promocje obowiązują. */
+val LocalToday = compositionLocalOf { LocalDate.now() }
 
 const val SCANNED_CODE = "scanned_code"
 
@@ -102,10 +115,25 @@ fun AppRoot() {
     val userImages = remember(data.productImages) { UserImages(data.productImages, repo.images.dir) }
     val appScope = rememberCoroutineScope()
 
+    var today by remember { mutableStateOf(LocalDate.now()) }
+    LifecycleResumeEffect(Unit) {
+        today = LocalDate.now()
+        // promocje ze stron sklepów: pobieramy, jeśli są z poprzedniego dnia lub sprzed kilku godzin
+        appScope.launch { runCatching { repo.refreshWebOffers() } }
+        onPauseOrDispose { }
+    }
+    LaunchedEffect(today) {
+        val untilMidnight = Duration.between(LocalDateTime.now(), today.plusDays(1).atStartOfDay()).toMillis()
+        delay(untilMidnight.coerceAtLeast(1_000) + 1_000)
+        today = LocalDate.now()
+        runCatching { repo.refreshWebOffers() }
+    }
+
     CompositionLocalProvider(
         LocalSnackbar provides snackbar,
         LocalUserImages provides userImages,
         LocalAppScope provides appScope,
+        LocalToday provides today,
     ) {
         Scaffold(
             snackbarHost = { SnackbarHost(snackbar) },
@@ -165,6 +193,7 @@ fun AppRoot() {
                     FlyersScreen(
                         onAdd = { nav.navigate(Routes.addPrice()) },
                         onEdit = { nav.navigate(Routes.addPrice(id = it)) },
+                        onOpen = { nav.navigate(Routes.product(it)) },
                     )
                 }
                 composable("stores") { StoresScreen() }

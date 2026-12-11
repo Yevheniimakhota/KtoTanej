@@ -37,6 +37,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.ktotaniej.R
+import pl.ktotaniej.ui.LocalToday
+import pl.ktotaniej.data.PriceObservation
+import java.time.LocalDate
 import pl.ktotaniej.data.Product
 import pl.ktotaniej.data.ProductOffers
 import pl.ktotaniej.data.Store
@@ -199,10 +202,33 @@ fun StoreOfferCard(
             unitPriceText(product, offer.unitPrice, obs.perKg)?.let {
                 Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+            obs.offerName?.let {
+                Text(it, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
+            }
+            obs.note?.let {
+                Text(it, fontSize = 11.sp, lineHeight = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+            }
+            val today = LocalToday.current
+            obs.regularOf?.let { promo ->
+                // promocja nie obowiązuje dziś – pokazujemy, skąd wzięła się cena regularna
+                Text(
+                    regularFallbackText(promo, today),
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
             Spacer(Modifier.height(4.dp))
             val meta = buildList {
                 add(sourceText(obs.source))
-                obs.validTo?.let { add(stringResource(R.string.valid_until, Fmt.date(it))) } ?: obs.date?.let { add(Fmt.date(it)) }
+                when {
+                    obs.regularOf != null -> Unit
+                    obs.validTo != null && obs.validTo == today -> add(stringResource(R.string.valid_only_today))
+                    obs.validTo != null -> add(stringResource(R.string.valid_until, Fmt.date(obs.validTo)))
+                    obs.date != null -> add(Fmt.date(obs.date))
+                }
                 obs.city?.let { add(it) }
             }.joinToString(" · ")
             Text(meta, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -211,6 +237,26 @@ fun StoreOfferCard(
             }
         }
     }
+}
+
+/** „cena regularna, promocja była do 09.12” – gdy promocja już nie obowiązuje. */
+@Composable
+fun regularFallbackText(promo: PriceObservation, today: LocalDate): String = when {
+    promo.validFrom != null && promo.validFrom.isAfter(today) ->
+        stringResource(R.string.regular_before_promo, Fmt.date(promo.validFrom))
+    else -> stringResource(R.string.regular_after_promo, Fmt.date(promo.validTo))
+}
+
+/** Okres ważności promocji: „tylko dziś”, „tylko 12.12”, „do 13.12”, „od 12.12”, „12.12 – 13.12”. */
+@Composable
+fun validityText(from: LocalDate?, to: LocalDate?, today: LocalDate): String? = when {
+    to != null && to.isBefore(today) -> stringResource(R.string.expired)
+    from != null && from.isAfter(today) && to != null && to == from -> stringResource(R.string.valid_only_day, Fmt.date(from))
+    from != null && from.isAfter(today) && to != null -> stringResource(R.string.valid_range, Fmt.date(from), Fmt.date(to))
+    from != null && from.isAfter(today) -> stringResource(R.string.valid_from, Fmt.date(from))
+    to != null && to == today -> stringResource(R.string.valid_only_today)
+    to != null -> stringResource(R.string.valid_until, Fmt.date(to))
+    else -> null
 }
 
 @Composable

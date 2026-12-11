@@ -7,7 +7,8 @@ import java.time.LocalDate
  * Produkt. [key] to:
  *  - kod EAN (same cyfry),
  *  - „cat:en:bananas” – owoce/warzywa na wagę,
- *  - „name:…” – produkt bez kodu dodany ręcznie (np. z gazetki).
+ *  - „name:…” – produkt bez kodu dodany ręcznie (np. z gazetki),
+ *  - „web:lidl:123” – produkt z promocji pobranej ze strony sklepu.
  */
 @Serializable
 data class Product(
@@ -23,6 +24,7 @@ data class Product(
     val ean: String? get() = key.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }
     val isCategory: Boolean get() = key.startsWith(ProduceItem.KEY_PREFIX)
     val isCustom: Boolean get() = key.startsWith(CUSTOM_PREFIX)
+    val isWebOffer: Boolean get() = key.startsWith(WebOffer.KEY_PREFIX)
 
     /** Ilość w kg albo litrach – do ceny jednostkowej. */
     val baseAmount: Pair<Double, String>?
@@ -54,7 +56,8 @@ enum class PromoType { NONE, MULTI_BUY, BUY_GET, NTH_DISCOUNT, DISCOUNT }
  *  - BUY_GET: kup [qty], [free] gratis (np. 2+1),
  *  - NTH_DISCOUNT: [qty]-ta sztuka taniej o [percent]%,
  *  - DISCOUNT: zwykła obniżka.
- *  [loyalty] – wymaga karty lub aplikacji (Moja Biedronka, Lidl Plus…).
+ *  [loyalty] – wymaga karty lub aplikacji (Moja Biedronka, Lidl Plus…),
+ *  [multiples] – MULTI_BUY tylko przy zakupie wielokrotności [qty] („lub wielokrotności 2 szt.”).
  */
 @Serializable
 data class Promo(
@@ -63,14 +66,18 @@ data class Promo(
     val free: Int = 0,
     val percent: Int = 0,
     val loyalty: Boolean = false,
+    val multiples: Boolean = false,
 ) {
     val isPromo: Boolean get() = type != PromoType.NONE || loyalty
 }
 
 @Serializable
-enum class OfferSource { OPEN_PRICES, FLYER, PRICE_TAG, RECEIPT, OTHER }
+enum class OfferSource { OPEN_PRICES, FLYER, PRICE_TAG, RECEIPT, OTHER, STORE_SITE }
 
-/** Pojedyncza obserwacja ceny (z Open Prices albo dodana przez użytkownika). */
+/**
+ * Pojedyncza obserwacja ceny (z Open Prices, dodana przez użytkownika albo pobrana ze strony sklepu).
+ * [validFrom]..[validTo] – okres promocji; poza nim liczy się cena regularna (patrz [OfferLogic]).
+ */
 data class PriceObservation(
     val storeId: String?,
     val storeName: String,
@@ -84,6 +91,13 @@ data class PriceObservation(
     val city: String? = null,
     val source: OfferSource,
     val userPriceId: String? = null,
+    /** Warunki i limity ze strony sklepu, np. „Limit: 2 opak. na kupon”. */
+    val note: String? = null,
+    /** Nazwa oferty, gdy różni się od produktu (np. „Polskie jabłka Szampion, luzem” dla „Jabłka”). */
+    val offerName: String? = null,
+    val url: String? = null,
+    /** Cena regularna wyliczona z promocji, która już się skończyła albo jeszcze się nie zaczęła. */
+    val regularOf: PriceObservation? = null,
 )
 
 /** Cena zapisana przez użytkownika – z gazetki, cenówki lub paragonu. */

@@ -2,6 +2,7 @@ package pl.ktotaniej.data
 
 import android.graphics.Bitmap
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
 import java.io.File
@@ -12,9 +13,21 @@ import java.util.concurrent.ConcurrentHashMap
 
 data class SearchResult(val products: List<Product>, val hasMore: Boolean)
 
-class Repository(private val api: OpenPricesApi, private val local: LocalStore) {
+class Repository(
+    private val api: OpenPricesApi,
+    private val local: LocalStore,
+    private val webStore: WebOffersStore? = null,
+) {
 
     val data: StateFlow<AppData> get() = local.data
+
+    /** Promocje pobrane automatycznie ze stron sklepów. */
+    val web: StateFlow<WebOffers> = webStore?.offers ?: MutableStateFlow(WebOffers.EMPTY)
+    val webRefreshing: StateFlow<Boolean> = webStore?.refreshing ?: MutableStateFlow(false)
+    val webStoreIds: List<String> get() = webStore?.storeIds.orEmpty()
+
+    /** Pobiera promocje, jeśli są z poprzedniego dnia lub starsze niż kilka godzin ([force] – zawsze). */
+    suspend fun refreshWebOffers(force: Boolean = false): Int = webStore?.refresh(force) ?: 0
 
     val images = ImageFiles(File(local.dir, "images"))
 
@@ -31,6 +44,7 @@ class Repository(private val api: OpenPricesApi, private val local: LocalStore) 
         val result = when {
             key.startsWith(ProduceItem.KEY_PREFIX) -> Produce.byKey(key)?.toProduct()
             key.startsWith(Product.CUSTOM_PREFIX) -> localProduct(key)
+            key.startsWith(WebOffer.KEY_PREFIX) -> web.value.offer(key)?.toProduct() ?: localProduct(key)
             else -> try {
                 val remote = api.product(key)
                 if (remote == null || remote.name.isBlank()) {
@@ -114,7 +128,10 @@ class Repository(private val api: OpenPricesApi, private val local: LocalStore) 
         val words = q.normalized().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (words.isEmpty()) return emptyList()
         val d = data.value
-        val candidates = d.userPrices.map { it.toProduct() } + d.compare.map { it.product } + d.recent
+        val today = LocalDate.now()
+        // z pobranych promocji te, które obowiązują, zaczną się albo mają znaną cenę regularną
+        val webProducts = web.value.all.filter { !it.isEnded(today) || it.regularPrice != null }.map { it.toProduct() }
+        val candidates = d.userPrices.map { it.toProduct() } + webProducts + d.compare.map { it.product } + d.recent
         return candidates.filter { p ->
             val text = (p.name + " " + (p.brand ?: "")).normalized()
             words.all { text.contains(it) }
@@ -143,11 +160,18 @@ class Repository(private val api: OpenPricesApi, private val local: LocalStore) 
 
     fun cachedObservations(key: String): List<PriceObservation>? = priceCache[key]?.obs
 
-    fun localObservations(key: String, d: AppData = data.value): List<PriceObservation> =
-        d.userPrices.filter { it.productKey == key }.map { it.toObservation() }
+    fun localObservations(key: String, d: AppData = data.value, w: WebOffers = web.value): List<PriceObservation> =
+        d.userPrices.filter { it.productKey == key }.map { it.toObservation() } +
+            w.forKey(key).map { it.toObservation(key, w.fetchedDate(it.storeId)) }
 
-    fun offers(key: String, remote: List<PriceObservation>, d: AppData, today: LocalDate = LocalDate.now()): ProductOffers =
-        OfferLogic.build(remote + localObservations(key, d), d.settings.selectedStores, d.settings.maxAgeDays, today)
+    fun offers(
+        key: String,
+        remote: List<PriceObservation>,
+        d: AppData,
+        w: WebOffers = web.value,
+        today: LocalDate = LocalDate.now(),
+    ): ProductOffers =
+        OfferLogic.build(remote + localObservations(key, d, w), d.settings.selectedStores, d.settings.maxAgeDays, today)
 
     // ---------- dane użytkownika ----------
 

@@ -1,6 +1,8 @@
 package pl.ktotaniej.ui.screens
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -11,15 +13,19 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.outlined.Delete
+import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -40,52 +46,114 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.launch
 import pl.ktotaniej.R
+import pl.ktotaniej.data.LidlParser
+import pl.ktotaniej.data.PromoType
+import pl.ktotaniej.data.StoreFeed
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.data.UserPrice
+import pl.ktotaniej.data.WebOffer
+import pl.ktotaniej.ui.LocalAppScope
 import pl.ktotaniej.ui.LocalRepo
-import pl.ktotaniej.ui.components.ProductImage
 import pl.ktotaniej.ui.LocalSnackbar
+import pl.ktotaniej.ui.LocalToday
 import pl.ktotaniej.ui.components.InfoCard
+import pl.ktotaniej.ui.components.ProductImage
+import pl.ktotaniej.ui.components.SectionTitle
 import pl.ktotaniej.ui.components.StoreBadge
 import pl.ktotaniej.ui.components.effectiveText
 import pl.ktotaniej.ui.components.promoText
 import pl.ktotaniej.ui.components.sourceText
+import pl.ktotaniej.ui.components.validityText
 import pl.ktotaniej.ui.theme.LocalPriceColors
 import pl.ktotaniej.util.Fmt
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
+
+private enum class FlyerTab { TODAY, SOON, MINE }
+
+/** Kolejność kategorii jak na stronie sklepu; bez kategorii – na końcu. */
+private val categoryOrder = LidlParser.FOOD_CATEGORIES
+
+@Composable
+private fun categoryName(slug: String?): String = when (slug) {
+    "owoce-i-warzywa" -> stringResource(R.string.cat_fruit_veg)
+    "mieso-i-drob" -> stringResource(R.string.cat_meat)
+    "ryby-i-owoce-morza" -> stringResource(R.string.cat_fish)
+    "sery-nabial-i-jaja" -> stringResource(R.string.cat_dairy)
+    "piekarnia" -> stringResource(R.string.cat_bakery)
+    "spizarnia" -> stringResource(R.string.cat_pantry)
+    "slodycze-i-przekaski" -> stringResource(R.string.cat_sweets)
+    "napoje" -> stringResource(R.string.cat_drinks)
+    "mrozonki-mrozona-zywnosc" -> stringResource(R.string.cat_frozen)
+    null -> stringResource(R.string.web_other_category)
+    else -> slug.replace('-', ' ').replaceFirstChar { it.uppercase() }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun FlyersScreen(onAdd: () -> Unit, onEdit: (String) -> Unit) {
+fun FlyersScreen(onAdd: () -> Unit, onEdit: (String) -> Unit, onOpen: (String) -> Unit) {
     val repo = LocalRepo.current
     val data by repo.data.collectAsStateWithLifecycle()
+    val web by repo.web.collectAsStateWithLifecycle()
+    val refreshing by repo.webRefreshing.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbar.current
     val scope = rememberCoroutineScope()
-    val today = remember { LocalDate.now() }
+    val appScope = LocalAppScope.current
+    val today = LocalToday.current
+    var tab by rememberSaveable { mutableStateOf(FlyerTab.TODAY) }
     var onlyCurrent by rememberSaveable { mutableStateOf(true) }
     val deletedText = stringResource(R.string.deleted)
     val undoText = stringResource(R.string.undo)
-    val list = data.userPrices
+    val refreshedText = stringResource(R.string.web_refreshed)
+
+    val todayOffers = remember(web, today) { sortOffers(web.all.filter { it.isCurrent(today) }) }
+    val soonOffers = remember(web, today) {
+        web.all.filter { it.isUpcoming(today) }.sortedWith(compareBy<WebOffer> { it.validFrom }.thenBy { categoryIndex(it) }.thenBy { it.name })
+    }
+    val mine = data.userPrices
         .filter { !onlyCurrent || !it.isExpired(today) }
         .sortedWith(compareBy<UserPrice> { it.isExpired(today) }.thenByDescending { it.createdAt }.thenBy { it.productName })
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
-        topBar = { TopAppBar(title = { Text(stringResource(R.string.flyers_title)) }) },
-        floatingActionButton = {
-            ExtendedFloatingActionButton(
-                onClick = onAdd,
-                icon = { Icon(Icons.Filled.Add, null) },
-                text = { Text(stringResource(R.string.add_price)) },
+        topBar = {
+            TopAppBar(
+                title = { Text(stringResource(R.string.offers_title)) },
+                actions = {
+                    if (refreshing) {
+                        CircularProgressIndicator(Modifier.padding(end = 14.dp).size(22.dp), strokeWidth = 2.dp)
+                    } else {
+                        IconButton(onClick = {
+                            appScope.launch {
+                                val errors = repo.refreshWebOffers(force = true)
+                                if (errors == 0) snackbar.showSnackbar(refreshedText)
+                            }
+                        }) { Icon(Icons.Outlined.Refresh, stringResource(R.string.refresh)) }
+                    }
+                },
             )
+        },
+        floatingActionButton = {
+            if (tab == FlyerTab.MINE) {
+                ExtendedFloatingActionButton(
+                    onClick = onAdd,
+                    icon = { Icon(Icons.Filled.Add, null) },
+                    text = { Text(stringResource(R.string.add_price)) },
+                )
+            }
         },
     ) { padding ->
         LazyColumn(
@@ -93,35 +161,200 @@ fun FlyersScreen(onAdd: () -> Unit, onEdit: (String) -> Unit) {
             contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            item { InfoCard(stringResource(R.string.flyers_info)) }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = onlyCurrent, onClick = { onlyCurrent = true }, label = { Text(stringResource(R.string.filter_current)) })
-                    FilterChip(selected = !onlyCurrent, onClick = { onlyCurrent = false }, label = { Text(stringResource(R.string.filter_all)) })
-                }
-            }
-            if (list.isEmpty()) {
-                item {
-                    Text(
-                        stringResource(R.string.flyers_empty),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(16.dp),
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = tab == FlyerTab.TODAY,
+                        onClick = { tab = FlyerTab.TODAY },
+                        label = { Text(stringResource(R.string.tab_today) + countSuffix(todayOffers.size)) },
+                    )
+                    FilterChip(
+                        selected = tab == FlyerTab.SOON,
+                        onClick = { tab = FlyerTab.SOON },
+                        label = { Text(stringResource(R.string.tab_soon) + countSuffix(soonOffers.size)) },
+                    )
+                    FilterChip(
+                        selected = tab == FlyerTab.MINE,
+                        onClick = { tab = FlyerTab.MINE },
+                        label = { Text(stringResource(R.string.tab_mine) + countSuffix(data.userPrices.count { !it.isExpired(today) })) },
                     )
                 }
             }
-            items(list, key = { it.id }) { p ->
-                UserPriceRow(
-                    p = p,
-                    today = today,
-                    onClick = { onEdit(p.id) },
-                    onDelete = {
-                        repo.deleteUserPrice(p.id)
-                        scope.launch {
-                            val r = snackbar.showSnackbar(deletedText, actionLabel = undoText, withDismissAction = true)
-                            if (r == SnackbarResult.ActionPerformed) repo.restoreUserPrice(p)
+            when (tab) {
+                FlyerTab.TODAY, FlyerTab.SOON -> {
+                    val list = if (tab == FlyerTab.TODAY) todayOffers else soonOffers
+                    repo.webStoreIds.forEach { id ->
+                        item(key = "status-$id") { FeedStatus(id, web.feeds[id], refreshing) }
+                    }
+                    if (list.isEmpty() && !refreshing) {
+                        item {
+                            Text(
+                                stringResource(if (tab == FlyerTab.TODAY) R.string.web_empty_today else R.string.web_empty_soon),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp),
+                            )
                         }
-                    },
+                    }
+                    if (tab == FlyerTab.TODAY) {
+                        var lastCategory: String? = "\u0000"
+                        list.forEach { o ->
+                            if (o.category != lastCategory) {
+                                lastCategory = o.category
+                                item(key = "cat-${o.category}") {
+                                    SectionTitle(categoryName(o.category), Modifier.padding(top = 4.dp))
+                                }
+                            }
+                            item(key = o.id) { WebOfferRow(o, today, onClick = { onOpen(o.id) }) }
+                        }
+                    } else {
+                        items(list, key = { it.id }) { o -> WebOfferRow(o, today, onClick = { onOpen(o.id) }) }
+                    }
+                    item { InfoCard(stringResource(R.string.web_info), Modifier.padding(top = 8.dp)) }
+                }
+                FlyerTab.MINE -> {
+                    item { InfoCard(stringResource(R.string.flyers_info)) }
+                    item {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterChip(selected = onlyCurrent, onClick = { onlyCurrent = true }, label = { Text(stringResource(R.string.filter_current)) })
+                            FilterChip(selected = !onlyCurrent, onClick = { onlyCurrent = false }, label = { Text(stringResource(R.string.filter_all)) })
+                        }
+                    }
+                    if (mine.isEmpty()) {
+                        item {
+                            Text(
+                                stringResource(R.string.flyers_empty),
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(16.dp),
+                            )
+                        }
+                    }
+                    items(mine, key = { it.id }) { p ->
+                        UserPriceRow(
+                            p = p,
+                            today = today,
+                            onClick = { onEdit(p.id) },
+                            onDelete = {
+                                repo.deleteUserPrice(p.id)
+                                scope.launch {
+                                    val r = snackbar.showSnackbar(deletedText, actionLabel = undoText, withDismissAction = true)
+                                    if (r == SnackbarResult.ActionPerformed) repo.restoreUserPrice(p)
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private fun countSuffix(n: Int) = if (n > 0) " ($n)" else ""
+
+private fun categoryIndex(o: WebOffer): Int = categoryOrder.indexOf(o.category).let { if (it < 0) categoryOrder.size else it }
+
+/** Kategoriami; w kategorii najpierw największe obniżki, potem reszta alfabetycznie. */
+private fun sortOffers(list: List<WebOffer>): List<WebOffer> = list.sortedWith(
+    compareBy<WebOffer> { categoryIndex(it) }
+        .thenByDescending { discountPercent(it) ?: -1 }
+        .thenBy { it.name },
+)
+
+/** Obniżka w procentach względem ceny regularnej (dla promocji „od 2 szt.” – cena za sztukę w promocji). */
+private fun discountPercent(o: WebOffer): Int? {
+    val regular = o.regularPrice ?: return null
+    if (regular <= 0 || o.price >= regular) return null
+    return ((1 - o.price / regular) * 100).roundToInt().takeIf { it >= 1 }
+}
+
+private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
+
+@Composable
+private fun FeedStatus(storeId: String, feed: StoreFeed?, refreshing: Boolean) {
+    val store = Stores.byId(storeId) ?: return
+    val today = LocalToday.current
+    val text = when {
+        feed == null || feed.fetchedAt <= 0 && feed.error == null ->
+            if (refreshing) stringResource(R.string.web_loading) else null
+        feed.fetchedAt <= 0 -> stringResource(R.string.web_error_none, feed.error.orEmpty())
+        else -> {
+            val at = Instant.ofEpochMilli(feed.fetchedAt).atZone(ZoneId.systemDefault())
+            val whenText = Fmt.date(at.toLocalDate(), today) + " " + at.format(timeFormat)
+            if (feed.error != null) stringResource(R.string.web_error_old, feed.error, whenText)
+            else stringResource(R.string.web_status, store.name, feed.offers.size, whenText)
+        }
+    } ?: return
+    val isError = feed?.error != null
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        StoreBadge(store, small = true)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text,
+            style = MaterialTheme.typography.labelMedium,
+            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+@Composable
+private fun WebOfferRow(o: WebOffer, today: LocalDate, onClick: () -> Unit) {
+    val store = Stores.byId(o.storeId)
+    val colors = LocalPriceColors.current
+    Card(
+        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+    ) {
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            ProductImage(o.toProduct(), 56.dp)
+            Spacer(Modifier.width(10.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (store != null) StoreBadge(store, small = true)
+                    validityText(o.validFromDate(), o.validToDate(), today)?.let {
+                        Spacer(Modifier.width(6.dp))
+                        val urgent = o.validToDate() == today
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = if (urgent) FontWeight.Bold else FontWeight.Normal,
+                            color = if (urgent) colors.promoFg else MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Spacer(Modifier.height(3.dp))
+                Text(o.name, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
+                val pack = if (o.perKg) null else o.packaging
+                pack?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                promoText(o.promo)?.let {
+                    Text(it, color = colors.promoFg, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                }
+                o.note?.let {
+                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Spacer(Modifier.width(6.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                discountPercent(o)?.let {
+                    Text(
+                        stringResource(R.string.discount_percent, it),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.promoFg,
+                        modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(colors.promoBg).padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                }
+                Text(
+                    Fmt.price(o.price) + if (o.perKg) "/kg" else "",
+                    fontWeight = FontWeight.Bold,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = if (o.promo.type != PromoType.NONE) colors.promoFg else MaterialTheme.colorScheme.onSurface,
                 )
+                effectiveText(o.price, o.promo)?.let {
+                    Text(stringResource(R.string.promo_effective, it), style = MaterialTheme.typography.labelSmall, color = colors.promoFg)
+                }
+                o.regularPrice?.takeIf { it > o.price + 0.004 }?.let {
+                    Text(Fmt.price(it), style = MaterialTheme.typography.labelSmall, textDecoration = TextDecoration.LineThrough, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
@@ -144,11 +377,13 @@ private fun UserPriceRow(p: UserPrice, today: LocalDate, onClick: () -> Unit, on
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     if (store != null) StoreBadge(store, small = true)
                     Spacer(Modifier.width(6.dp))
+                    val from = p.validFromDate()
+                    val to = p.validToDate()
                     val validity = when {
                         expired -> stringResource(R.string.expired)
-                        p.validToDate() != null && p.validFromDate() != null ->
-                            stringResource(R.string.valid_range, Fmt.date(p.validFromDate()), Fmt.date(p.validToDate()))
-                        p.validToDate() != null -> stringResource(R.string.valid_until, Fmt.date(p.validToDate()))
+                        from != null && from.isAfter(today) -> validityText(from, to, today)
+                        to != null && from != null -> stringResource(R.string.valid_range, Fmt.date(from), Fmt.date(to))
+                        to != null -> validityText(null, to, today)
                         else -> stringResource(R.string.no_expiry)
                     }
                     Text(

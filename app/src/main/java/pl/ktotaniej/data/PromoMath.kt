@@ -27,6 +27,12 @@ object PromoMath {
         if (n <= 0) return PromoTotal(0.0, false, false)
         return when (promo.type) {
             PromoType.MULTI_BUY -> when {
+                promo.multiples && promo.qty > 1 && n >= promo.qty -> {
+                    // „lub wielokrotności 2 szt.” – nadmiarowe sztuki po cenie regularnej
+                    val inPromo = n / promo.qty * promo.qty
+                    val rest = n - inPromo
+                    PromoTotal(price * inPromo + (regularPrice ?: price) * rest, true, rest > 0 && regularPrice == null)
+                }
                 n >= promo.qty -> PromoTotal(price * n, promo.qty > 1, false)
                 regularPrice != null -> PromoTotal(regularPrice * n, false, false)
                 else -> PromoTotal(price * n, false, true) // nie znamy ceny regularnej
