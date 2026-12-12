@@ -365,6 +365,62 @@
      "note": "od 3 szt.: 2,69 zł/szt.; od 5 szt.: 2,39 zł/szt. · różne rodzaje · Gazetka tygodnia, str. 16"
     }
    ]
+  },
+  "lidl": {
+   "fetchedAt": 1796999375968,
+   "offers": [
+    {
+     "id": "web:lidl:869633868-3-1",
+     "storeId": "lidl",
+     "name": "Masło ekstra 83% Pilos",
+     "price": 1.99,
+     "packaging": "200 g",
+     "category": "sery-nabial-i-jaja",
+     "regularPrice": 4.99,
+     "promo": {
+      "type": "MULTI_BUY",
+      "qty": 3,
+      "loyalty": true
+     },
+     "validFrom": "2026-12-11",
+     "validTo": "2026-12-13",
+     "note": "cena za 1 szt. przy zakupie 3 szt. lub wielokrotności · z kuponem w aplikacji Lidl Plus · limit 3 opak. · Gazetka 10.12, str. 3"
+    },
+    {
+     "id": "web:lidl:869633868-28-0",
+     "storeId": "lidl",
+     "name": "Pieguski z czekoladą Milka",
+     "price": 5.99,
+     "packaging": "135 g",
+     "category": "slodycze-i-przekaski",
+     "regularPrice": 6.99,
+     "promo": {
+      "type": "DISCOUNT",
+      "percent": 14
+     },
+     "validFrom": "2026-12-10",
+     "validTo": "2026-12-13",
+     "note": "Gazetka 10.12, str. 28"
+    },
+    {
+     "id": "web:lidl:869633868-13-1",
+     "storeId": "lidl",
+     "name": "Cytryny, luzem",
+     "price": 4.99,
+     "category": "owoce-i-warzywa",
+     "regularPrice": 11.99,
+     "promo": {
+      "type": "DISCOUNT",
+      "percent": 58,
+      "loyalty": true
+     },
+     "perKg": true,
+     "validFrom": "2026-12-13",
+     "validTo": "2026-12-13",
+     "note": "z kuponem w aplikacji Lidl Plus · limit 2 kg · Gazetka 10.12, str. 13"
+    }
+   ],
+   "flyers": []
   }
  }
 }

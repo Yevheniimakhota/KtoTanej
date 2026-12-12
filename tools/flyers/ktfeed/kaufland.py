@@ -26,7 +26,7 @@ from .model import category_for, offer, promo
 from .stokrotka import nice_name
 
 STORE_ID = "kaufland"
-PARSER_VERSION = 1
+PARSER_VERSION = 2  # 2: nowe kategorie (model.py)
 TEXT = True  # czytamy warstwę tekstu PDF, nie obrazek
 SKIP_FLYER = re.compile(r"barek|alkohol|wino|win\b|piw|przemys|zabawk|non.?food|ogr[oó]d|dom\b|odzie|elektro", re.I)
 

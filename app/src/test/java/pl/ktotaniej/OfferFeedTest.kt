@@ -12,17 +12,21 @@ import org.junit.rules.TemporaryFolder
 import pl.ktotaniej.data.BiedronkaFlyers
 import pl.ktotaniej.data.FeedFlyerProvider
 import pl.ktotaniej.data.FeedOfferProvider
+import pl.ktotaniej.data.MergedOfferProvider
 import pl.ktotaniej.data.OfferFeedClient
 import pl.ktotaniej.data.OfferLogic
+import pl.ktotaniej.data.OfferMerge
+import pl.ktotaniej.data.OfferProvider
 import pl.ktotaniej.data.Produce
 import pl.ktotaniej.data.PromoMath
 import pl.ktotaniej.data.PromoType
 import pl.ktotaniej.data.StoreFlyer
+import pl.ktotaniej.data.WebOffer
 import pl.ktotaniej.data.WebOffersStore
 import java.io.IOException
 import java.time.LocalDate
 
-/** Plik ofert zbieranych z gazetek Dino, Aldi, Stokrotki i Biedronki (fragment prawdziwego pliku z 11–12.12.2026). */
+/** Plik ofert zbieranych z gazetek Dino, Aldi, Stokrotki, Biedronki, Kauflandu i Lidla (fragment prawdziwego pliku z 11–12.12.2026). */
 class OfferFeedTest {
     @get:Rule val tmp = TemporaryFolder()
 
@@ -219,5 +223,49 @@ class OfferFeedTest {
         )
         assertEquals(2, BiedronkaFlyers.relevant(flyers, friday).size)
         assertEquals(listOf("dino:380"), BiedronkaFlyers.relevant(flyers, LocalDate.of(2026, 12, 14)).map { it.id })
+    }
+
+    private fun lidlSite(vararg offers: WebOffer, error: String? = null) = object : OfferProvider {
+        override val storeId = "lidl"
+        override suspend fun fetch(): List<WebOffer> = if (error != null) throw IOException(error) else offers.toList()
+    }
+
+    @Test
+    fun lidlFromSiteAndFlyersWithoutRepeats() = runBlocking {
+        // ta sama promocja na lidl.pl (ze zdjęciem) i w gazetce – zostaje wersja ze strony
+        val pilos = WebOffer(
+            id = "web:lidl:100", storeId = "lidl", name = "PILOS Masło ekstra 83%", price = 1.99,
+            imageUrl = "https://example.com/pilos.jpg", validFrom = "2026-12-11", validTo = "2026-12-13",
+        )
+        val apples = WebOffer(id = "web:lidl:101", storeId = "lidl", name = "Jabłka", price = 3.99)
+        val offers = MergedOfferProvider(lidlSite(pilos, apples), FeedOfferProvider("lidl", feed)).fetch()
+        assertEquals(
+            listOf("web:lidl:100", "web:lidl:101", "web:lidl:869633868-28-0", "web:lidl:869633868-13-1"),
+            offers.map { it.id },
+        )
+    }
+
+    @Test
+    fun lidlFlyerOffersStayWhenSiteFails() = runBlocking {
+        val offers = MergedOfferProvider(lidlSite(error = "HTTP 503"), FeedOfferProvider("lidl", feed)).fetch()
+        assertEquals(3, offers.size)
+        val offline = OfferFeedClient(load = { throw IOException("brak sieci") })
+        try {
+            MergedOfferProvider(lidlSite(error = "HTTP 503"), FeedOfferProvider("lidl", offline)).fetch()
+            fail("oczekiwano błędu")
+        } catch (e: IOException) {
+            assertEquals("HTTP 503", e.message)
+        }
+    }
+
+    @Test
+    fun sameOfferFromSiteAndFlyer() {
+        fun o(name: String, price: Double, regular: Double? = null, from: String? = null, to: String? = null) =
+            WebOffer(id = name, storeId = "aldi", name = name, price = price, regularPrice = regular, validFrom = from, validTo = to)
+        assertTrue(OfferMerge.same(o("LAY'S Chipsy zielona cebulka", 7.99), o("Chipsy zielona cebulka Lay's", 7.99)))
+        // strona: cena regularna z „drugi -50%”, gazetka: średnia za sztukę przy zakupie 2
+        assertTrue(OfferMerge.same(o("KINDER Jajko niespodzianka", 5.99, 5.99), o("Jajko Niespodzianka Kinder", 4.49, 5.99)))
+        assertTrue(!OfferMerge.same(o("MIĘSNE SPECJAŁY Polędwiczki z piersi kurczaka", 8.99), o("Tuszka z kurczaka Mięsne Specjały", 11.99, 8.99)))
+        assertTrue(!OfferMerge.same(o("Chipsy Lay's", 7.99, from = "2026-12-14", to = "2026-12-20"), o("Chipsy Lay's", 7.99, from = "2026-12-07", to = "2026-12-13")))
     }
 }

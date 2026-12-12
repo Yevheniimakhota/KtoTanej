@@ -12,6 +12,7 @@ import pl.ktotaniej.data.FeedOfferProvider
 import pl.ktotaniej.data.OfferFeedClient
 import pl.ktotaniej.data.LidlProvider
 import pl.ktotaniej.data.LocalStore
+import pl.ktotaniej.data.MergedOfferProvider
 import pl.ktotaniej.data.OpenPricesApi
 import pl.ktotaniej.data.Repository
 import pl.ktotaniej.data.WebOffersStore
@@ -36,7 +37,8 @@ class App : Application() {
             }
             .build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        // Dino, Aldi, Stokrotka, Biedronka i Kaufland – z pliku ofert zbieranego z gazetek (jedno pobranie), Lidl – ze strony lidl.pl
+        // Dino, Aldi, Stokrotka, Biedronka i Kaufland – z pliku ofert zbieranego z gazetek (jedno pobranie);
+        // Lidl – ze strony lidl.pl (zdjęcia) i z gazetek w pliku ofert, bez powtórzeń
         val feed = OfferFeedClient(client)
         val web = WebOffersStore(
             File(filesDir, "offers.json"),
@@ -46,7 +48,7 @@ class App : Application() {
                 FeedOfferProvider("stokrotka", feed),
                 FeedOfferProvider("biedronka", feed),
                 FeedOfferProvider("kaufland", feed),
-                LidlProvider(client),
+                MergedOfferProvider(LidlProvider(client), FeedOfferProvider("lidl", feed)),
             ),
             flyerProviders = listOf(
                 BiedronkaFlyerProvider(client),

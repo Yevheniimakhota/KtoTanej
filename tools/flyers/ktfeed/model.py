@@ -28,10 +28,11 @@ _NAME_RULES = [
     (PETS, r"karm[aey]|dla (psa|kota|psow|kotow)|zwirek"),
     (HOUSEHOLD, r"plyn do|proszek do|zel do (prania|myc)|kapsulk|papier toalet|recznik[i ]*pap|chusteczk|szampon|"
                 r"mydl|pasta do zeb|dezodorant|antyperspir|odswiezacz|tabletki do zmyw|worki na smieci|pieluch|"
-                r"sciereczk|gabk|domestos|ludwik|persil|ariel|lenor|vizir|cillit"),
+                r"sciereczk|gabk|domestos|ludwik|persil|ariel|lenor|vizir|cillit|zel pod prysznic|srodek do czyszcz|"
+                r"piana czyszcz|do twarzy|balsam do|krem do (rak|twarzy|ciala)"),
     (FROZEN, r"mrozon|lody\b|lod[ay]? |frosta|hortex warzywa"),
     (READY, r"pierog|uszk[ai]|golabk|krokiet|zup[ay]|danie|lasagn|nalesnik|kopytk|pyz|kluski slaskie|bigos|flaki|"
-            r"pizz|barszcz|sushi|hummus|sajgonk"),
+            r"pizz|barszcz|sushi|hummus|sajgonk|pinsa|zupk|posilek|nuggets|chinkali"),
     (FISH, r"ryb[ay]?\b|rybn|sledz|losos|makrel|karp|dorsz|tunczyk|krewet|pstrag|mintaj|morszczuk|sardynk|"
            r"paluszki surimi|owoce morza|szprot|mirun|halibut|tilapi|panga\b|sandacz|leszcz|szczupak|sielaw|turbot|"
            r"dorad|labraks|okon|amur\b|wegorz|karmazyn|mul[ei]\b|kalmar|osmiornic|przegrzeb|maslan\w* ryb"),
@@ -40,30 +41,32 @@ _NAME_RULES = [
              r"biszkopt|delicje|pianki|jajko niespodz|goferk|panettone|sekacz|babka|keks|strucl|makowiec|kajmak|"
              r"marlenk|tort|figurk|masa krowk|krowki|mieszank studenck|bakali|smiejzelk|kule sniezne|draze|praliny|"
              r"trufl|opolank|batonik|ptasie mleczko|alpejskie mleczko|slomk|prazynk|migdal|nerkow|rodzyn|"
-             r"pistacj|laskow"),
+             r"pistacj|laskow|marmolad|ciastk|markiz|pierniczk|wafelk|faworki|kinder|raffaello|ferrero|kitkat|kit kat|"
+             r"dzwoneczk|katarzynk|prince polo|goralki|pestki|marcepan|kuwertur|mus\b|musy\b|pudding|chalwa|magic stars|torcik|merci\b|specjaly serowe"),
     (PANTRY, r"konserw|marynow|suszon|w zalewie|koncentrat|przecier|pomidory krojone|groszek|kukurydz|fasol|"
              r"ciecierzyc|soczewic|makaron|spaghetti|tortellini|ryz\b|kasz|maka|olej|oliw|ocet|przypraw|"
              r"sol\b|cukier|sos\b|ketchup|majonez|musztard|chrzan|miod|dzem|powidl|platki|musli|granol|"
              r"zelatyn|budyn|kisiel|drozdz|aromat|bulion|kostk|nutella|krem czekoladowy|maslo orzech|tortill|"
              r"buraczki|ogorki konserw|papryka konserw|grzyby|kakao|zurawin|korniszon|pulpa pomidor|passata|"
-             r"salatka jarzyn"),
+             r"salatka jarzyn|susz\b|suszu\b|masa makowa|mak\b|maku\b|zakwas|majeranek|oregano|bazylia suszon"),
     (DRINKS, r"wod[ay]\b|woda|sok\b|soki|napoj|nektar|kawa|kawy|herbat|syrop|kwas chlebowy|lemoniad|cola|"
              r"pepsi|energetyk|izoton|kompot|napar|kakao rozpuszcz"),
     (DAIRY, r"mlek|mleczn|ser\b|sery|serek|twarog|jogurt|kefir|maslan|smietan|smietank|maslo|masla|jaj[ae]|"
             r"mozzarell|gouda|edamer|parmez|mascarpone|feta|camembert|brie|budyn mleczny|margaryn|twarozek|"
-            r"ricott|halloumi|skyr|maslank"),
+            r"ricott|halloumi|skyr|maslank|burrat|fantasia|danio|mix tluszczow|actimel"),
     (MEAT, r"mies|mieso|wedlin|kurczak|indyk|drob|schab|boczek|szynk|kielbas|parow|salami|mortadel|pasztet|"
            r"polendwic|poledwic|karkowk|lopatk|udk|udzik|skrzyd|filet|stek|gulasz|watrobk|zeberk|golonk|"
            r"kabanos|pierś|piers|rolada|klops|kotlet|mielone|wolow|wieprz|baleron|lardon|kaczk|kacz[ey]|ges\b|gesi|"
-           r"karczek|frankfurt|parowk|serdelk|kiszk|cielec|cieleci|szynecz|poledwiczk|"
+           r"karczek|frankfurt|parowk|serdelk|kiszk|cielec|cieleci|szynecz|poledwiczk|kindziuk|perliczk|"
            r"krolik|jagniec|cielec|podudz|cwiartk|kaszank|salceson|smalec|tuszk"),
     (BAKERY, r"chleb|bulk|bulecz|bagiet|rogal|rozek|croissant|focaccia|ciabatt|precel|drozdzowk|paczek|"
              r"chalk|bajgiel|tost|warkocz|cynamonk|sernik|briosz|panini|drozdzow|pieczyw|bagietk|struclk"),
-    (FRUIT_VEG, r"pomidor|jablk|banan|mandaryn|pomarancz|cytryn|limonk|grejpfrut|borowk|malin|truskawk|"
+    (FRUIT_VEG, r"pomidor|pitaj|kaki\b|awokad|jablk|banan|mandaryn|pomarancz|cytryn|limonk|grejpfrut|borowk|malin|truskawk|"
                 r"kaki|ziemniak|marchew|cebul|czosn|papryk|ogor|salat|kapust|winogron|gruszk|awokado|kiwi|"
                 r"brokul|kalafior|pieczark|szpinak|rzodkiew|buraki|seler|por\b|pietruszk|cukini|baklazan|"
                 r"ananas|mango|granat|sliwk|brzoskw|nektaryn|arbuz|melon|figi|daktyl|owoc|warzyw|pomelo|marakuj|"
-                r"kokos|kiwano|liczi|fenkul|rukol|roszponk|jarmuz|batat"),
+                r"kokos|kiwano|liczi|fenkul|rukol|roszponk|jarmuz|batat|wloszczyzn|brukselk|ziemniaczk|jablek|klementyn|"
+                r"czeresn|wisni\b|gruszek"),
 ]
 _NAME_RULES = [(cat, re.compile(r"(?:^|[^a-z])(?:" + rx + ")")) for cat, rx in _NAME_RULES]
 

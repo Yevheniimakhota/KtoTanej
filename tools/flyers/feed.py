@@ -7,9 +7,10 @@
 Każda sieć osobno: jeśli jej strona nie odpowie, zostają oferty z poprzedniego pliku i opis błędu.
 Stokrotka potrzebuje programów pdftotext i pdftoppm (pakiet poppler-utils).
 
-Biedronka i Kaufland: gazetki w PDF z prywatnego repozytorium Gazetki (zmienna GAZETKI_TOKEN – token tylko
-do odczytu). Kaufland – z warstwy tekstu PDF (pdftotext), Biedronka – OCR stron (pakiety rapidocr i onnxruntime).
-Bez tokenu ta część jest pomijana.
+Biedronka, Kaufland, Lidl i Aldi: gazetki w PDF z prywatnego repozytorium Gazetki (zmienna GAZETKI_TOKEN – token
+tylko do odczytu). Kaufland, Lidl i Aldi – z warstwy tekstu PDF (pdftotext), Biedronka – OCR stron (pakiety rapidocr
+i onnxruntime). Aldi: oferty ze strony aldi.pl (ze zdjęciami) i z gazetek, bez powtórzeń. Bez tokenu ta część jest
+pomijana.
 """
 import argparse
 import json
@@ -21,12 +22,14 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ktfeed import aldi, biedronka, dino, gazetki, kaufland, offphoto, stokrotka  # noqa: E402
+from ktfeed import aldi, aldi_pdf, biedronka, dino, gazetki, kaufland, lidl_pdf, offphoto, stokrotka  # noqa: E402
+from ktfeed import textflyer  # noqa: E402
 from ktfeed.http import Fetcher  # noqa: E402
 
 VERSION = 1
 # sieci czytane z gazetek w PDF (repozytorium Gazetki) i ich parsery; najpierw szybkie (tekst), potem OCR
-GAZETKI_PARSERS = {"kaufland": kaufland, "biedronka": biedronka}
+GAZETKI_PARSERS = {"kaufland": kaufland, "lidl": lidl_pdf, "aldi": aldi_pdf, "biedronka": biedronka}
+WEB_AND_FLYERS = ("aldi",)  # oferty ze strony sieci uzupełniane ofertami z gazetek
 TEXT_STORES = ("dino", "aldi", "stokrotka")  # nazwy z tekstu – słownik do poprawiania nazw z OCR
 ZONE = ZoneInfo("Europe/Warsaw")
 
@@ -104,23 +107,35 @@ def main(argv=None):
         names = [o["name"] for k in TEXT_STORES for o in (stores.get(k) or {}).get("offers") or []]
         vocab = biedronka.build_vocab(names)
         for shop, parser in GAZETKI_PARSERS.items():
+            web = stores.get(shop) if shop in WEB_AND_FLYERS else None
             if shop not in releases:
-                if shop in (previous.get("stores") or {}) and (not only or shop in only):
+                if web is None and shop in (previous.get("stores") or {}) and (not only or shop in only):
                     stores[shop] = previous["stores"][shop]
                 continue
 
-            def run_shop(shop=shop, parser=parser):
-                offers, shop_cache = gazetki.collect(
-                    shop, parser, releases[shop], gz_cache.get(shop), today,
-                    repo=repo, ocr=engine, deadline=deadline, vocab=vocab)
+            def run_shop(shop=shop, parser=parser, web=web):
+                try:
+                    offers, shop_cache = gazetki.collect(
+                        shop, parser, releases[shop], gz_cache.get(shop), today,
+                        repo=repo, ocr=engine, deadline=deadline, vocab=vocab)
+                except Exception as e:
+                    if web is None:
+                        raise
+                    print(f"{shop}: gazetki – błąd {type(e).__name__}, zostają oferty ze strony", file=sys.stderr)
+                    return web.get("offers") or [], web.get("flyers") or []
                 gz_cache[shop] = shop_cache
-                return offers, []
+                if web is None:
+                    return offers, []
+                # po błędzie strony web ma poprzednie oferty (razem z gazetkowymi) – powtórki odpadają w merge
+                return textflyer.merge_with_web(web.get("offers") or [], offers), web.get("flyers") or []
 
             run(shop, run_shop)
+            if web is not None and web.get("error") and shop in stores:
+                stores[shop]["error"] = web["error"]
     else:
         print("gazetki: brak GAZETKI_TOKEN – pomijam gazetki z PDF")
         for shop in GAZETKI_PARSERS:
-            if shop in (previous.get("stores") or {}):
+            if shop not in WEB_AND_FLYERS and shop in (previous.get("stores") or {}):
                 stores[shop] = previous["stores"][shop]
     if gz_cache:
         new_cache["gazetki"] = gz_cache

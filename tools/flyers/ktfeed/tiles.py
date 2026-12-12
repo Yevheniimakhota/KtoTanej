@@ -140,6 +140,56 @@ def shape_ok(digits, shapes):
     return best
 
 
+def confirm(first, text, box, check, reread):
+    """Cena dużej cenówki i jej stan.
+
+    [first] – pierwszy odczyt (None, gdy OCR zgubił cyfrę), [text] – jego napis, [box] – ramka cenówki,
+    [check](cena) → (stan, ceny oczekiwane z ceny jednostkowej), [reread](box) → {reads, shapes} (ocr.Ocr.tag_reads).
+
+    'ok'       – zgadza się z ceną za kg / l albo z procentem obniżki i ceną regularną,
+    'checked'  – nie ma czym jej sprawdzić, ale wszystkie odczyty OCR, które pasują do kształtu cyfr, są zgodne,
+    'repaired' – jedna cyfra poprawiona tak, że zgadza się z ceną za kg,
+    'bad' / 'unchecked' – nie publikujemy."""
+    if first is not None:
+        status, exp = check(first)
+        if status == "ok":
+            return first, "ok"
+    else:
+        _status, exp = check(0.0)
+        status = "unchecked"
+    more = reread(box) if reread else None
+    texts = [re.sub(r"[\s°*]", "", text)] + list((more or {}).get("reads", []))
+    shapes = (more or {}).get("shapes", [])
+    reads = []
+    for t in texts:
+        v = digits_value(t)
+        if v is None:
+            continue
+        fit = shape_ok(cents(v), shapes)
+        if fit is False:
+            continue  # odczyt sprzeczny z kształtem cyfr (np. 6 zamiast 9)
+        reads.append((v, fit))
+    values = {v for v, _ in reads}
+    if len(values) == 1:
+        v = values.pop()
+        if any(fit for _, fit in reads) or len(reads) >= 3:
+            st2, _ = check(v)
+            if st2 == "ok":
+                return v, "ok"
+            if st2 == "unchecked":
+                return v, "checked"
+    for v, _ in reads:
+        st2, _ = check(v)
+        if st2 == "ok":
+            return v, "ok"
+    if exp:
+        for v in [x for x in [first] + [v for v, _ in reads] if x is not None]:
+            fixed = [e for e in exp if lev(cents(v), cents(e)) <= 1]
+            if len(fixed) == 1:
+                return fixed[0], "repaired"
+    return first, "bad" if status == "bad" else "unchecked"
+
+
 def close(a, b, tol=0.015):
     return b > 0 and abs(a / b - 1) <= tol
 

@@ -9,6 +9,9 @@ import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.IOException
+import kotlin.coroutines.cancellation.CancellationException
+import kotlin.math.abs
+import kotlin.math.round
 
 /**
  * Plik ofert zbieranych dwa razy dziennie z publicznych stron sieci (tools/flyers w repozytorium,
@@ -76,6 +79,66 @@ class FeedOfferProvider(override val storeId: String, private val feed: OfferFee
     /** Owoce i warzywa na wagę łączymy z ogólną kartą („Jabłka”), tak jak oferty Lidla. */
     private fun withProduce(o: WebOffer): WebOffer =
         if (o.perKg && o.produceKey == null) Produce.matchTitle(o.name)?.let { o.copy(produceKey = it.key) } ?: o else o
+}
+
+/**
+ * Oferty sieci z dwóch źródeł: [main] – strona sieci (zdjęcia, linki), [extra] – gazetki z pliku ofert.
+ * Z [extra] bierzemy tylko oferty, których nie ma w [main]. Błąd jednego źródła nie ukrywa ofert drugiego.
+ */
+class MergedOfferProvider(private val main: OfferProvider, private val extra: OfferProvider) : OfferProvider {
+    init {
+        require(main.storeId == extra.storeId)
+    }
+
+    override val storeId = main.storeId
+
+    override suspend fun fetch(): List<WebOffer> {
+        val first = attempt { main.fetch() }
+        val second = attempt { extra.fetch() }
+        val mainOffers = first.getOrNull()
+        val extraOffers = second.getOrNull()
+        if (mainOffers == null && extraOffers == null) throw first.exceptionOrNull()!!
+        return OfferMerge.merge(mainOffers.orEmpty(), extraOffers.orEmpty())
+    }
+
+    private inline fun <T> attempt(block: () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+}
+
+/** Ta sama promocja ze strony sieci i z gazetki (tak samo jak textflyer.same_offer w tools/flyers). */
+internal object OfferMerge {
+    private val WORD = Regex("[a-z0-9]+")
+
+    fun words(name: String): Set<String> =
+        WORD.findAll(name.normalized()).map { it.value }.filter { it.length >= 3 || it.all(Char::isDigit) }.toSet()
+
+    /**
+     * W tych samych dniach i: ta sama cena i co najmniej połowa wspólnych słów nazwy („LIDL Masło” i „Masło
+     * Pilos”), albo prawie ta sama nazwa i wspólna cena (strona podaje cenę regularną z „drugi -50%”,
+     * gazetka – średnią za sztukę).
+     */
+    fun same(a: WebOffer, b: WebOffer, wa: Set<String> = words(a.name), wb: Set<String> = words(b.name)): Boolean {
+        if ((a.validFrom ?: "") > (b.validTo ?: "9999") || (b.validFrom ?: "") > (a.validTo ?: "9999")) return false
+        if (wa.isEmpty() || wb.isEmpty()) return false
+        val common = wa.intersect(wb).size.toDouble()
+        if (abs(a.price - b.price) < 0.005) return common / minOf(wa.size, wb.size) >= 0.5
+        val pa = setOfNotNull(a.price, a.regularPrice).map { round(it * 100).toLong() }
+        val pb = setOfNotNull(b.price, b.regularPrice).map { round(it * 100).toLong() }
+        return common / maxOf(wa.size, wb.size) >= 0.75 && pa.any { it in pb }
+    }
+
+    fun merge(main: List<WebOffer>, extra: List<WebOffer>): List<WebOffer> {
+        val mainWords = main.map { it to words(it.name) }
+        return main + extra.filter { e ->
+            val we = words(e.name)
+            mainWords.none { (m, wm) -> same(e, m, we, wm) }
+        }
+    }
 }
 
 /** Gazetki jednej sieci z pliku ofert (okładki, daty). */

@@ -342,51 +342,9 @@ def parse_page(raw_lines, page_no, flyer, around, reread=None):
 
 
 def _confirm(tag, unit, name, details, c, old, reread):
-    """Cena i jej stan.
-
-    'ok'       – zgadza się z ceną za kg / l albo z procentem obniżki i ceną regularną,
-    'checked'  – nie ma czym jej sprawdzić, ale wszystkie odczyty OCR, które pasują do kształtu cyfr, są zgodne,
-    'repaired' – jedna cyfra poprawiona tak, że zgadza się z ceną za kg,
-    'bad' / 'unchecked' – nie publikujemy."""
-    first = tag["price"]
-    if first is not None:
-        status, exp = _check(first, unit, name, details, c, old)
-        if status == "ok":
-            return first, "ok"
-    else:
-        status, exp = _check(0.0, unit, name, details, c, None)
-        status = "unchecked"
-    more = reread(tag["line"].box()) if reread else None
-    texts = [re.sub(r"[\s°*]", "", tag["line"].text)] + list((more or {}).get("reads", []))
-    shapes = (more or {}).get("shapes", [])
-    reads = []
-    for t in texts:
-        v = T.digits_value(t)
-        if v is None:
-            continue
-        fit = T.shape_ok(T.cents(v), shapes)
-        if fit is False:
-            continue  # odczyt sprzeczny z kształtem cyfr (np. 6 zamiast 9)
-        reads.append((v, fit))
-    values = {v for v, _ in reads}
-    if len(values) == 1:
-        v = values.pop()
-        if any(fit for _, fit in reads) or len(reads) >= 3:
-            st2, _ = _check(v, unit, name, details, c, old)
-            if st2 == "ok":
-                return v, "ok"
-            if st2 == "unchecked":
-                return v, "checked"
-    for v, _ in reads:
-        st2, _ = _check(v, unit, name, details, c, old)
-        if st2 == "ok":
-            return v, "ok"
-    if exp:
-        for v in [x for x in [first] + [v for v, _ in reads] if x is not None]:
-            fixed = [e for e in exp if T.lev(T.cents(v), T.cents(e)) <= 1]
-            if len(fixed) == 1:
-                return fixed[0], "repaired"
-    return first, "bad" if status == "bad" else "unchecked"
+    """Cena i jej stan (patrz tiles.confirm): sprawdza ją cena za kg / l albo procent obniżki z ceną regularną."""
+    return T.confirm(tag["price"], tag["line"].text, tag["line"].box(),
+                     lambda v: _check(v, unit, name, details, c, old), reread)
 
 
 def _old_same_unit(old, basis, unit):
