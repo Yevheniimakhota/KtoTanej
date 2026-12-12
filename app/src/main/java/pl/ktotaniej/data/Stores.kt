@@ -17,7 +17,6 @@ object Stores {
         Store("auchan", "Auchan", 0xFFDB3A34, listOf("auchan"), listOf("auchan.pl")),
         Store("carrefour", "Carrefour", 0xFF1D4E9E, listOf("carrefour"), listOf("carrefour.pl")),
         Store("dino", "Dino", 0xFFE85D04, listOf("dino"), listOf("marketdino.pl")),
-        Store("zabka", "Żabka", 0xFF00843D, listOf("zabka"), listOf("zabka.pl")),
         Store("netto", "Netto", 0xFFFFD100, listOf("netto"), listOf("netto.pl"), darkText = true),
         Store("aldi", "Aldi", 0xFF00205B, listOf("aldi"), listOf("aldi.pl")),
         Store("stokrotka", "Stokrotka", 0xFF5E9E1E, listOf("stokrotka"), listOf("stokrotka.pl")),
@@ -35,7 +34,7 @@ object Stores {
         Store("frisco", "Frisco", 0xFF6A9A1F, listOf("frisco"), listOf("frisco.pl")),
     )
 
-    val defaultSelected = listOf("biedronka", "lidl", "kaufland", "auchan", "carrefour", "dino", "stokrotka", "zabka")
+    val defaultSelected = listOf("biedronka", "lidl", "kaufland", "auchan", "carrefour", "dino", "stokrotka")
 
     private val byId = all.associateBy { it.id }
     private val patterns: List<Pair<Store, List<Regex>>> = all.map { s ->

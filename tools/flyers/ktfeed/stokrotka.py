@@ -1,9 +1,9 @@
 """Stokrotka – oferty z gazetki w PDF (stokrotka.pl/oferta/gazetki-promocyjne/).
 
 Strona z listą gazetek podaje okres ważności, okładkę i link „Pobierz” do pliku PDF. Gazetka z drukarni
-ma warstwę tekstową, więc nazwy, ceny i warunki czytamy z położenia słów (flyertext), a zdjęcie produktu
-wycinamy z tej samej strony PDF (pdftoppm). Ta sama gazetka nie jest pobierana drugi raz – oferty
-i wycinki bierzemy z poprzedniego przebiegu (pamięć podręczna po numerze gazetki).
+ma warstwę tekstową, więc nazwy, ceny i warunki czytamy z położenia słów (flyertext). Zdjęcia produktów
+szukamy po nazwie w Open Food Facts (offphoto) – wycinki z gazetki wyglądały źle. Ta sama gazetka nie jest
+pobierana drugi raz – oferty bierzemy z poprzedniego przebiegu (pamięć podręczna po numerze gazetki).
 
 Daty w gazetce: nagłówek strony „Od czwartku do niedzieli • 10-13.12”, pas w środku strony
 „Tylko w sobotę • 12.12” (dotyczy produktów pod nim) i plakietka „TYLKO W DNIACH 11-12.12” przy produkcie.
@@ -11,8 +11,6 @@ Daty w gazetce: nagłówek strony „Od czwartku do niedzieli • 10-13.12”, p
 import html
 import os
 import re
-import shutil
-import subprocess
 import tempfile
 from datetime import date
 
@@ -148,84 +146,6 @@ def offer_days(o, banners, badges):
     return None
 
 
-# ---------------------------------------------------------- wycinki zdjęć ----
-
-def _overlap(a0, a1, b0, b1):
-    return min(a1, b1) - max(a0, b0)
-
-
-def crop_cells(offers, width, height, obstacles=()):
-    """Prostokąt wokół każdej oferty (nazwa + cenówka) rozszerzony do połowy drogi do sąsiadów.
-
-    Na stronach z siatką to cały kafelek produktu: zdjęcie, nazwa i cena. Najpierw poszerzamy w bok
-    (sąsiedzi w tym samym rzędzie), potem w górę i w dół (sąsiedzi w tej samej kolumnie i pasy z datami)."""
-    anchors = [_anchor(o) for o in offers]
-    if not anchors:
-        return []
-    m = 14
-    content = dict(x0=max(0.0, min(a["x0"] for a in anchors) - m), x1=min(width, max(a["x1"] for a in anchors) + m),
-                   y0=max(0.0, min(a["y0"] for a in anchors) - m), y1=min(height, max(a["y1"] for a in anchors) + m))
-    out = []
-    for i, a in enumerate(anchors):
-        others = [b for j, b in enumerate(anchors) if j != i]
-        ah = a["y1"] - a["y0"]
-        row = [b for b in others if _overlap(a["y0"], a["y1"], b["y0"], b["y1"]) >= 0.5 * min(ah, b["y1"] - b["y0"])]
-        x0 = max([(b["x1"] + a["x0"]) / 2 for b in row if b["x1"] <= a["x0"] + 10] + [content["x0"]])
-        x1 = min([(b["x0"] + a["x1"]) / 2 for b in row if b["x0"] >= a["x1"] - 10] + [content["x1"]])
-        w = x1 - x0
-        col = [b for b in others if _overlap(x0, x1, b["x0"], b["x1"]) >= 0.3 * min(w, b["x1"] - b["x0"])]
-        walls = [b for b in obstacles if _overlap(x0, x1, b["x0"], b["x1"]) > 0]
-        y0 = max([(b["y1"] + a["y0"]) / 2 for b in col if b["y1"] <= a["y0"] + 10]
-                 + [b["y1"] for b in walls if b["y1"] <= a["y0"] + 6] + [content["y0"]])
-        y1 = min([(b["y0"] + a["y1"]) / 2 for b in col if b["y0"] >= a["y1"] - 10]
-                 + [b["y0"] for b in walls if b["y0"] >= a["y1"] - 6] + [content["y1"]])
-        cell = _narrow(dict(x0=min(x0, a["x0"]), x1=max(x1, a["x1"]), y0=min(y0, a["y0"]), y1=max(y1, a["y1"])), a)
-        out.append(cell if _good_cell(cell, i, offers) else None)
-    return out
-
-
-def _narrow(cell, a):
-    """Długi pas (cały rząd strony na jeden produkt) zawężamy do okolicy nazwy i cenówki."""
-    w, h = cell["x1"] - cell["x0"], cell["y1"] - cell["y0"]
-    if w > 2 * h:
-        k0, k1, size, c = "x0", "x1", max(a["x1"] - a["x0"] + 20, 1.5 * h), (a["x0"] + a["x1"]) / 2
-    elif h > 2 * w:
-        k0, k1, size, c = "y0", "y1", max(a["y1"] - a["y0"] + 20, 1.5 * w), (a["y0"] + a["y1"]) / 2
-    else:
-        return cell
-    if size >= cell[k1] - cell[k0]:
-        return cell
-    lo = min(max(cell[k0], c - size / 2), cell[k1] - size)
-    return {**cell, k0: lo, k1: lo + size}
-
-
-def _good_cell(cell, i, offers):
-    """Odrzuca wycinki, które nie pokażą jednego produktu: wąski pasek, okruch albo kolaż z kilku produktów."""
-    w, h = cell["x1"] - cell["x0"], cell["y1"] - cell["y0"]
-    if min(w, h) < 70 or max(w, h) > 2.0 * min(w, h):
-        return False
-    for j, o in enumerate(offers):
-        b = o.get("nbox")
-        if j != i and b and ft.inside(b, cell):
-            return False  # w kadrze jest nazwa innego produktu
-    return True
-
-
-def render_crop(pdf_path, page_no, box, out_path, long_side=400):
-    """Wycinek strony PDF do pliku JPEG (dłuższy bok ok. [long_side] px)."""
-    w, h = box["x1"] - box["x0"], box["y1"] - box["y0"]
-    dpi = max(60, min(220, round(long_side * 72 / max(w, h, 1))))
-    k = dpi / 72
-    os.makedirs(os.path.dirname(out_path), exist_ok=True)
-    prefix = out_path[:-4] if out_path.endswith(".jpg") else out_path
-    subprocess.run(["pdftoppm", "-f", str(page_no), "-l", str(page_no), "-r", str(dpi),
-                    "-x", str(int(box["x0"] * k)), "-y", str(int(box["y0"] * k)),
-                    "-W", str(max(1, int(w * k))), "-H", str(max(1, int(h * k))),
-                    "-jpeg", "-jpegopt", "quality=72,optimize=y", "-singlefile", pdf_path, prefix],
-                   check=True, capture_output=True, timeout=60)
-    return prefix + ".jpg"
-
-
 # ------------------------------------------------------------- oferty ----
 
 _SMALL = {"z", "ze", "w", "we", "i", "do", "na", "od", "dla", "bez", "o", "oraz", "lub", "po", "a", "la"}
@@ -339,8 +259,8 @@ def to_offer(o, flyer, page_no, local_id, days, image=None):
     )
 
 
-def flyer_offers(pages, flyer, crop=None):
-    """Oferty z całej gazetki. [crop](page_no, box, local_id) → adres zdjęcia albo None."""
+def flyer_offers(pages, flyer):
+    """Oferty z całej gazetki."""
     around = date.fromisoformat(flyer["validFrom"]) if flyer.get("validFrom") else date.today()
     out = []
     seen = set()
@@ -348,8 +268,7 @@ def flyer_offers(pages, flyer, crop=None):
         lines = ft.words_to_lines(pg["words"])
         found = ft.extract(lines)
         banners, badges = date_marks(lines, pg["width"], pg["height"], around)
-        cells = crop_cells(found, pg["width"], pg["height"], [b["box"] for b in banners])
-        for idx, (o, cell) in enumerate(zip(found, cells)):
+        for idx, o in enumerate(found):
             if o["price"] is None or not o["name"]:
                 continue
             key = (o["name"], round(o["price"], 2), o["cond"])
@@ -360,10 +279,6 @@ def flyer_offers(pages, flyer, crop=None):
             if not res:
                 continue
             seen.add(key)
-            if crop and cell:
-                image = crop(page_no, cell, local_id)
-                if image:
-                    res["imageUrl"] = image
             out.append(res)
     return out
 
@@ -382,21 +297,18 @@ def feed_flyer(f):
     }
 
 
-def fetch(fetcher, today, cache=None, img_prev=None, img_out=None, img_base=None, log=print):
+def fetch(fetcher, today, cache=None, photos=None, log=print):
     """Oferty i gazetki Stokrotki. Zwraca (oferty, gazetki, pamięć podręczna na następny przebieg).
 
-    Wycinki zdjęć: [img_out]/stokrotka/<gazetka>/<oferta>.jpg, adres [img_base] + ta sama ścieżka;
-    z poprzedniego przebiegu przenosimy je z [img_prev]. Bez [img_out] – oferty bez zdjęć."""
+    [photos] – offphoto.PhotoFinder: zdjęcie produktu z Open Food Facts po nazwie (bez niego oferty bez zdjęć)."""
     flyers = [f for f in parse_list(fetcher.get(LIST_URL))
               if not f["validTo"] or f["validTo"] >= today.isoformat()]
     if not flyers:
         raise RuntimeError("brak gazetek na stronie (zmienił się wygląd strony?)")
     offers, new_cache = [], {}
     for f in filter(is_main, flyers):
-        rel = f"{STORE_ID}/{f['id']}"
         cached = (cache or {}).get(f["id"])
-        if (cached and cached.get("v") == PARSER_VERSION
-                and (not img_out or _copy_images(cached.get("images") or [], img_prev, img_out))):
+        if cached and cached.get("v") == PARSER_VERSION:
             offers += cached["offers"]
             new_cache[f["id"]] = cached
             log(f"stokrotka: gazetka {f['id']} bez zmian – {len(cached['offers'])} ofert z poprzedniego przebiegu")
@@ -404,41 +316,36 @@ def fetch(fetcher, today, cache=None, img_prev=None, img_out=None, img_base=None
         data = fetcher.get_bytes(f["pdf"], accept="application/pdf")
         if not data.startswith(b"%PDF"):
             raise RuntimeError(f"{f['pdf']}: to nie jest PDF")
-        images = []
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "gazetka.pdf")
             with open(path, "wb") as fh:
                 fh.write(data)
             pages = ft.pdf_pages(path)
-
-            def crop(page_no, box, local_id):
-                if not img_out:
-                    return None
-                name = f"{rel}/{local_id.split('-', 1)[1]}.jpg"
-                try:
-                    render_crop(path, page_no, box, os.path.join(img_out, name))
-                except (subprocess.SubprocessError, OSError) as e:
-                    log(f"stokrotka: wycinek {name}: {e}")
-                    return None
-                images.append(name)
-                return (img_base or "") + name
-
-            fo = flyer_offers(pages, f, crop)
+            fo = flyer_offers(pages, f)
         log(f"stokrotka: gazetka {f['id']} ({len(pages)} stron, {len(data) // 1024 // 1024} MB) – {len(fo)} ofert")
         offers += fo
-        new_cache[f["id"]] = {"v": PARSER_VERSION, "offers": fo, "images": images}
+        new_cache[f["id"]] = {"v": PARSER_VERSION, "offers": fo}
+    add_photos(offers, photos)
     return offers, [feed_flyer(f) for f in flyers], new_cache
 
 
-def _copy_images(names, src, dst):
-    """Przenosi wycinki z poprzedniego przebiegu; False, gdy któregoś brakuje (trzeba wyciąć od nowa)."""
-    if not src:
-        return False
-    for n in names:
-        if not os.path.isfile(os.path.join(src, n)):
-            return False
-    for n in names:
-        target = os.path.join(dst, n)
-        os.makedirs(os.path.dirname(target), exist_ok=True)
-        shutil.copyfile(os.path.join(src, n), target)
-    return True
+def add_photos(offers, photos):
+    """Zdjęcia z Open Food Facts. To samo zdjęcie dla różnych produktów = niepewne dopasowanie – pomijamy."""
+    for o in offers:
+        o.pop("imageUrl", None)  # oferty z pamięci podręcznej mogły mieć dawne wycinki z gazetki
+    if not photos:
+        return
+    found = {}
+    for o in offers:
+        url = photos.find(o["name"])
+        if url:
+            found[o["id"]] = url
+    owners = {}
+    for o in offers:
+        url = found.get(o["id"])
+        if url:
+            owners.setdefault(url, set()).add(o["name"].lower())
+    for o in offers:
+        url = found.get(o["id"])
+        if url and len(owners[url]) == 1:
+            o["imageUrl"] = url

@@ -24,7 +24,7 @@ def fold(text):
 
 # Reguły po nazwie produktu (początki słów, bez polskich znaków), sprawdzane po kolei.
 _NAME_RULES = [
-    (None, r"piw[oa]|wodk|whisk|wino|wina\b|likier|brandy|gin\b|rum\b|nalewk|szampan|prosecco|cydr"),
+    (None, r"piw[oa]\b|wodk|whisk|wino\b|wina\b|likier|brandy|gin\b|rum\b|nalewk|szampan|prosecco|cydr"),
     (PETS, r"karm[aey]|dla (psa|kota|psow|kotow)|zwirek"),
     (HOUSEHOLD, r"plyn do|proszek do|zel do (prania|myc)|kapsulk|papier toalet|recznik[i ]*pap|chusteczk|szampon|"
                 r"mydl|pasta do zeb|dezodorant|antyperspir|odswiezacz|tabletki do zmyw|worki na smieci|pieluch|"
@@ -37,7 +37,7 @@ _NAME_RULES = [
     (SWEETS, r"czekolad|bombonier|lizak|slodycz|baton|chips|chrupk|wafl|wafel|ciast|zelk|galaretk|przekask|"
              r"orzesz|orzech|paluszk|krakers|popcorn|pralin|cukierk|piernik|deser|wafelek|sezamk|herbatnik|"
              r"biszkopt|delicje|pianki|jajko niespodz|goferk|panettone|sekacz|babka|keks|strucl|makowiec|kajmak|"
-             r"marlenk|tort|figurk"),
+             r"marlenk|tort|figurk|masa krowk|krowki|mieszank studenck|bakali"),
     (PANTRY, r"konserw|marynow|suszon|w zalewie|koncentrat|przecier|pomidory krojone|groszek|kukurydz|fasol|"
              r"ciecierzyc|soczewic|makaron|spaghetti|tortellini|ryz\b|kasz|maka|olej|oliw|ocet|przypraw|"
              r"sol\b|cukier|sos\b|ketchup|majonez|musztard|chrzan|miod|dzem|powidl|platki|musli|granol|"
@@ -50,7 +50,8 @@ _NAME_RULES = [
             r"mozzarell|gouda|edamer|parmez|mascarpone|feta|camembert|brie|budyn mleczny|margaryn"),
     (MEAT, r"mies|mieso|wedlin|kurczak|indyk|drob|schab|boczek|szynk|kielbas|parow|salami|mortadel|pasztet|"
            r"polendwic|poledwic|karkowk|lopatk|udk|udzik|skrzyd|filet|stek|gulasz|watrobk|zeberk|golonk|"
-           r"kabanos|pierś|piers|rolada|klops|kotlet|mielone|wolow|wieprz|baleron|lardon"),
+           r"kabanos|pierś|piers|rolada|klops|kotlet|mielone|wolow|wieprz|baleron|lardon|kaczk|kacz[ey]|ges\b|gesi|"
+           r"krolik|jagniec|cielec|podudz|cwiartk|kaszank|salceson|smalec|tuszk"),
     (BAKERY, r"chleb|bulk|bulecz|bagiet|rogal|rozek|croissant|focaccia|ciabatt|precel|drozdzowk|paczek|"
              r"chalk|bajgiel|tost"),
     (FRUIT_VEG, r"pomidor|jablk|banan|mandaryn|pomarancz|cytryn|limonk|grejpfrut|borowk|malin|truskawk|"

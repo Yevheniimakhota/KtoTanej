@@ -94,7 +94,8 @@ class LogicTest {
     @Test
     fun storeMatching() {
         assertEquals("carrefour", Stores.match("Carrefour Market")?.id)
-        assertEquals("zabka", Stores.match("Żabka")?.id)
+        assertEquals("stokrotka", Stores.match("Stokrotka Market")?.id)
+        assertNull(Stores.match("Żabka")) // Żabki nie porównujemy
         assertEquals("leclerc", Stores.match("E.Leclerc Warszawa")?.id)
         assertEquals("spar", Stores.match("Eurospar")?.id)
         assertNull(Stores.match("Kasparek"))

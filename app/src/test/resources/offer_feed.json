@@ -184,8 +184,7 @@
      "perKg": true,
      "validFrom": "2026-12-12",
      "validTo": "2026-12-12",
-     "note": "Limit: 2 kg/aplikacja · Gazetka Supermarket, str. 8",
-     "imageUrl": "https://raw.githubusercontent.com/Yevheniimakhota/KtoTanej/data/img/stokrotka/1498/8-2.jpg"
+     "note": "Limit: 2 kg/aplikacja · Gazetka Supermarket, str. 8"
     },
     {
      "id": "web:stokrotka:1498-39-14",
@@ -203,7 +202,7 @@
      "validFrom": "2026-12-10",
      "validTo": "2026-12-16",
      "note": "Gazetka Supermarket, str. 39",
-     "imageUrl": "https://raw.githubusercontent.com/Yevheniimakhota/KtoTanej/data/img/stokrotka/1498/39-14.jpg"
+     "imageUrl": "https://images.openfoodfacts.org/images/products/800/043/017/2010/front_fr.166.400.jpg"
     },
     {
      "id": "web:stokrotka:1498-3-4",
@@ -220,8 +219,7 @@
      "perKg": true,
      "validFrom": "2026-12-10",
      "validTo": "2026-12-16",
-     "note": "cena za 100 g: 1,99 zł · bez aplikacji: 29,90 zł/kg · Gazetka Supermarket, str. 3",
-     "imageUrl": "https://raw.githubusercontent.com/Yevheniimakhota/KtoTanej/data/img/stokrotka/1498/3-4.jpg"
+     "note": "cena za 100 g: 1,99 zł · bez aplikacji: 29,90 zł/kg · Gazetka Supermarket, str. 3"
     },
     {
      "id": "web:stokrotka:1498-8-5",
@@ -238,8 +236,7 @@
      },
      "validFrom": "2026-12-13",
      "validTo": "2026-12-16",
-     "note": "Gazetka Supermarket, str. 8",
-     "imageUrl": "https://raw.githubusercontent.com/Yevheniimakhota/KtoTanej/data/img/stokrotka/1498/8-5.jpg"
+     "note": "Gazetka Supermarket, str. 8"
     }
    ],
    "flyers": [
@@ -251,6 +248,66 @@
      "coverUrl": "https://stokrotka.pl/data/domains/1/pl/c_browser_press_online/214/1498/01-supermarket-50-26-www.jpg",
      "validFrom": "2026-12-10",
      "validTo": "2026-12-16"
+    }
+   ]
+  },
+  "biedronka": {
+   "fetchedAt": 1797020342593,
+   "flyers": [],
+   "offers": [
+    {
+     "id": "web:biedronka:869572335-1-7",
+     "storeId": "biedronka",
+     "name": "Masło Ekstra z Polskiej Mleczarni, 200 g lub Masło ekstra Polmlek, 200 g",
+     "price": 1.99,
+     "packaging": "200 g",
+     "url": "https://www.biedronka.pl/pl/press,id,j3y7aw8iu,title,tani-weekend-od-11-12,page,1",
+     "category": "sery-nabial-i-jaja",
+     "regularPrice": 5.99,
+     "promo": {
+      "type": "MULTI_BUY",
+      "qty": 3,
+      "loyalty": true
+     },
+     "validFrom": "2026-12-11",
+     "validTo": "2026-12-13",
+     "note": "z kartą lub aplikacją Moja Biedronka · limit 3 szt. dziennie · Tani weekend od 11.12, str. 1"
+    },
+    {
+     "id": "web:biedronka:869572335-2-0",
+     "storeId": "biedronka",
+     "name": "Dorsz czarny filet bez skóry Marinero, 475 g",
+     "price": 17.5,
+     "packaging": "475 g",
+     "url": "https://www.biedronka.pl/pl/press,id,j3y7aw8iu,title,tani-weekend-od-11-12,page,1",
+     "category": "ryby-i-owoce-morza",
+     "regularPrice": 29.99,
+     "promo": {
+      "type": "MULTI_BUY",
+      "qty": 2,
+      "loyalty": true
+     },
+     "validFrom": "2026-12-11",
+     "validTo": "2026-12-13",
+     "note": "drugi za 5 zł – cena za 1 szt. przy zakupie 2 · z kartą lub aplikacją Moja Biedronka · limit 2 szt. dziennie · Tani weekend od 11.12, str. 2"
+    },
+    {
+     "id": "web:biedronka:869572335-1-6",
+     "storeId": "biedronka",
+     "name": "Szynka klasyczna Kraina Wędlin",
+     "price": 19.9,
+     "url": "https://www.biedronka.pl/pl/press,id,j3y7aw8iu,title,tani-weekend-od-11-12,page,1",
+     "category": "mieso-i-drob",
+     "regularPrice": 34.9,
+     "promo": {
+      "type": "DISCOUNT",
+      "percent": 42,
+      "loyalty": true
+     },
+     "perKg": true,
+     "validFrom": "2026-12-11",
+     "validTo": "2026-12-13",
+     "note": "cena za 100 g: 1,99 zł · z kartą lub aplikacją Moja Biedronka · limit 3 kg dziennie · Tani weekend od 11.12, str. 1"
     }
    ]
   }

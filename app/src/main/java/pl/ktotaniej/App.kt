@@ -44,6 +44,7 @@ class App : Application() {
                 FeedOfferProvider("dino", feed),
                 FeedOfferProvider("aldi", feed),
                 FeedOfferProvider("stokrotka", feed),
+                FeedOfferProvider("biedronka", feed),
                 LidlProvider(client),
             ),
             flyerProviders = listOf(

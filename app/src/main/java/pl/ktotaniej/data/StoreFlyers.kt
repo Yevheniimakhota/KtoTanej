@@ -43,7 +43,6 @@ object FlyerPages {
         "auchan" to "https://www.auchan.pl/pl/gazetki",
         "stokrotka" to "https://stokrotka.pl/oferta/gazetki-promocyjne/",
         "intermarche" to "https://intermarche.pl/gazetka",
-        "zabka" to "https://www.zabka.pl/gazetka-spozywcza/",
     )
 }
 

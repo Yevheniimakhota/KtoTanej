@@ -22,7 +22,7 @@ import pl.ktotaniej.data.WebOffersStore
 import java.io.IOException
 import java.time.LocalDate
 
-/** Plik ofert zbieranych z gazetek Dino, Aldi i Stokrotki (fragment prawdziwego pliku z 11.12.2026). */
+/** Plik ofert zbieranych z gazetek Dino, Aldi, Stokrotki i Biedronki (fragment prawdziwego pliku z 11–12.12.2026). */
 class OfferFeedTest {
     @get:Rule val tmp = TemporaryFolder()
 
@@ -33,7 +33,10 @@ class OfferFeedTest {
 
     private fun store(): WebOffersStore = WebOffersStore(
         tmp.newFile("offers.json").also { it.delete() },
-        providers = listOf(FeedOfferProvider("dino", feed), FeedOfferProvider("aldi", feed), FeedOfferProvider("stokrotka", feed)),
+        providers = listOf(
+            FeedOfferProvider("dino", feed), FeedOfferProvider("aldi", feed), FeedOfferProvider("stokrotka", feed),
+            FeedOfferProvider("biedronka", feed),
+        ),
         flyerProviders = listOf(FeedFlyerProvider("dino", feed), FeedFlyerProvider("stokrotka", feed)),
     )
 
@@ -46,7 +49,32 @@ class OfferFeedTest {
         assertEquals(3, web.feeds["dino"]!!.offers.size)
         assertEquals(4, web.feeds["aldi"]!!.offers.size)
         assertEquals(4, web.feeds["stokrotka"]!!.offers.size)
+        assertEquals(3, web.feeds["biedronka"]!!.offers.size)
         assertEquals(listOf("Weekendowe okazje", "Gazetka 50 / 2026"), web.feeds["dino"]!!.flyers.map { it.title })
+    }
+
+    @Test
+    fun biedronkaFromPdfFlyer() = runBlocking {
+        val s = store()
+        s.refresh(force = true)
+        val o = s.offers.value.feeds["biedronka"]!!.offers.associateBy { it.name.substringBefore(",") }
+        // „przy zakupie 3” z kartą Moja Biedronka
+        val maslo = o.getValue("Masło Ekstra z Polskiej Mleczarni")
+        assertEquals(PromoType.MULTI_BUY, maslo.promo.type)
+        assertEquals(3, maslo.promo.qty)
+        assertTrue(maslo.promo.loyalty)
+        assertEquals(5.99, maslo.regularPrice!!, 0.001)
+        // „drugi za 5 zł”: cena jednej sztuki przy zakupie dwóch
+        val dorsz = o.getValue("Dorsz czarny filet bez skóry Marinero")
+        assertEquals(17.5, dorsz.price, 0.001)
+        assertTrue(dorsz.note!!.contains("drugi za 5 zł"))
+        // cena za 100 g przeliczona na kilogram, oferta tylko od piątku do niedzieli
+        val szynka = o.getValue("Szynka klasyczna Kraina Wędlin")
+        assertTrue(szynka.perKg)
+        assertEquals(19.9, szynka.price, 0.001)
+        val obs = listOf(szynka.toObservation("szynka", friday))
+        assertEquals(19.9, OfferLogic.current(obs, LocalDate.of(2026, 12, 13)).single().price, 0.001)
+        assertEquals(34.9, OfferLogic.current(obs, LocalDate.of(2026, 12, 14)).single().price, 0.001)
     }
 
     @Test
@@ -115,8 +143,9 @@ class OfferFeedTest {
         assertEquals(4, st.offers.size)
         assertEquals(listOf("Gazetka Supermarket"), st.flyers.map { it.title })
         val o = st.offers.associateBy { it.name }
-        // zdjęcie to wycinek strony gazetki
-        assertTrue(o.getValue("Mascarpone Galbani").imageUrl!!.endsWith("/img/stokrotka/1498/39-14.jpg"))
+        // zdjęcie z Open Food Facts (nie wycinek gazetki); bez dopasowania – bez zdjęcia
+        assertTrue(o.getValue("Mascarpone Galbani").imageUrl!!.startsWith("https://images.openfoodfacts.org/"))
+        assertNull(o.getValue("Banany").imageUrl)
         assertEquals(PromoType.MULTI_BUY, o.getValue("Mascarpone Galbani").promo.type)
         // banany z aplikacją tylko w sobotę 12.12 – trafiają do wspólnej karty „Banany”
         val bananas = o.getValue("Banany")

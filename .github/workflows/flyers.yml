@@ -18,17 +18,29 @@ concurrency:
 jobs:
   feed:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: pip
+          cache-dependency-path: tools/flyers/requirements-ocr.txt
 
-      # pdftotext i pdftoppm – odczyt gazetki Stokrotki z PDF i wycinki zdjęć produktów
+      # pdftotext, pdfinfo i pdftoppm – odczyt gazetek z PDF (tekst Stokrotki, strony-obrazki do OCR)
       - name: Narzędzia PDF
         run: sudo apt-get update -qq && sudo apt-get install -y -qq poppler-utils
+
+      # OCR stron gazetek Biedronki (modele PP-OCR, CPU); modele pobierane raz i trzymane w cache
+      - name: Narzędzia OCR
+        run: pip install -q -r tools/flyers/requirements-ocr.txt
+
+      - name: Modele OCR (cache)
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.pythonLocation }}/lib/python3.12/site-packages/rapidocr/models
+          key: rapidocr-models-3.10.1
 
       - name: Testy parserów
         run: python -m unittest discover -s tools/flyers/tests -t tools/flyers -v
@@ -39,27 +51,28 @@ jobs:
           git show origin/data:feed.json > previous.json 2>/dev/null || echo '{}' > previous.json
           git show origin/data:cache.json > cache.json 2>/dev/null \
             || git show origin/data:dino-cache.json > cache.json 2>/dev/null || echo '{}' > cache.json
-          mkdir -p prev
-          git archive origin/data img 2>/dev/null | tar -x -C prev 2>/dev/null || true
 
+      # Gazetki z prywatnego repozytorium (sekret GAZETKI_TOKEN: token tylko do odczytu zawartości repozytorium
+      # Gazetki). Bez sekretu ta część jest pomijana, reszta sieci działa jak wcześniej.
       - name: Pobierz oferty sieci
+        env:
+          GAZETKI_TOKEN: ${{ secrets.GAZETKI_TOKEN }}
         run: >
           python tools/flyers/feed.py
           --previous previous.json --cache cache.json
           --out out/feed.json --cache-out out/cache.json
-          --img-prev prev/img --img-out out/img
+          --ocr-minutes 50
 
       - name: Opublikuj na gałęzi data
         run: |
-          mkdir -p "$RUNNER_TEMP/pub/img" && cp out/feed.json out/cache.json "$RUNNER_TEMP/pub/"
-          if [ -d out/img ]; then cp -r out/img/. "$RUNNER_TEMP/pub/img/"; fi
+          mkdir -p "$RUNNER_TEMP/pub" && cp out/feed.json out/cache.json "$RUNNER_TEMP/pub/"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -q --orphan data-new
           git rm -rfq --cached .
           git clean -fdxq
           cp -r "$RUNNER_TEMP"/pub/. .
-          git add feed.json cache.json img
+          git add feed.json cache.json
           git commit -qm "Oferty $(date -u '+%Y-%m-%d %H:%M') UTC"
           git push -f origin HEAD:data
 

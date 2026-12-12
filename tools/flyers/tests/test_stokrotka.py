@@ -1,4 +1,4 @@
-"""Stokrotka: lista gazetek, odczyt ofert z warstwy tekstowej PDF (zapisane słowa 4 stron), daty i wycinki."""
+"""Stokrotka: lista gazetek, odczyt ofert z warstwy tekstowej PDF (zapisane słowa 4 stron), daty i zdjęcia z OFF."""
 import json
 import os
 import shutil
@@ -10,6 +10,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
 
 from ktfeed import flyertext as ft  # noqa: E402
+from ktfeed import offphoto  # noqa: E402
 from ktfeed import stokrotka as st  # noqa: E402
 
 
@@ -70,15 +71,14 @@ class TextLayerTest(unittest.TestCase):
 class OffersTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.offers = st.flyer_offers(pages(), FLYER, crop=lambda p, box, local_id: f"https://img/{local_id}.jpg")
+        cls.offers = st.flyer_offers(pages(), FLYER)
         cls.by_name = {o["name"]: o for o in cls.offers}
 
     def test_count_and_ids(self):
         self.assertGreaterEqual(len(self.offers), 30)
         self.assertEqual(len(self.offers), len({o["id"] for o in self.offers}))
         self.assertTrue(all(o["id"].startswith("web:stokrotka:1498-") for o in self.offers))
-        with_image = [o for o in self.offers if o.get("imageUrl", "").startswith("https://img/")]
-        self.assertGreaterEqual(len(with_image), 0.8 * len(self.offers))
+        self.assertFalse(any(o.get("imageUrl") for o in self.offers))  # bez wycinków z gazetki
 
     def test_per_100g_with_app(self):
         o = self.by_name["Schab Hetmański"]
@@ -129,19 +129,6 @@ class OffersTest(unittest.TestCase):
         self.assertNotIn("Woda Rodowita", self.by_name)  # „4+2 GRATIS” bez ceny
         self.assertNotIn("Alpejskie Mleczko, Czekolada Milka", self.by_name)  # „drugie tańsze -80%” bez ceny
 
-    def test_crop_cells_hold_own_name(self):
-        pg = pages()[3]
-        found = ft.extract(ft.words_to_lines(pg["words"]))
-        cells = st.crop_cells(found, pg["width"], pg["height"])
-        self.assertEqual(len(found), len(cells))
-        good = [(o, c) for o, c in zip(found, cells) if c and o["nbox"]]
-        self.assertGreaterEqual(len(good), 8)
-        for o, c in good:
-            self.assertTrue(ft.inside(o["nbox"], c))
-            others = [x for x in found if x is not o and x["nbox"] and ft.inside(x["nbox"], c)]
-            self.assertEqual([], others)
-
-
 
 def tiny_pdf():
     """Najprostszy PDF: jedna strona 200×300 pt z napisem „MLEKO 2,99” – do sprawdzenia narzędzi poppler."""
@@ -166,7 +153,7 @@ def tiny_pdf():
 
 @unittest.skipUnless(shutil.which("pdftotext") and shutil.which("pdftoppm"), "brak programów poppler-utils")
 class PopplerTest(unittest.TestCase):
-    def test_words_and_crop(self):
+    def test_words(self):
         import tempfile
         with tempfile.TemporaryDirectory() as tmp:
             path = os.path.join(tmp, "g.pdf")
@@ -176,9 +163,6 @@ class PopplerTest(unittest.TestCase):
             self.assertEqual(1, len(pg))
             self.assertEqual(["MLEKO", "2,99"], [w["text"] for w in pg[0]["words"]])
             self.assertAlmostEqual(200, pg[0]["width"], delta=1)
-            out = st.render_crop(path, 1, dict(x0=10, y0=20, x1=150, y1=120), os.path.join(tmp, "img", "1-0.jpg"))
-            with open(out, "rb") as f:
-                self.assertEqual(b"\xff\xd8", f.read(2))  # JPEG
 
 
 class HelpersTest(unittest.TestCase):
@@ -213,18 +197,34 @@ class HelpersTest(unittest.TestCase):
         self.assertIsNone(st.single_price("1 kg"))
 
 
-class CacheTest(unittest.TestCase):
-    def test_copy_images(self):
-        import tempfile
-        with tempfile.TemporaryDirectory() as tmp:
-            src, dst = os.path.join(tmp, "prev"), os.path.join(tmp, "out")
-            os.makedirs(os.path.join(src, "stokrotka", "1498"))
-            with open(os.path.join(src, "stokrotka", "1498", "3-1.jpg"), "wb") as f:
-                f.write(b"jpg")
-            self.assertTrue(st._copy_images(["stokrotka/1498/3-1.jpg"], src, dst))
-            self.assertTrue(os.path.isfile(os.path.join(dst, "stokrotka", "1498", "3-1.jpg")))
-            self.assertFalse(st._copy_images(["stokrotka/1498/9-9.jpg"], src, dst))
-            self.assertFalse(st._copy_images(["stokrotka/1498/3-1.jpg"], None, dst))
+class PhotosTest(unittest.TestCase):
+    def test_photos_from_off_by_name(self):
+        hits = {
+            "Masło Ekstra Mlekovita": [{"product_name": "Masło ekstra", "brands": ["Mleczna Dolina"],
+                                        "image_front_url": "https://img/zle.jpg"},
+                                       {"product_name": "Masło Ekstra", "brands": ["Mlekovita"],
+                                        "image_front_url": "https://img/maslo.jpg"}],
+            "Kasia": [{"product_name": "Kasia", "brands": ["Kasia"], "image_front_url": "https://img/kasia.jpg"}],
+        }
+        finder = offphoto.PhotoFinder(search=lambda q, poland: next(
+            (v for k, v in hits.items() if offphoto.fold(k).startswith(offphoto.fold(q).split()[0])), []), pause=0)
+        offers = [{"id": "1", "name": "Masło Ekstra Mlekovita", "imageUrl": "https://stare/wycinek.jpg"},
+                  {"id": "2", "name": "Kasia"}]
+        st.add_photos(offers, finder)
+        self.assertEqual("https://img/maslo.jpg", offers[0].get("imageUrl"))  # marka musi się zgadzać
+        self.assertNotIn("imageUrl", offers[1])  # jedno słowo – za mało, żeby mieć pewność
+        # drugi raz – z pamięci, bez zapytań
+        n = finder.requests
+        st.add_photos(offers, finder)
+        self.assertEqual(n, finder.requests)
+
+    def test_same_photo_for_different_products_is_dropped(self):
+        finder = offphoto.PhotoFinder(search=lambda q, poland: [
+            {"product_name": "Pomidory suszone Powidła śliwkowe", "brands": ["Home Garden"],
+             "image_front_url": "https://img/hg.jpg"}], pause=0)
+        offers = [{"id": "1", "name": "Pomidory Suszone Home Garden"}, {"id": "2", "name": "Powidła Śliwkowe Home Garden"}]
+        st.add_photos(offers, finder)
+        self.assertFalse(any(o.get("imageUrl") for o in offers))
 
 
 if __name__ == "__main__":
