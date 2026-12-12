@@ -109,6 +109,17 @@ class CarrefourPagesTest(unittest.TestCase):
         bagietka = self.offer(("weekend", 4), "Bagietka")
         self.assertIn("cena za 1 szt. przy zakupie 2", bagietka["note"])
 
+    def test_multipack_price_per_bottle_has_bottle_volume(self):
+        # „6-pak (6 × 1,5 1)”, „1,89 szt. przy zakupie 6-paku” – cena jednej butelki 1,5 l (OCR: l → 1)
+        woda = self.offer(("next", 9), "Woda źródlana Żywiec Zdrój")
+        self.assertEqual("1,5 l", woda["packaging"])
+        self.assertIn("cena za 1 szt. przy zakupie 6-paku (6 x 1,5 l)", woda["note"])
+        pepsi = self.offer(("next", 9), "Napój gazowany Pepsi")
+        self.assertEqual("1,5 l", pepsi["packaging"])
+        # „11,98 zł za dwa 4-paki”: cena jednego 4-paku – gramatura całego 4-paku
+        danio = self.offer(("week", 31), "Serek Danio")
+        self.assertEqual("4 x 150 g", danio["packaging"])
+
     def test_day_header_and_footnotes(self):
         maslo = self.offer(("weekend", 10), "Masło")
         self.assertEqual(("2026-12-12", "2026-12-12"), (maslo["validFrom"], maslo["validTo"]))  # „tylko 12.12”

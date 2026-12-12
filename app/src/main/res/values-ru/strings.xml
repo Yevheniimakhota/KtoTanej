@@ -222,4 +222,10 @@
     <string name="flyer_viewer_hint">Откройте на экране товар с ценой и нажмите «Считать цены».</string>
     <string name="open_in_browser">Открыть в браузере</string>
     <string name="default_valid_to">Без даты окончания акция из газетки будет учитываться до %1$s.</string>
+    <string name="flyer_page">стр. %1$d</string>
+    <string name="open_flyer_page">Газетка, стр. %1$d</string>
+    <string name="open_flyer">Открыть газетку</string>
+    <string name="compare_prices">Сравнить цены</string>
+    <string name="diff_variant">Другой вариант: %1$s</string>
+    <string name="diff_pack">другая упаковка: %1$s</string>
 </resources>

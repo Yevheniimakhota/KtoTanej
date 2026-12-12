@@ -205,16 +205,35 @@ class ScreenshotTest {
 
     /** Woda Żywiec Zdrój w trzech sieciach w różnych butelkach (gazetki z 7–13.12.2026, daty na dziś). */
     private fun waterOffers(): List<OfferProvider> {
-        fun water(store: String, id: String, name: String, price: Double, pack: String, regular: Double?, qty: Int) = WebOffer(
+        fun water(
+            store: String, id: String, name: String, price: Double, pack: String, regular: Double?, qty: Int,
+            note: String, url: String?,
+        ) = WebOffer(
             id = WebOffer.key(store, id), storeId = store, name = name, packaging = pack, price = price,
             regularPrice = regular, promo = if (qty > 1) Promo(PromoType.MULTI_BUY, qty = qty) else Promo(PromoType.DISCOUNT, percent = 34),
             validFrom = today.minusDays(2).toString(), validTo = today.plusDays(2).toString(),
-            note = "gazetka", category = "napoje",
+            note = note, url = url, category = "napoje",
         )
         val offers = listOf(
-            water("biedronka", "76-2", "Woda źródlana Żywiec Zdrój, 1,75 l", 1.99, "1,75 l", 3.35, 12),
-            water("dino", "1", "Woda niegaz. źródlana Żywiec Zdrój 1,5l", 1.89, "1,5 l", 2.89, 12),
-            water("kaufland", "55-3", "Woda źródlana Żywiec Zdrój niegazowana", 5.79, "5 l", 8.85, 1),
+            water(
+                "biedronka", "76-2", "Woda źródlana Żywiec Zdrój, 1,75 l", 1.99, "1,75 l", 3.35, 12,
+                "Codziennie niskie ceny P - oferta od 07.12, str. 76",
+                "https://www.biedronka.pl/pl/press,id,demo,title,codziennie-niskie-ceny-p-oferta-od-07-12",
+            ),
+            water(
+                "dino", "1", "Woda niegaz. źródlana Żywiec Zdrój 1,5l", 1.89, "1,5 l", 2.89, 12,
+                "Gazetka 50 / 2026, str. 3", "https://marketdino.pl/produkt/woda-niegaz-zrodlana-zywiec-zdroj-1-5l",
+            ),
+            water(
+                "kaufland", "55-3", "Woda źródlana Żywiec Zdrój niegazowana", 5.79, "5 l", 8.85, 1,
+                "Gazetka tygodnia 10.12.2026 - 16.12.2026, str. 55",
+                "https://leaflets.kaufland.com/pl-PL/PL_pl_KDZ_1060_PL50-LFT/ar/1060",
+            ),
+            water(
+                "carrefour", "9-4", "Woda źródlana Żywiec Zdrój", 1.89, "1,5 l", 2.58, 6,
+                "cena za 1 szt. przy zakupie 6-paku (6 x 1,5 l) · różne rodzaje · Carrefour Market: w sumie od poniedziałku, str. 9",
+                null,
+            ),
         )
         return offers.groupBy { it.storeId }.map { (store, list) ->
             object : OfferProvider {
@@ -266,7 +285,13 @@ class ScreenshotTest {
         compose.onNodeWithText("Woda źródlana Żywiec Zdrój, 1,75 l").performClick()
         waitText("Ceny w sklepach")
         waitText("porównujemy cenę za litr", substring = true)
+        waitText("Inny wariant: niegazowana · inne opakowanie: 5 l")
+        waitText("Gazetka, str. 76")
         shot("24_water_product_pl")
+        compose.onNodeWithContentDescription("Wstecz").performClick()
+        compose.onNodeWithText("Gazetki").performClick()
+        waitText("Porównaj ceny")
+        shot("25_flyers_offer_page_pl")
     }
 
     @Test

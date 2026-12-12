@@ -215,6 +215,7 @@ fun AppRoot() {
                         onBack = { nav.popBackStack() },
                         onAddPrice = { store -> nav.navigate(Routes.addPrice(key = key, store = store)) },
                         onEditPrice = { id -> nav.navigate(Routes.addPrice(id = id)) },
+                        onOpenFlyer = { url, title, store -> nav.navigate(Routes.flyer(url, title, store, null)) },
                     )
                 }
                 composable(

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -38,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import pl.ktotaniej.R
 import pl.ktotaniej.ui.LocalToday
+import pl.ktotaniej.data.FlyerLinks
 import pl.ktotaniej.data.PriceObservation
 import java.time.LocalDate
 import pl.ktotaniej.data.Product
@@ -165,10 +167,15 @@ fun StoreOfferCard(
     product: Product?,
     onAdd: () -> Unit,
     modifier: Modifier = Modifier,
+    /** Gazetka z tą ofertą otwarta na jej stronie – null, gdy oferta nie ma gazetki. */
+    onOpenFlyer: ((FlyerLinks.Link) -> Unit)? = null,
 ) {
     val colors = LocalPriceColors.current
+    val flyer = offer?.obs?.let { FlyerLinks.of(it.storeId, it.url, it.note) }?.takeIf { onOpenFlyer != null }
     Card(
-        modifier = modifier,
+        modifier = modifier.then(
+            if (flyer != null) Modifier.clip(RoundedCornerShape(12.dp)).clickable { onOpenFlyer?.invoke(flyer) } else Modifier,
+        ),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(
             containerColor = if (cheapest) colors.cheapBg else MaterialTheme.colorScheme.surfaceContainerLowest,
@@ -226,6 +233,16 @@ fun StoreOfferCard(
             obs.offerName?.let {
                 Text(it, fontSize = 11.sp, lineHeight = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 2.dp))
             }
+            differenceText(obs)?.let {
+                Text(
+                    it,
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.tertiary,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
             obs.note?.let {
                 Text(it, fontSize = 11.sp, lineHeight = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
             }
@@ -256,9 +273,28 @@ fun StoreOfferCard(
             if (offer.stale) {
                 Text(stringResource(R.string.old_price), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.stale)
             }
+            if (flyer != null) {
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.primary)
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        flyer.page?.let { stringResource(R.string.open_flyer_page, it) } ?: stringResource(R.string.open_flyer),
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = MaterialTheme.colorScheme.primary,
+                    )
+                }
+            }
         }
     }
 }
+
+/** „Inny wariant: gaz. · inne opakowanie: 5 l” – oferta innego wariantu albo opakowania tego produktu. */
+@Composable
+fun differenceText(obs: PriceObservation): String? = listOfNotNull(
+    obs.variant?.let { stringResource(R.string.diff_variant, it) },
+    obs.otherPack?.let { stringResource(R.string.diff_pack, it) },
+).takeIf { it.isNotEmpty() }?.joinToString(" · ")
 
 /** „cena regularna, promocja była do 09.12” – gdy promocja już nie obowiązuje. */
 @Composable

@@ -28,7 +28,7 @@ from .model import category_for, offer, promo
 from .textflyer import nice_brand_name
 
 STORE_ID = "carrefour"
-PARSER_VERSION = 2
+PARSER_VERSION = 3
 SKIP_FLYER = re.compile(r"katalog|zabawk|alkohol|\bwin[oa]?\b|piwn|przemys|non.?food|ogr[oó]d|elektro", re.I)
 
 MIN_NAME_SCORE = 0.9    # pewność OCR każdego wiersza nazwy
@@ -37,6 +37,7 @@ BADGE = re.compile(r"taniej|drugi|za\s*1\s*g|^\d\s*\+\s*\d|%|^przy\s*zakupie|^\d
 DETAIL = re.compile(r"^(\(|\d|ok\.?\s*\d|cena|opakowanie|w opak|zestaw|poza|przy|\*|[-–−]\s*\d|kart|obnizk|"
                     r"r[oó]zne|wybran|rodzaj|smak|wariant|mix|kraj|klasa|kaliber|luzem|na wage)|z[lt]\s*za\s*\d|"
                     r"/\s*(kg|l|100)|\d\s*(g|kg|ml|l|szt\.?)\s*$")
+MULTIPACK = re.compile(r"(\d+)\s*-?\s*pak\w*\s*\(\s*(\d+)\s*[x×]\s*(\d+(?:[,.]\d+)?)\s*(ml|kg|g|l|I|1)(?![\d,.])", re.I)
 UNIT_WORD = re.compile(r"^(kg|1\s*kg|100\s*g|100g|100\s*ml|l|1\s*l|szt\.?|zs|zts|opak\.?|op\.?|\d-?pak|kpl\.?|para|"
                        r"zestaw|tacka|p[eę]czek|bukiet|doniczka)$")
 WEIGHT = re.compile(r"(?:ok\.\s*)?(\d+\s*[x×]\s*)?(?<![\d,])(?:0,\d+|[1-9]\d*(?:,\d+)?)(?:\s*[-–]\s*\d+(?:,\d+)?)?"
@@ -628,6 +629,10 @@ def to_offer(r, flyer, local_id, default_days):
     loyalty = r["loyalty"]
     multi = c["multi"] if c["multi"] and c["multi"] > 1 else None
     old = fx["old"] if fx["old"] and fx["old"] > price + 0.004 else None
+    # „6-pak (6 × 1,5 1)” (OCR: l → 1): cena „szt.” to cena jednej butelki, a za paczkę – całej paczki
+    pk = MULTIPACK.search(r["detail"])
+    pk_item = f"{pk[3]} {'l' if pk[4].lower() in ('l', 'i', '1') else pk[4].lower()}" \
+        if pk and int(pk[1]) > 1 and pk[1] == pk[2] else None
     if multi:
         single = fx["single"] or old
         if not fx["single"] and old and re.search(rf"\b{multi}\s*-?\s*pak", T.fold(r["detail"] + " " + c["text"])):
@@ -639,6 +644,8 @@ def to_offer(r, flyer, local_id, default_days):
             notes.append(f"{a}+{b} {'gratis' if len(c['plus']) > 2 else 'za 1 gr'} – cena za 1 szt. przy zakupie {multi}")
         elif c["second"] and c["pct"]:
             notes.append(f"drugi produkt {c['pct']}% taniej – cena za 1 szt. przy zakupie {multi}")
+        elif pk_item and int(pk[1]) == multi:
+            notes.append(f"cena za 1 szt. przy zakupie {multi}-paku ({multi} x {pk_item})")
         else:
             notes.append(f"cena za 1 szt. przy zakupie {multi}")
     else:
@@ -658,7 +665,9 @@ def to_offer(r, flyer, local_id, default_days):
     notes.append(f"{flyer['title']}, str. {r['page']}")
     per_kg = unit in ("kg", "l") or per100
     pack = None
-    if not per_kg:
+    if not per_kg and pk_item:
+        pack = pk_item if unit == "szt" else f"{pk[1]} x {pk_item}"
+    elif not per_kg:
         d = re.sub(r"\(.*?\)|\d+[,.]\d{2}\s*z[lł].*", " ", r["detail"])
         d = re.sub(r"(\d+(?:,\d+)?\s*(?:g|ml))\s*[x×]\s*(\d+)", r"\2 x \1", d)  # „2 g x 100 torebek”
         m = WEIGHT.search(d)

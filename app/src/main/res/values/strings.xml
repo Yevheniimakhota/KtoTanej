@@ -228,4 +228,10 @@ Ceny innych sieci dodajesz z gazetki jednym dotknięciem. Nazwy i zdjęcia produ
     <string name="flyer_viewer_hint">Pokaż na ekranie produkt z ceną i naciśnij „Odczytaj ceny”.</string>
     <string name="open_in_browser">Otwórz w przeglądarce</string>
     <string name="default_valid_to">Bez daty końca promocja z gazetki będzie liczona do %1$s.</string>
+    <string name="flyer_page">str. %1$d</string>
+    <string name="open_flyer_page">Gazetka, str. %1$d</string>
+    <string name="open_flyer">Otwórz gazetkę</string>
+    <string name="compare_prices">Porównaj ceny</string>
+    <string name="diff_variant">Inny wariant: %1$s</string>
+    <string name="diff_pack">inne opakowanie: %1$s</string>
 </resources>

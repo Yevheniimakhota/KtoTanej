@@ -1,5 +1,6 @@
 package pl.ktotaniej.ui.screens
 
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -62,6 +63,9 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
+import androidx.compose.material.icons.outlined.CompareArrows
+import androidx.compose.ui.graphics.vector.ImageVector
+import pl.ktotaniej.data.FlyerLinks
 import pl.ktotaniej.data.BiedronkaFlyers
 import pl.ktotaniej.data.FlyerPages
 import pl.ktotaniej.data.StoreFlyer
@@ -236,10 +240,10 @@ fun FlyersScreen(
                                     SectionTitle(categoryName(o.category), Modifier.padding(top = 4.dp))
                                 }
                             }
-                            item(key = o.id) { WebOfferRow(o, today, onClick = { onOpen(o.productKey) }) }
+                            item(key = o.id) { WebOfferRow(o, today, onOpen = { onOpen(o.productKey) }, onOpenFlyer = onOpenFlyer) }
                         }
                     } else {
-                        items(list, key = { it.id }) { o -> WebOfferRow(o, today, onClick = { onOpen(o.productKey) }) }
+                        items(list, key = { it.id }) { o -> WebOfferRow(o, today, onOpen = { onOpen(o.productKey) }, onOpenFlyer = onOpenFlyer) }
                     }
                     item { InfoCard(stringResource(R.string.web_info), Modifier.padding(top = 8.dp)) }
                 }
@@ -428,11 +432,21 @@ private fun FlyerCard(f: StoreFlyer, today: LocalDate, modifier: Modifier, onCli
 }
 
 @Composable
-private fun WebOfferRow(o: WebOffer, today: LocalDate, onClick: () -> Unit) {
+private fun WebOfferRow(
+    o: WebOffer,
+    today: LocalDate,
+    onOpen: () -> Unit,
+    onOpenFlyer: (url: String, title: String, storeId: String?, from: String?) -> Unit,
+) {
     val store = Stores.byId(o.storeId)
     val colors = LocalPriceColors.current
+    // naciśnięcie promocji otwiera gazetkę na jej stronie; bez gazetki (Dino, Carrefour) – porównanie cen
+    val flyer = FlyerLinks.of(o.storeId, o.url, o.note)
+    val context = LocalContext.current
+    val flyerTitle = flyer?.let { flyerTitle(context, store?.name ?: o.storeId, it) }
+    val openFlyer = flyer?.let { { onOpenFlyer(it.url, flyerTitle.orEmpty(), o.storeId, null) } }
     Card(
-        Modifier.fillMaxWidth().clickable(onClick = onClick),
+        Modifier.fillMaxWidth().clickable(onClick = openFlyer ?: onOpen),
         shape = RoundedCornerShape(12.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
@@ -463,6 +477,16 @@ private fun WebOfferRow(o: WebOffer, today: LocalDate, onClick: () -> Unit) {
                 o.note?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
+                if (flyer != null) {
+                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        RowAction(
+                            Icons.AutoMirrored.Outlined.MenuBook,
+                            flyer.page?.let { stringResource(R.string.open_flyer_page, it) } ?: stringResource(R.string.open_flyer),
+                            openFlyer!!,
+                        )
+                        RowAction(Icons.Outlined.CompareArrows, stringResource(R.string.compare_prices), onOpen)
+                    }
+                }
             }
             Spacer(Modifier.width(6.dp))
             Column(horizontalAlignment = Alignment.End) {
@@ -489,6 +513,20 @@ private fun WebOfferRow(o: WebOffer, today: LocalDate, onClick: () -> Unit) {
                 }
             }
         }
+    }
+}
+
+/** Mały przycisk w wierszu promocji: „Gazetka, str. 76”, „Porównaj ceny”. */
+@Composable
+private fun RowAction(icon: ImageVector, label: String, onClick: () -> Unit) {
+    Row(
+        Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
+            .clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icon, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+        Spacer(Modifier.width(3.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSecondaryContainer)
     }
 }
 

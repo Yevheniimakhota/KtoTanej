@@ -16,6 +16,7 @@ import pl.ktotaniej.data.LocalStore
 import pl.ktotaniej.data.OfferLogic
 import pl.ktotaniej.data.OfferProvider
 import pl.ktotaniej.data.OpenPricesApi
+import pl.ktotaniej.data.Packaging
 import pl.ktotaniej.data.Promo
 import pl.ktotaniej.data.PromoType
 import pl.ktotaniej.data.Repository
@@ -102,6 +103,78 @@ class SameProductTest {
         )
         // Dino z karty Dino też widzi Biedronkę
         assertEquals("biedronka", r.offers(dinoStill.id, d, r.web.value, today).cheapestStoreId)
+        // czym różnią się oferty innych sieci: wariant z nazwy i inne opakowanie
+        val kaufland = offers.byStore.getValue("kaufland").obs
+        assertEquals("niegazowana", kaufland.variant)
+        assertEquals("5 l", kaufland.otherPack)
+        val dino = offers.byStore.getValue("dino").obs
+        assertTrue(dino.variant in setOf("niegaz.", "gaz."))
+        assertEquals("1,5 l", dino.otherPack)
+        assertNull(offers.byStore.getValue("biedronka").obs.variant)
+    }
+
+    @Test
+    fun sixPackPricedPerBottleIsComparedPerLitre() {
+        // Carrefour: „6-pak (6 × 1,5 l)”, 1,89 zł za butelkę przy zakupie 6-paku
+        val carrefour = offer(
+            "carrefour", "9-4", "Woda źródlana Żywiec Zdrój", 1.89, "1,5 l", Promo(PromoType.MULTI_BUY, qty = 6), 2.58,
+        )
+        // Auchan: cena całej zgrzewki 6 x 1,5 l
+        val auchan = offer("auchan", "3-1", "Woda źródlana Żywiec Zdrój", 12.98, "6 x 1,5 l")
+        // Biedronka: „6x330 ml” z ceną za puszkę przy zakupie 6 – jedna puszka, nie cała zgrzewka
+        val cans = offer("biedronka", "81-1", "Napój gazowany Cola, 6x330 ml", 2.99, "6 x 330 ml", Promo(PromoType.MULTI_BUY, qty = 6))
+        assertEquals(1.5 to "l", carrefour.amount)
+        assertEquals(9.0, auchan.amount!!.first, 1e-9)
+        assertEquals(0.33, cans.amount!!.first, 1e-9)
+        assertEquals(0.33, cans.toProduct().baseAmount!!.first, 1e-9)
+
+        val r = repo(biedronka, carrefour, auchan)
+        val offers = r.offers(biedronka.id, r.data.value, r.web.value, today)
+        assertEquals("l", offers.unit)
+        assertEquals(setOf("biedronka", "carrefour", "auchan"), offers.byStore.keys)
+        assertEquals(1.26, offers.byStore.getValue("carrefour").perUnit!!, 1e-6)
+        assertEquals(12.98 / 9, offers.byStore.getValue("auchan").perUnit!!, 1e-6)
+        assertEquals("6 x 1,5 l", offers.byStore.getValue("auchan").obs.otherPack)
+        assertEquals("biedronka", offers.cheapestStoreId)
+    }
+
+    @Test
+    fun packagingRangesAreUnknown() {
+        assertNull(Packaging.base("400-450 g"))
+        assertNull(Packaging.base("600 - 800 g"))
+        assertNull(Packaging.base("150-40 ml"))
+        assertNull(Packaging.base("Groszek konserwowy Bonduelle 400/240g"))
+        assertEquals(1.48, Packaging.base("1,485/1,48 l")!!.first, 1e-9) // dwa zapisy tej samej butelki
+        assertEquals(1.0 to "kg", Packaging.base("2 x 500 g"))
+        assertEquals(1.5 to "l", Packaging.base("6 x 1,5 l", eachOf = 6))
+        assertEquals(9.0 to "l", Packaging.base("6 x 1,5 l", eachOf = 2))
+    }
+
+    @Test
+    fun shortBrandsAndCodesInNames() {
+        // „MK Café” i „Cafe d’Or” to różne kawy
+        assertNotEquals(
+            SameProduct.signature("Kawa mielona MK Café Premium"),
+            SameProduct.signature("Kawa mielona Cafe d’Or Premium, 500 g"),
+        )
+        assertEquals(SameProduct.signature("Żel pod prysznic Fa"), SameProduct.signature("Żel pod prysznic Fa, 400 ml"))
+        assertNotEquals(SameProduct.signature("Żel pod prysznic Fa"), SameProduct.signature("Żel pod prysznic Palmolive"))
+        // kod Dino i gramatura w nazwie nie zmieniają produktu
+        assertEquals(
+            SameProduct.signature("Uszka z kapustą i grzybami Virtu"),
+            SameProduct.signature("Uszka z kapustą i grzybami Virtu 500g BN26"),
+        )
+        assertEquals(SameProduct.signature("Pasta do zębów Lacalut"), SameProduct.signature("PASTA DO ZĘBÓW LACALUT 75ml"))
+    }
+
+    @Test
+    fun variantNamesWhatDiffers() {
+        assertEquals("gaz.", SameProduct.variant("Woda niegaz. źródlana Żywiec Zdrój 1,5l", "Woda gaz. źródlana Żywiec Zdrój 1,5l"))
+        assertEquals("3,2%", SameProduct.variant("Mleko UHT 2% Wypasione 1l", "Mleko UHT Wypasione 3,2%, 1 l"))
+        assertEquals("5-jajeczny", SameProduct.variant("Makaron jajeczny Czaniecki", "Makaron 5-jajeczny Czaniecki, 250 g"))
+        assertNull(SameProduct.variant("Woda źródlana Żywiec Zdrój, 1,75 l", "Woda źródlana Żywiec Zdrój 1,5l"))
+        assertNull(SameProduct.variant("Serek homogenizowany Piątnica", "Serek homogenizowany Piątnica, 150 g różne rodzaje"))
+        assertNull(SameProduct.variant("Uszka z kapustą i grzybami Virtu", "Uszka z kapustą i grzybami Virtu 500g BN26"))
     }
 
     @Test

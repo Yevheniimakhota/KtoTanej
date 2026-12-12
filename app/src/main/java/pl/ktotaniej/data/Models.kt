@@ -89,6 +89,10 @@ data class PriceObservation(
     val regularOf: PriceObservation? = null,
     /** Ilość w opakowaniu w kg albo litrach (cena na wagę: 1 kg) – do porównania różnych opakowań. */
     val amount: Pair<Double, String>? = null,
+    /** Inny wariant tego samego produktu z innej oferty: słowa, których nie ma w nazwie produktu („gaz.”, „3,2%”). */
+    val variant: String? = null,
+    /** Inne opakowanie niż produktu („5 l”, „6 x 1,5 l”) – cenę porównujemy wtedy za litr albo kg. */
+    val otherPack: String? = null,
 )
 
 /** Cena zapisana przez użytkownika – z gazetki, cenówki lub paragonu. */

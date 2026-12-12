@@ -10,6 +10,7 @@ import java.io.IOException
 import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import kotlin.math.abs
 
 data class SearchResult(val products: List<Product>, val hasMore: Boolean)
 
@@ -184,8 +185,16 @@ class Repository(
         val own = d.userPrices.filter { it.productKey == key }.map { it.toObservation() } +
             w.forKey(key).map { it.toObservation(key, w.fetchedDate(it.storeId)) }
         val amount = own.firstNotNullOfOrNull { it.amount } ?: productCache[key]?.baseAmount ?: return own
+        val baseName = w.forKey(key).firstOrNull()?.name ?: productCache[key]?.name
+            ?: d.userPrices.firstOrNull { it.productKey == key }?.productName
         val related = w.related(key).filter { it.amount?.second == amount.second }
-            .map { it.toObservation(key, w.fetchedDate(it.storeId)) }
+            .map { o ->
+                val a = o.amount
+                o.toObservation(key, w.fetchedDate(o.storeId)).copy(
+                    variant = baseName?.let { SameProduct.variant(it, o.name) },
+                    otherPack = o.packaging?.takeIf { !o.perKg && a != null && abs(a.first - amount.first) > 0.01 * amount.first },
+                )
+            }
         return own.map { if (it.amount == null && !it.perKg) it.copy(amount = amount) else it } + related
     }
 

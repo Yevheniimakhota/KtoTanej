@@ -2,6 +2,7 @@ package pl.ktotaniej.data
 
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
+import kotlin.math.abs
 
 /**
  * Promocja pobrana automatycznie ze strony sklepu (np. lidl.pl) albo z pliku ofert zebranych z gazetek (Dino, Aldi).
@@ -43,12 +44,18 @@ data class WebOffer(
 
     fun isEnded(today: LocalDate): Boolean = validToDate()?.isBefore(today) == true
 
-    /** Ilość w kg / l: z opisu opakowania albo z nazwy („…, 1,75 l”); cena na wagę – 1 kg. */
+    /**
+     * Ilość, za którą jest cena, w kg / l: z opisu opakowania albo z nazwy („…, 1,75 l”); cena na wagę – 1 kg.
+     * „6 x 1,5 l” z ceną „za 1 szt. przy zakupie 6” to jedna butelka 1,5 l, a bez takiej promocji – cała zgrzewka (9 l).
+     */
     val amount: Pair<Double, String>?
-        get() = if (perKg) 1.0 to "kg" else Packaging.base(packaging) ?: Packaging.base(name)
+        get() = if (perKg) 1.0 to "kg" else Packaging.base(packaging, eachOf) ?: Packaging.base(name, eachOf)
+
+    /** Cena za sztukę przy zakupie [eachOf] sztuk – opakowanie „[eachOf] x …” to wtedy tyle sztuk, nie jedna. */
+    private val eachOf: Int? get() = promo.qty.takeIf { promo.type == PromoType.MULTI_BUY && it > 1 }
 
     fun toProduct(): Product {
-        val amount = if (perKg) 1.0 to "kg" else Packaging.parse(packaging)
+        val amount = if (perKg) 1.0 to "kg" else Packaging.parse(packaging, eachOf)
         return Product(
             key = productKey,
             name = name,
@@ -93,16 +100,30 @@ data class WebOffer(
 /** Gramatura z opisu opakowania: „2 x 250 g” → 500 g, „Dwusztuk, 2 x 1 L” → 2 l. */
 object Packaging {
     private val AMOUNT = Regex("""(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|cl|l)(?![a-ząćęłńóśźż])""", RegexOption.IGNORE_CASE)
+    /** „400-450 g”, „600 - 800 g”, „500/400 ml” – przed liczbą z jednostką druga liczba. */
+    private val RANGE_START = Regex("""(\d+(?:[.,]\d+)?)\s*[-–/]\s*$""")
 
-    fun parse(text: String?): Pair<Double, String>? {
-        val m = AMOUNT.find(text ?: return null) ?: return null
-        val count = m.groupValues[1].toIntOrNull() ?: 1
+    /**
+     * [eachOf] – cena jest za jedną sztukę przy zakupie tylu sztuk: „6 x 1,5 l” to wtedy 1,5 l.
+     * Zakres („400-450 g”, „różne gramatury”) to nieznana gramatura – porównać się nie da.
+     */
+    fun parse(text: String?, eachOf: Int? = null): Pair<Double, String>? {
+        val t = text ?: return null
+        val m = AMOUNT.find(t) ?: return null
         val value = m.groupValues[2].replace(',', '.').toDoubleOrNull() ?: return null
+        if (m.groupValues[1].isEmpty()) {
+            RANGE_START.find(t.substring(0, m.range.first))?.let { r ->
+                val other = r.groupValues[1].replace(',', '.').toDoubleOrNull() ?: return null
+                if (abs(other - value) > 0.05 * maxOf(other, value)) return null
+            }
+        }
+        val count = m.groupValues[1].toIntOrNull()?.takeIf { it != eachOf } ?: 1
         return value * count to m.groupValues[3].lowercase()
     }
 
     /** Ilość w kg albo litrach: „500 g” → 0.5 kg, „1,5 l” → 1.5 l. */
-    fun base(text: String?): Pair<Double, String>? = parse(text)?.let { (v, unit) -> base(v, unit) }
+    fun base(text: String?, eachOf: Int? = null): Pair<Double, String>? =
+        parse(text, eachOf)?.let { (v, unit) -> base(v, unit) }
 
     fun base(value: Double, unit: String?): Pair<Double, String>? {
         if (value <= 0) return null
@@ -115,25 +136,42 @@ object Packaging {
             else -> null
         }
     }
+
+    /** Usuwa gramaturę z tekstu: „Woda Żywiec 1,5l” → „Woda Żywiec ”. */
+    fun strip(text: String): String = AMOUNT.replace(text, " ")
 }
 
 /**
  * Ten sam produkt w różnych sieciach: te same słowa nazwy bez gramatury i wariantu („gaz.”, „niegazowana”,
  * „różne rodzaje”). „Woda źródlana Żywiec Zdrój, 1,75 l” (Biedronka) i „Woda niegaz. źródlana Żywiec Zdrój
  * 1,5l” (Dino) to jedna grupa. Co najmniej trzy słowa – „Masło” albo „Filet z kurczaka” to za mało, żeby
- * uznać różne oferty za ten sam produkt.
+ * uznać różne oferty za ten sam produkt. Krótkie marki („Fa”, „MK Café”, „Cafe d’Or”) też się liczą.
  */
 object SameProduct {
-    private val WORD = Regex("[a-z]+")
+    private val TOKEN = Regex("""[\p{L}\p{N}]+""")
     private val VARIANT = setOf(
         "gaz", "niegaz", "gazowana", "niegazowana", "gazowany", "niegazowany", "gazowane", "niegazowane",
         "lekko", "mocno", "rozne", "rodzaje", "rodzaj", "wybrane", "smaki", "warianty", "mix",
         "szt", "opak", "pak", "butelka", "butelki", "zgrzewka",
     )
+    /** Dwuliterowe słowa, które nie są marką: „do”, „na”, jednostki. */
+    private val SHORT = setOf("do", "na", "ze", "we", "po", "od", "za", "ml", "kg", "cl", "op", "ok", "xl", "bn")
+    /** Słowa, które nie opisują różnicy między produktami. */
+    private val NOT_DIFF = setOf("rozne", "rodzaje", "rodzaj", "wybrane", "warianty", "szt", "opak", "i", "z", "w", "lub")
+
+    private fun words(name: String): List<String> = TOKEN.findAll(Packaging.strip(name)).mapNotNull { m ->
+        val t = m.value
+        val n = t.normalized()
+        when {
+            !n.all { it in 'a'..'z' } -> null
+            n.length >= 3 -> n.takeIf { it !in VARIANT }
+            n.length == 2 && t[0].isUpperCase() && n !in SHORT -> n
+            else -> null
+        }
+    }.toList()
 
     fun signature(name: String): String? {
-        val words = WORD.findAll(name.normalized()).map { it.value }.filter { it.length >= 3 && it !in VARIANT }
-            .toSortedSet()
+        val words = words(name).toSortedSet()
         return if (words.size >= 3) words.joinToString(" ") else null
     }
 
@@ -142,6 +180,28 @@ object SameProduct {
         val unit = offer.amount?.second ?: return null
         return signature(offer.name)?.let { "$it|$unit" }
     }
+
+    /**
+     * Czym nazwa [other] różni się od [base] – słowa i liczby, których w [base] nie ma (bez gramatury):
+     * „Woda gaz. źródlana Żywiec Zdrój” wobec „Woda niegaz. …” → „gaz.”, „Mleko UHT Wypasione 3,2%” wobec
+     * „Mleko UHT 2% Wypasione” → „3,2%”. Null, gdy nazwy mówią o tym samym.
+     */
+    fun variant(base: String, other: String): String? {
+        val key = { t: String -> t.normalized().trim('.', ',', ';', ':', '*', '(', ')', '"', '„', '”', '\'') }
+        val split = { s: String -> Packaging.strip(s).split(SPLIT).filter { it.isNotBlank() } }
+        val have = split(base).map(key).toSet()
+        val extra = split(other).filter { t ->
+            val k = key(t)
+            k.isNotEmpty() && k !in have && k !in NOT_DIFF && !CODE.matches(t) && k.any { it.isLetterOrDigit() }
+        }.map { it.trim(',', ';', '(', ')') }.distinct()
+        return extra.takeIf { it.isNotEmpty() }?.joinToString(" ")
+    }
+
+    /** Słowa nazwy: spacje, „;”, „/”, przecinek – ale nie w liczbie („3,2%”). */
+    private val SPLIT = Regex("""[\s;/]+|,(?!\d)""")
+
+    /** Kody w nazwach Dino („BN26”) – nie są cechą produktu. */
+    private val CODE = Regex("""[A-Z]{1,3}\d{1,3}""")
 }
 
 /** Oferty jednej sieci z ostatniego pobrania. */

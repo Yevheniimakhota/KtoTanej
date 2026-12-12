@@ -1,5 +1,9 @@
 package pl.ktotaniej.ui.screens
 
+import androidx.compose.ui.platform.LocalContext
+import android.content.Context
+import pl.ktotaniej.data.FlyerLinks
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
 import android.graphics.Bitmap
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.outlined.PhotoCamera
@@ -135,6 +139,8 @@ fun ProductScreen(
     onBack: () -> Unit,
     onAddPrice: (storeId: String?) -> Unit,
     onEditPrice: (id: String) -> Unit,
+    /** Gazetka w przeglądarce w aplikacji: adres (z numerem strony, gdy sieć go obsługuje), tytuł, sieć. */
+    onOpenFlyer: (url: String, title: String, storeId: String?) -> Unit = { _, _, _ -> },
 ) {
     val repo = LocalRepo.current
     val vm: ProductViewModel = viewModel(key = "product-$productKey") { ProductViewModel(repo, productKey) }
@@ -263,6 +269,7 @@ fun ProductScreen(
                 ),
             )
             items(sorted.chunked(2)) { pair ->
+                val context = LocalContext.current
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     pair.forEach { store ->
                         StoreOfferCard(
@@ -272,6 +279,7 @@ fun ProductScreen(
                             product = product,
                             onAdd = { onAddPrice(store.id) },
                             modifier = Modifier.weight(1f).fillMaxHeight(),
+                            onOpenFlyer = { link -> onOpenFlyer(link.url, flyerTitle(context, store.name, link), store.id) },
                         )
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
@@ -307,8 +315,19 @@ fun ProductScreen(
                 }
             }
 
-            val siteUrl = web.offer(productKey)?.url
-            if (siteUrl != null) {
+            val own = web.offer(productKey)
+            val siteUrl = own?.url
+            val flyer = own?.let { FlyerLinks.of(it.storeId, it.url, it.note) }
+            if (flyer != null) {
+                item {
+                    val title = flyerTitle(LocalContext.current, Stores.byId(own.storeId)?.name ?: own.storeId, flyer)
+                    TextButton(onClick = { onOpenFlyer(flyer.url, title, own.storeId) }) {
+                        Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(18.dp))
+                        Spacer(Modifier.width(6.dp))
+                        Text(flyer.page?.let { stringResource(R.string.open_flyer_page, it) } ?: stringResource(R.string.open_flyer))
+                    }
+                }
+            } else if (siteUrl != null) {
                 item {
                     val uri = LocalUriHandler.current
                     TextButton(onClick = { runCatching { uri.openUri(siteUrl) } }) {
@@ -425,4 +444,10 @@ private fun HistoryRow(obs: PriceObservation, today: LocalDate, onEdit: (() -> U
             Icon(Icons.Outlined.Edit, null, Modifier.padding(start = 8.dp).size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
+}
+
+/** „Biedronka: Codziennie niskie ceny P - oferta od 07.12, str. 76” – tytuł gazetki otwartej na stronie. */
+fun flyerTitle(context: Context, storeName: String, link: FlyerLinks.Link): String {
+    val title = link.title?.let { if (it.contains(storeName, ignoreCase = true)) it else "$storeName: $it" } ?: storeName
+    return link.page?.let { "$title, " + context.getString(R.string.flyer_page, it) } ?: title
 }
