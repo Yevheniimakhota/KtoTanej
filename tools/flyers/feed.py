@@ -57,7 +57,7 @@ def main(argv=None):
     stores = {}
     new_cache = {}
     only = set(filter(None, args.only.split(",")))
-    photos = None if args.no_photos else offphoto.PhotoFinder(cache.get("photos"))
+    photos = None if args.no_photos else offphoto.PhotoFinder(cache.get("photos"), budget=800)
 
     def run(store_id, fn):
         if only and store_id not in only:
