@@ -21,6 +21,10 @@ import kotlin.coroutines.cancellation.CancellationException
 /** Źródło promocji jednej sieci. */
 interface OfferProvider {
     val storeId: String
+
+    /** Po jakim czasie pobieramy oferty ponownie (plik ofert z serwera – częściej, strona sieci – rzadziej). */
+    val maxAgeMs: Long get() = WebOffersStore.MAX_AGE_MS
+
     suspend fun fetch(): List<WebOffer>
 }
 
@@ -69,7 +73,9 @@ class LidlProvider(private val client: OkHttpClient, private val pauseMs: Long =
 
 /**
  * Pobrane promocje sklepów, zapisane w osobnym pliku (to pamięć podręczna, nie dane użytkownika).
- * Odświeżanie: przy starcie i powrocie do aplikacji, jeśli dane są z poprzedniego dnia albo starsze niż [maxAgeMs].
+ * Odświeżanie: przy starcie i powrocie do aplikacji, jeśli dane są z poprzedniego dnia albo starsze niż
+ * [OfferProvider.maxAgeMs]; sieć bez ofert (np. dopiero dodana do pliku ofert) sprawdzamy znowu po [RETRY_MS].
+ * Listy gazetek pobieramy najwyżej co [MAX_AGE_MS] (raz dziennie po północy też).
  */
 class WebOffersStore(
     private val file: File,
@@ -105,10 +111,17 @@ class WebOffersStore(
 
     fun needsRefresh(storeId: String, now: Long = clock()): Boolean {
         val feed = _offers.value.feeds[storeId] ?: return true
+        val provider = providers.firstOrNull { it.storeId == storeId }
         // po błędzie nie ponawiamy od razu przy każdym powrocie do aplikacji
-        if (feed.error != null && now - feed.lastAttempt < RETRY_MS) return false
-        return feed.fetchedAt <= 0 || now - feed.fetchedAt > MAX_AGE_MS || date(feed.fetchedAt) != date(now)
+        if (now - feed.lastAttempt < RETRY_MS && (feed.error != null || feed.offers.isEmpty())) return false
+        if (provider != null && feed.offers.isEmpty()) return true
+        val maxAge = provider?.maxAgeMs ?: MAX_AGE_MS
+        return feed.fetchedAt <= 0 || now - feed.fetchedAt > maxAge || date(feed.fetchedAt) != date(now)
     }
+
+    private fun flyersFresh(feed: StoreFeed?, now: Long): Boolean =
+        feed != null && feed.flyers.isNotEmpty() && now - feed.flyersFetchedAt <= MAX_AGE_MS &&
+            date(feed.flyersFetchedAt) == date(now)
 
     /** Zwraca liczbę sieci, których nie udało się odświeżyć. */
     suspend fun refresh(force: Boolean): Int = mutex.withLock {
@@ -121,12 +134,21 @@ class WebOffersStore(
                 val now = clock()
                 val old = _offers.value.feeds[storeId]
                 val feed = try {
+                    val offers = providers.firstOrNull { it.storeId == storeId }?.fetch().orEmpty()
+                    val flyerProvider = flyerProviders.firstOrNull { it.storeId == storeId }
+                    // plik ofert sprawdzamy co godzinę, ale listę gazetek ze strony sieci – rzadziej
+                    val keepFlyers = !force && flyersFresh(old, now)
                     StoreFeed(
                         storeId,
                         fetchedAt = now,
-                        offers = providers.firstOrNull { it.storeId == storeId }?.fetch().orEmpty(),
-                        flyers = flyerProviders.firstOrNull { it.storeId == storeId }?.fetchFlyers(old?.flyers.orEmpty()).orEmpty(),
+                        offers = offers,
+                        flyers = when {
+                            flyerProvider == null -> emptyList()
+                            keepFlyers -> old!!.flyers
+                            else -> flyerProvider.fetchFlyers(old?.flyers.orEmpty())
+                        },
                         lastAttempt = now,
+                        flyersFetchedAt = if (keepFlyers) old!!.flyersFetchedAt else now,
                     )
                 } catch (e: CancellationException) {
                     throw e

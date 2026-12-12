@@ -10,6 +10,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import pl.ktotaniej.data.LidlParser
+import pl.ktotaniej.data.FlyerProvider
 import pl.ktotaniej.data.OfferLogic
 import pl.ktotaniej.data.OfferProvider
 import pl.ktotaniej.data.OfferSource
@@ -18,6 +19,7 @@ import pl.ktotaniej.data.PriceObservation
 import pl.ktotaniej.data.Promo
 import pl.ktotaniej.data.PromoMath
 import pl.ktotaniej.data.PromoType
+import pl.ktotaniej.data.StoreFlyer
 import pl.ktotaniej.data.WebOffer
 import pl.ktotaniej.data.WebOffers
 import pl.ktotaniej.data.WebOffersStore
@@ -279,5 +281,56 @@ class WebOffersTest {
         assertEquals(2, reloaded.offers.value.all.size)
         assertNotNull(reloaded.offers.value.offer(offer("Kaki").id))
         assertFalse(reloaded.needsRefresh("lidl"))
+    }
+
+    @Test
+    fun offerFileIsCheckedHourlyFlyerListsDaily() = runBlocking {
+        val zone = ZoneId.of("Europe/Warsaw")
+        var now = ZonedDateTime.of(2026, 12, 12, 12, 58, 0, 0, zone).toInstant().toEpochMilli()
+        // plik ofert jeszcze bez Biedronki – 0 ofert; lista gazetek ze strony sieci osobno
+        var biedronka = emptyList<WebOffer>()
+        var feedCalls = 0
+        var flyerCalls = 0
+        val feed = object : OfferProvider {
+            override val storeId = "biedronka"
+            override val maxAgeMs = 60 * 60 * 1000L
+            override suspend fun fetch(): List<WebOffer> {
+                feedCalls++
+                return biedronka
+            }
+        }
+        val flyers = object : FlyerProvider {
+            override val storeId = "biedronka"
+            override suspend fun fetchFlyers(previous: List<StoreFlyer>): List<StoreFlyer> {
+                flyerCalls++
+                return listOf(StoreFlyer("biedronka:1", "biedronka", "Gazetka", "https://example.com/g"))
+            }
+        }
+        val store = WebOffersStore(
+            tmp.newFile("offers-hourly.json").also { it.delete() }, listOf(feed), clock = { now }, zone = { zone },
+            flyerProviders = listOf(flyers),
+        )
+        store.refresh(force = false)
+        assertEquals(1 to 1, feedCalls to flyerCalls)
+        // bez ofert – ponownie po pół godzinie (a nie po 6 godzinach); lista gazetek zostaje
+        now += 20 * 60 * 1000L
+        store.refresh(force = false)
+        assertEquals(1, feedCalls)
+        now += 15 * 60 * 1000L
+        biedronka = listOf(offer("Kiwi").copy(id = "web:biedronka:1", storeId = "biedronka"))
+        store.refresh(force = false)
+        assertEquals(2 to 1, feedCalls to flyerCalls)
+        assertEquals(1, store.offers.value.feeds["biedronka"]!!.offers.size)
+        assertEquals(1, store.offers.value.feeds["biedronka"]!!.flyers.size)
+        // plik ofert – co godzinę
+        now += 30 * 60 * 1000L
+        store.refresh(force = false)
+        assertEquals(2, feedCalls)
+        now += 40 * 60 * 1000L
+        store.refresh(force = false)
+        assertEquals(3 to 1, feedCalls to flyerCalls)
+        // lista gazetek – po 6 godzinach albo przy „Odśwież”
+        assertEquals(0, store.refresh(force = true))
+        assertEquals(4 to 2, feedCalls to flyerCalls)
     }
 }

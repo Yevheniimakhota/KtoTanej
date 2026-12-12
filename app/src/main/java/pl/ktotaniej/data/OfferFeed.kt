@@ -57,6 +57,7 @@ class OfferFeedClient(
     companion object {
         const val FEED_URL = "https://raw.githubusercontent.com/Yevheniimakhota/KtoTanej/data/feed.json"
         const val SUPPORTED_VERSION = 1
+        const val FEED_MAX_AGE_MS = 60 * 60 * 1000L
         private const val REUSE_MS = 2 * 60 * 1000L
 
         private suspend fun download(client: OkHttpClient, url: String): String = withContext(Dispatchers.IO) {
@@ -70,6 +71,9 @@ class OfferFeedClient(
 
 /** Oferty jednej sieci z pliku ofert. */
 class FeedOfferProvider(override val storeId: String, private val feed: OfferFeedClient) : OfferProvider {
+    /** Plik ofert zmienia się kilka razy dziennie; sprawdzenie bez zmian to krótka odpowiedź 304 (pamięć HTTP). */
+    override val maxAgeMs = OfferFeedClient.FEED_MAX_AGE_MS
+
     override suspend fun fetch(): List<WebOffer> {
         val store = feed.feed().stores[storeId] ?: throw IOException("brak danych sieci w pliku ofert")
         if (store.offers.isEmpty() && store.error != null) throw IOException(store.error)
@@ -91,6 +95,7 @@ class MergedOfferProvider(private val main: OfferProvider, private val extra: Of
     }
 
     override val storeId = main.storeId
+    override val maxAgeMs = main.maxAgeMs
 
     override suspend fun fetch(): List<WebOffer> {
         val first = attempt { main.fetch() }

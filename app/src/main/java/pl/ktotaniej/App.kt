@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
+import okhttp3.Cache
 import okhttp3.OkHttpClient
 import pl.ktotaniej.data.BiedronkaFlyerProvider
 import pl.ktotaniej.data.FeedFlyerProvider
@@ -39,7 +40,8 @@ class App : Application() {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
         // Dino, Aldi, Stokrotka, Biedronka i Kaufland – z pliku ofert zbieranego z gazetek (jedno pobranie);
         // Lidl – ze strony lidl.pl (zdjęcia) i z gazetek w pliku ofert, bez powtórzeń
-        val feed = OfferFeedClient(client)
+        // pamięć HTTP: ponowne sprawdzenie pliku bez zmian to odpowiedź 304 bez treści
+        val feed = OfferFeedClient(client.newBuilder().cache(Cache(File(cacheDir, "offer-feed"), 10L * 1024 * 1024)).build())
         val web = WebOffersStore(
             File(filesDir, "offers.json"),
             providers = listOf(

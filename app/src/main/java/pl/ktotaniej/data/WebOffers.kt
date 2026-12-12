@@ -101,6 +101,8 @@ data class StoreFeed(
     /** Błąd ostatniej próby – wtedy pokazujemy oferty z poprzedniego pobrania. */
     val error: String? = null,
     val lastAttempt: Long = 0,
+    /** Kiedy pobraliśmy listę gazetek (pobieramy ją rzadziej niż oferty z pliku). */
+    val flyersFetchedAt: Long = 0,
 )
 
 @Serializable
