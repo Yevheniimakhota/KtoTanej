@@ -2,6 +2,7 @@ package pl.ktotaniej.data
 
 import java.time.LocalDate
 import java.time.temporal.ChronoUnit
+import kotlin.math.abs
 
 /** Najlepsza aktualna oferta danej sieci dla produktu. */
 data class StoreOffer(
@@ -12,6 +13,8 @@ data class StoreOffer(
     /** Cena starsza niż limit z ustawień – pokazywana, ale nie porównywana. */
     val stale: Boolean,
     val count: Int,
+    /** Cena za kg / litr po spełnieniu warunku promocji (gdy znamy gramaturę). */
+    val perUnit: Double? = null,
 )
 
 data class ProductOffers(
@@ -20,11 +23,23 @@ data class ProductOffers(
     val history: List<PriceObservation>,
     /** Promocje, które dopiero się zaczną – pokazywane osobno, nie liczone w porównaniu. */
     val upcoming: List<PriceObservation> = emptyList(),
+    /** „l” albo „kg”: opakowania w sieciach są różne, więc porównujemy cenę za litr / kg. */
+    val unit: String? = null,
 ) {
     val cheapest: StoreOffer? get() = cheapestStoreId?.let { byStore[it] }
 
+    /** Wartość, którą porównujemy: cena za sztukę albo – przy różnych opakowaniach – za litr / kg. */
+    fun value(offer: StoreOffer): Double? = if (unit != null) offer.perUnit else offer.unitPrice
+
     /** Najwyższa aktualna cena – do policzenia oszczędności. */
-    val maxFresh: Double? get() = byStore.values.filter { !it.stale }.maxOfOrNull { it.unitPrice }
+    val maxFresh: Double? get() = byStore.values.filter { !it.stale }.mapNotNull { value(it) }.maxOrNull()
+
+    /** Ile najwięcej oszczędzasz w najtańszej sieci (na sztuce albo na litrze / kg). */
+    val saving: Double?
+        get() {
+            val best = cheapest?.let { value(it) } ?: return null
+            return maxFresh?.minus(best)
+        }
 
     companion object {
         val EMPTY = ProductOffers(emptyMap(), null, emptyList())
@@ -54,6 +69,13 @@ object OfferLogic {
         today: LocalDate,
     ): ProductOffers {
         val active = current(observations, today)
+        // różne opakowania tego samego produktu (1,5 l i 1,75 l) – porównujemy cenę za litr / kg
+        val amounts = active.filter { it.storeId in selected }.mapNotNull { it.amount }
+        val unit = amounts.map { it.second }.distinct().singleOrNull()
+            ?.takeIf { amounts.maxOf { a -> a.first } > amounts.minOf { a -> a.first } * 1.01 }
+        val perUnit = { o: PriceObservation ->
+            o.amount?.takeIf { it.first > 0 }?.let { PromoMath.bestUnitPrice(o.price, o.promo) / it.first }
+        }
         val upcoming = observations.filter { it.validFrom?.isAfter(today) == true && it.storeId in selected }
             .sortedWith(compareBy<PriceObservation> { it.validFrom }.thenBy { it.price })
         val byStore = LinkedHashMap<String, StoreOffer>()
@@ -64,7 +86,7 @@ object OfferLogic {
             val best = list.sortedWith(
                 compareByDescending<PriceObservation> { it.validTo != null } // aktualna promocja z gazetki
                     .thenByDescending { it.date ?: LocalDate.MIN }
-                    .thenBy { it.price },
+                    .thenBy { (if (unit != null) perUnit(it) else null) ?: it.price },
             ).first()
             val withRegular = if (best.promo.type == PromoType.MULTI_BUY && best.regularPrice == null) {
                 // cenę regularną bierzemy z ostatniej zwykłej obserwacji w tej sieci
@@ -73,11 +95,15 @@ object OfferLogic {
             } else best
             val stale = maxAgeDays > 0 && best.validTo == null &&
                 (best.date?.let { ChronoUnit.DAYS.between(it, today) > maxAgeDays } ?: true)
-            byStore[id] = StoreOffer(store, withRegular, PromoMath.bestUnitPrice(best.price, best.promo), stale, list.size)
+            byStore[id] = StoreOffer(
+                store, withRegular, PromoMath.bestUnitPrice(best.price, best.promo), stale, list.size, perUnit(best),
+            )
         }
-        val cheapest = byStore.values.filter { !it.stale }.minByOrNull { it.unitPrice }?.store?.id
+        val cheapest = byStore.values.filter { !it.stale }
+            .mapNotNull { o -> (if (unit != null) o.perUnit else o.unitPrice)?.let { o to it } }
+            .minByOrNull { it.second }?.first?.store?.id
         val history = observations.sortedByDescending { it.date ?: LocalDate.MIN }
-        return ProductOffers(byStore, cheapest, history, upcoming)
+        return ProductOffers(byStore, cheapest, history, upcoming, unit)
     }
 
     /**
@@ -120,10 +146,18 @@ object OfferLogic {
             val key = item.product.key
             val productOffers = offers[key] ?: ProductOffers.EMPTY
             val row = LinkedHashMap<String, BasketCell>()
+            val want = item.product.baseAmount ?: productOffers.byStore.values.firstNotNullOfOrNull { o ->
+                o.obs.amount?.takeIf { o.obs.offerName == null } // opakowanie samego produktu
+            }
             for (id in selected) {
                 val offer = productOffers.byStore[id] ?: continue
                 val t = PromoMath.total(offer.obs.price, offer.obs.regularPrice, offer.obs.promo, item.qty)
-                row[id] = BasketCell(t.total, t.promoApplied, t.approximate, offer.stale)
+                // inne opakowanie w tej sieci (1,5 l zamiast 1,75 l) – koszt tej samej ilości, w przybliżeniu
+                val has = offer.obs.amount
+                val factor = if (want != null && has != null && has.second == want.second && has.first > 0 &&
+                    abs(has.first - want.first) > 0.01 * want.first
+                ) want.first / has.first else 1.0
+                row[id] = BasketCell(t.total * factor, t.promoApplied, t.approximate || factor != 1.0, offer.stale)
             }
             cells[key] = row
             val best = row.filter { !it.value.stale }.minByOrNull { it.value.total }

@@ -43,6 +43,10 @@ data class WebOffer(
 
     fun isEnded(today: LocalDate): Boolean = validToDate()?.isBefore(today) == true
 
+    /** Ilość w kg / l: z opisu opakowania albo z nazwy („…, 1,75 l”); cena na wagę – 1 kg. */
+    val amount: Pair<Double, String>?
+        get() = if (perKg) 1.0 to "kg" else Packaging.base(packaging) ?: Packaging.base(name)
+
     fun toProduct(): Product {
         val amount = if (perKg) 1.0 to "kg" else Packaging.parse(packaging)
         return Product(
@@ -68,9 +72,17 @@ data class WebOffer(
         validTo = validToDate(),
         source = OfferSource.STORE_SITE,
         note = note,
-        offerName = name.takeIf { forKey != id && forKey != ean },
+        offerName = if (forKey != id && forKey != ean) nameWithPackaging() else null,
         url = url,
+        amount = amount,
     )
+
+    /** „Woda źródlana Żywiec Zdrój niegazowana, 5 l” – przy ofercie innego opakowania widać, które to. */
+    private fun nameWithPackaging(): String {
+        val p = packaging?.takeIf { !perKg } ?: return name
+        val squash = { t: String -> t.normalized().replace(Regex("\\s+"), "") }
+        return if (squash(name).contains(squash(p))) name else "$name, $p"
+    }
 
     companion object {
         const val KEY_PREFIX = "web:"
@@ -87,6 +99,48 @@ object Packaging {
         val count = m.groupValues[1].toIntOrNull() ?: 1
         val value = m.groupValues[2].replace(',', '.').toDoubleOrNull() ?: return null
         return value * count to m.groupValues[3].lowercase()
+    }
+
+    /** Ilość w kg albo litrach: „500 g” → 0.5 kg, „1,5 l” → 1.5 l. */
+    fun base(text: String?): Pair<Double, String>? = parse(text)?.let { (v, unit) -> base(v, unit) }
+
+    fun base(value: Double, unit: String?): Pair<Double, String>? {
+        if (value <= 0) return null
+        return when (unit?.lowercase()?.trim()) {
+            "g" -> value / 1000 to "kg"
+            "kg" -> value to "kg"
+            "ml" -> value / 1000 to "l"
+            "cl" -> value / 100 to "l"
+            "l" -> value to "l"
+            else -> null
+        }
+    }
+}
+
+/**
+ * Ten sam produkt w różnych sieciach: te same słowa nazwy bez gramatury i wariantu („gaz.”, „niegazowana”,
+ * „różne rodzaje”). „Woda źródlana Żywiec Zdrój, 1,75 l” (Biedronka) i „Woda niegaz. źródlana Żywiec Zdrój
+ * 1,5l” (Dino) to jedna grupa. Co najmniej trzy słowa – „Masło” albo „Filet z kurczaka” to za mało, żeby
+ * uznać różne oferty za ten sam produkt.
+ */
+object SameProduct {
+    private val WORD = Regex("[a-z]+")
+    private val VARIANT = setOf(
+        "gaz", "niegaz", "gazowana", "niegazowana", "gazowany", "niegazowany", "gazowane", "niegazowane",
+        "lekko", "mocno", "rozne", "rodzaje", "rodzaj", "wybrane", "smaki", "warianty", "mix",
+        "szt", "opak", "pak", "butelka", "butelki", "zgrzewka",
+    )
+
+    fun signature(name: String): String? {
+        val words = WORD.findAll(name.normalized()).map { it.value }.filter { it.length >= 3 && it !in VARIANT }
+            .toSortedSet()
+        return if (words.size >= 3) words.joinToString(" ") else null
+    }
+
+    /** Klucz grupy: słowa nazwy i jednostka (kg albo l) – bez gramatury porównać się nie da. */
+    fun groupKey(offer: WebOffer): String? {
+        val unit = offer.amount?.second ?: return null
+        return signature(offer.name)?.let { "$it|$unit" }
     }
 }
 
@@ -122,7 +176,27 @@ class WebOffers(val feeds: Map<String, StoreFeed>) {
         }
     }
 
+    private val byGroup: Map<String, List<WebOffer>> = buildMap<String, MutableList<WebOffer>> {
+        all.forEach { o -> SameProduct.groupKey(o)?.let { getOrPut(it) { mutableListOf() } += o } }
+    }
+
     fun offer(id: String): WebOffer? = byId[id]
+
+    /** Grupa „ten sam produkt” oferty o kluczu [key] (null – produkt bez gramatury albo z krótką nazwą). */
+    fun groupOf(key: String): String? = forKey(key).firstNotNullOfOrNull { SameProduct.groupKey(it) }
+
+    /**
+     * Ten sam produkt w innych ofertach (także innych sieci), o znanej gramaturze w tej samej jednostce –
+     * porównywany ceną za litr albo kg, gdy opakowania są różne.
+     */
+    fun related(key: String): List<WebOffer> {
+        val own = forKey(key)
+        val ownIds = own.map { it.id }.toSet()
+        return own.mapNotNull { SameProduct.groupKey(it) }.distinct()
+            .flatMap { byGroup[it].orEmpty() }
+            .filter { it.id !in ownIds }
+            .distinctBy { it.id }
+    }
 
     /** Oferta dla kodu EAN (nazwa i zdjęcie, gdy produktu nie ma w Open Food Facts). */
     fun offerForEan(ean: String): WebOffer? = byEan[ean]

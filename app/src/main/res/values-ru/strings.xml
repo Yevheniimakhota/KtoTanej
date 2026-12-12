@@ -38,6 +38,10 @@
     <string name="price_history">Все известные цены</string>
     <string name="no_history">Этого товара сейчас нет в газетках. Добавьте цену из газетки или с ценника — приложение запомнит и будет сравнивать.</string>
     <string name="savings">В %1$s экономия до %2$s за штуку</string>
+    <string name="savings_per_l">В %1$s экономия до %2$s на литре</string>
+    <string name="savings_per_kg">В %1$s экономия до %2$s на килограмме</string>
+    <string name="compare_per_l">Объём упаковок в магазинах разный — сравниваем цену за литр.</string>
+    <string name="compare_per_kg">Вес упаковок в магазинах разный — сравниваем цену за килограмм.</string>
     <string name="observations">%1$d цен</string>
     <string name="refresh">Обновить</string>
 

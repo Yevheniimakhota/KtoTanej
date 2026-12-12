@@ -151,11 +151,14 @@ class Repository(
         // z pobranych promocji te, które obowiązują, zaczną się albo mają znaną cenę regularną
         val webProducts = web.value.all.filter { !it.isEnded(today) || it.regularPrice != null }.map { it.toProduct() }
         val candidates = d.userPrices.map { it.toProduct() } + webProducts + d.compare.map { it.product } + d.recent
+        val w = web.value
         return candidates.filter { p ->
             val text = (p.name + " " + (p.brand ?: "")).normalized()
             words.all { text.contains(it) }
         }.distinctBy { it.key }
             .sortedByDescending { matchScore(it, words) } // stabilnie: przy remisie zostaje dotychczasowa kolejność
+            // ten sam produkt z kilku sieci – jedna karta z cenami wszystkich ([localObservations])
+            .distinctBy { w.groupOf(it.key) ?: it.key }
     }
 
     /** Całe słowo („mleko”) przed początkiem słowa („mlekoma”), a to przed fragmentem w środku. */
@@ -172,10 +175,19 @@ class Repository(
 
     // ---------- ceny ----------
 
-    /** Ceny produktu: z gazetek i stron sklepów oraz wpisane przez Ciebie. */
-    fun localObservations(key: String, d: AppData = data.value, w: WebOffers = web.value): List<PriceObservation> =
-        d.userPrices.filter { it.productKey == key }.map { it.toObservation() } +
+    /**
+     * Ceny produktu: z gazetek i stron sklepów oraz wpisane przez Ciebie, a do tego ten sam produkt w innych
+     * ofertach i sieciach ([WebOffers.related]) – gdy znamy jego gramaturę, bo różne opakowania porównujemy
+     * ceną za litr albo kg.
+     */
+    fun localObservations(key: String, d: AppData = data.value, w: WebOffers = web.value): List<PriceObservation> {
+        val own = d.userPrices.filter { it.productKey == key }.map { it.toObservation() } +
             w.forKey(key).map { it.toObservation(key, w.fetchedDate(it.storeId)) }
+        val amount = own.firstNotNullOfOrNull { it.amount } ?: productCache[key]?.baseAmount ?: return own
+        val related = w.related(key).filter { it.amount?.second == amount.second }
+            .map { it.toObservation(key, w.fetchedDate(it.storeId)) }
+        return own.map { if (it.amount == null && !it.perKg) it.copy(amount = amount) else it } + related
+    }
 
     fun offers(
         key: String,

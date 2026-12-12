@@ -29,12 +29,14 @@ import androidx.compose.ui.unit.sp
 import coil.compose.SubcomposeAsyncImage
 import pl.ktotaniej.R
 import pl.ktotaniej.data.OfferSource
+import pl.ktotaniej.data.PriceObservation
 import pl.ktotaniej.data.Produce
 import pl.ktotaniej.data.Product
 import pl.ktotaniej.data.Promo
 import pl.ktotaniej.data.PromoMath
 import pl.ktotaniej.data.PromoType
 import pl.ktotaniej.data.Store
+import pl.ktotaniej.data.StoreOffer
 import pl.ktotaniej.util.Fmt
 import java.io.File
 
@@ -159,6 +161,14 @@ fun sourceText(source: OfferSource): String = stringResource(
         OfferSource.STORE_SITE -> R.string.source_store_site
     },
 )
+
+/** Cena za kg / l z gramatury tej oferty (inne opakowanie niż produkt na karcie), np. „1,14 zł/l”. */
+fun unitPriceText(obs: PriceObservation, offer: StoreOffer): String? {
+    val (amount, unit) = obs.amount ?: return null
+    val v = offer.perUnit ?: return null
+    if (obs.perKg || amount == 1.0) return null
+    return "${Fmt.price(v)}/$unit"
+}
 
 /** Cena za kg / l z gramatury produktu, np. „24,95 zł/kg”. */
 fun unitPriceText(product: Product?, price: Double, perKg: Boolean): String? {

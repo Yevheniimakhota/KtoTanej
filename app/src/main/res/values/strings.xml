@@ -40,6 +40,10 @@
     <string name="price_history">Wszystkie zgłoszone ceny</string>
     <string name="no_history">Tego produktu nie ma teraz w gazetkach. Dodaj cenę z gazetki lub cenówki – zapamiętamy ją i porównamy.</string>
     <string name="savings">Kupując w %1$s oszczędzasz do %2$s na sztuce</string>
+    <string name="savings_per_l">Kupując w %1$s oszczędzasz do %2$s na litrze</string>
+    <string name="savings_per_kg">Kupując w %1$s oszczędzasz do %2$s na kilogramie</string>
+    <string name="compare_per_l">Opakowania w sklepach są różne – porównujemy cenę za litr.</string>
+    <string name="compare_per_kg">Opakowania w sklepach są różne – porównujemy cenę za kilogram.</string>
     <string name="observations">%1$d cen</string>
     <string name="refresh">Odśwież</string>
 

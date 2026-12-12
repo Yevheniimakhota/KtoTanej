@@ -133,6 +133,14 @@ class BiedronkaHelpersTest(unittest.TestCase):
         # bez drugiego odczytu i bez ceny za kg – nie publikujemy
         self.assertEqual("unchecked", B._confirm(tag, None, "Majonez", [], {}, None, None)[1])
 
+    def test_volume_lost_by_ocr_comes_back_from_price_per_litre(self):
+        lines = lambda *ts: [T.Line(dict(text=t, x0=0, y0=i * 10, x1=50, y1=i * 10 + 8)) for i, t in enumerate(ts)]
+        details = lines("1,75 Í:", "gazowana, niegazowana,", "1,14 zt/l")
+        self.assertEqual("Woda źródlana Żywiec Zdrój, 1,75 l",
+                         B._with_amount("Woda źródlana Żywiec Zdrój**,", details, 1.99))
+        self.assertEqual("Woda", B._with_amount("Woda", details, 3.99))  # cena za litr się nie zgadza
+        self.assertEqual("Ser, 500 g", B._with_amount("Ser", lines("500 9", "19,98 zł/kg"), 9.99))
+
     def test_clean_name(self):
         vocab = B.build_vocab(["Jabłko Gala luz", "Woda niegazowana"])
         self.assertEqual("Napój niegazowany Tymbark, 1,75 l",

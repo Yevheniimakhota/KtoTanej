@@ -263,6 +263,22 @@ class CollectTextParserTest(unittest.TestCase):
         self.assertEqual(1, len(calls))  # drugi raz z cache
         self.assertEqual(1, len(offers))
 
+    def test_new_parser_version_without_ocr_time_keeps_old_offers(self):
+        class Repo:
+            def download(self, asset_id, path):
+                raise AssertionError("bez czasu na OCR nie pobieramy gazetki")
+
+        parser = types.SimpleNamespace(PARSER_VERSION=2, SKIP_FLYER=K.SKIP_FLYER, flyer_dates=K.flyer_dates)
+        release = {"assets": [{"id": 1, "name": "2026-12-10_Gazetka.pdf", "size": 10, "updated_at": "t"}],
+                   "index": {"2026-12-10_Gazetka.pdf": {"title": "Gazetka", "start": "2026-12-10",
+                                                         "end": "2026-12-16"}}}
+        old = {"2026-12-10_Gazetka.pdf": {"fp": "10:t", "v": 1, "end": "2026-12-16", "offers": [
+            {"name": "Banany", "price": 3.49, "validFrom": "2026-12-10", "validTo": "2026-12-16"}]}}
+        offers, cache = gazetki.collect("biedronka", parser, release, old, date(2026, 12, 12), repo=Repo(),
+                                        ocr=None, deadline=0, log=lambda *_: None)
+        self.assertEqual(["Banany"], [o["name"] for o in offers])
+        self.assertEqual(1, cache["2026-12-10_Gazetka.pdf"]["v"])  # następnym razem odczyt nową wersją
+
 
 if __name__ == "__main__":
     unittest.main()

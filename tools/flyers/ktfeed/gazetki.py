@@ -144,6 +144,9 @@ def collect(shop, parser, release, cache, today, *, repo, ocr, deadline, vocab=N
             got = old.get("offers") or []
         elif time.time() > deadline and not text:
             log(f"{shop}: brak czasu na „{t['title']}” – następnym razem")
+            if old:  # do tego czasu zostają oferty odczytane poprzednią wersją parsera
+                new_cache[t["name"]] = old
+                offers += old.get("offers") or []
             continue
         else:
             url = t["meta"].get("url")
@@ -161,6 +164,9 @@ def collect(shop, parser, release, cache, today, *, repo, ocr, deadline, vocab=N
                     got = parser.flyer_offers(pdf_pages(pdf, ocr, deadline), flyer)
             except TimeoutError:
                 log(f"{shop}: „{t['title']}” nie zdążyła – następnym razem")
+                if old:
+                    new_cache[t["name"]] = old
+                    offers += old.get("offers") or []
                 continue
             except Exception as e:  # jedna zła gazetka nie psuje pozostałych
                 log(f"{shop}: „{t['title']}” – błąd {type(e).__name__}: {str(e)[:200]}")

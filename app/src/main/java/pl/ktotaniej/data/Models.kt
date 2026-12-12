@@ -28,18 +28,7 @@ data class Product(
 
     /** Ilość w kg albo litrach – do ceny jednostkowej. */
     val baseAmount: Pair<Double, String>?
-        get() {
-            val v = quantityValue ?: return null
-            if (v <= 0) return null
-            return when (quantityUnit?.lowercase()?.trim()) {
-                "g" -> v / 1000 to "kg"
-                "kg" -> v to "kg"
-                "ml" -> v / 1000 to "l"
-                "cl" -> v / 100 to "l"
-                "l" -> v to "l"
-                else -> null
-            }
-        }
+        get() = quantityValue?.let { Packaging.base(it, quantityUnit) }
 
     companion object {
         const val CUSTOM_PREFIX = "name:"
@@ -98,6 +87,8 @@ data class PriceObservation(
     val url: String? = null,
     /** Cena regularna wyliczona z promocji, która już się skończyła albo jeszcze się nie zaczęła. */
     val regularOf: PriceObservation? = null,
+    /** Ilość w opakowaniu w kg albo litrach (cena na wagę: 1 kg) – do porównania różnych opakowań. */
+    val amount: Pair<Double, String>? = null,
 )
 
 /** Cena zapisana przez użytkownika – z gazetki, cenówki lub paragonu. */
@@ -136,6 +127,7 @@ data class UserPrice(
         validTo = validToDate(),
         source = source,
         userPriceId = id,
+        amount = if (perKg) 1.0 to "kg" else Packaging.base(productQuantity),
     )
 
     fun toProduct(): Product = Product(

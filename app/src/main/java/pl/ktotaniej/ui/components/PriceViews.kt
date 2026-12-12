@@ -67,6 +67,7 @@ fun PriceStrip(stores: List<Store>, offers: ProductOffers?, loading: Boolean, mo
                         cheapest = offers?.cheapestStoreId == store.id,
                         loading = loading && offer == null,
                         modifier = Modifier.weight(1f).fillMaxHeight(),
+                        unit = offers?.unit,
                     )
                 }
                 repeat(perRow - rowStores.size) { Spacer(Modifier.weight(1f)) }
@@ -76,7 +77,15 @@ fun PriceStrip(stores: List<Store>, offers: ProductOffers?, loading: Boolean, mo
 }
 
 @Composable
-fun PriceCell(store: Store, offer: StoreOffer?, cheapest: Boolean, loading: Boolean, modifier: Modifier = Modifier) {
+fun PriceCell(
+    store: Store,
+    offer: StoreOffer?,
+    cheapest: Boolean,
+    loading: Boolean,
+    modifier: Modifier = Modifier,
+    /** „l” / „kg” – opakowania są różne, pod ceną pokazujemy cenę za litr / kg (po niej wybieramy najtańszą). */
+    unit: String? = null,
+) {
     val colors = LocalPriceColors.current
     val bg = when {
         cheapest -> colors.cheapBg
@@ -118,6 +127,18 @@ fun PriceCell(store: Store, offer: StoreOffer?, cheapest: Boolean, loading: Bool
             modifier = Modifier.fillMaxWidth().padding(horizontal = 2.dp),
             textAlign = TextAlign.Center,
         )
+        val perUnit = offer?.perUnit?.takeIf { unit != null && !offer.obs.perKg }
+        if (perUnit != null) {
+            Text(
+                "${Fmt.amount(perUnit)}/$unit",
+                fontSize = 10.sp,
+                fontWeight = if (cheapest) FontWeight.Bold else FontWeight.Normal,
+                color = if (cheapest) colors.cheapFg else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+            )
+        }
         val tag = offer?.obs?.promo?.let { promoShort(it) }
         if (tag != null) {
             Text(
@@ -199,7 +220,7 @@ fun StoreOfferCard(
             effectiveText(obs.price, obs.promo)?.let {
                 Text(stringResource(R.string.promo_effective, it), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.promoFg)
             }
-            unitPriceText(product, offer.unitPrice, obs.perKg)?.let {
+            (unitPriceText(obs, offer) ?: unitPriceText(product, offer.unitPrice, obs.perKg))?.let {
                 Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             obs.offerName?.let {

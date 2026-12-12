@@ -203,7 +203,28 @@ class ScreenshotTest {
         return bmp
     }
 
-    private fun start() {
+    /** Woda Żywiec Zdrój w trzech sieciach w różnych butelkach (gazetki z 7–13.12.2026, daty na dziś). */
+    private fun waterOffers(): List<OfferProvider> {
+        fun water(store: String, id: String, name: String, price: Double, pack: String, regular: Double?, qty: Int) = WebOffer(
+            id = WebOffer.key(store, id), storeId = store, name = name, packaging = pack, price = price,
+            regularPrice = regular, promo = if (qty > 1) Promo(PromoType.MULTI_BUY, qty = qty) else Promo(PromoType.DISCOUNT, percent = 34),
+            validFrom = today.minusDays(2).toString(), validTo = today.plusDays(2).toString(),
+            note = "gazetka", category = "napoje",
+        )
+        val offers = listOf(
+            water("biedronka", "76-2", "Woda źródlana Żywiec Zdrój, 1,75 l", 1.99, "1,75 l", 3.35, 12),
+            water("dino", "1", "Woda niegaz. źródlana Żywiec Zdrój 1,5l", 1.89, "1,5 l", 2.89, 12),
+            water("kaufland", "55-3", "Woda źródlana Żywiec Zdrój niegazowana", 5.79, "5 l", 8.85, 1),
+        )
+        return offers.groupBy { it.storeId }.map { (store, list) ->
+            object : OfferProvider {
+                override val storeId = store
+                override suspend fun fetch() = list
+            }
+        }
+    }
+
+    private fun start(providers: List<OfferProvider>? = null) {
         val dir = File(System.getProperty("java.io.tmpdir"), "ktotaniej-" + System.nanoTime()).apply { mkdirs() }
         val file = File(dir, "data.json")
         file.writeText(Json { encodeDefaults = true }.encodeToString(AppData.serializer(), demoData()))
@@ -212,8 +233,8 @@ class ScreenshotTest {
         }
         val web = WebOffersStore(
             File(dir, "offers.json"),
-            listOf(FeedOfferProvider("dino", fixtureFeed), FeedOfferProvider("aldi", fixtureFeed), fixtureOffers()),
-            flyerProviders = listOf(fixtureFlyers(), FeedFlyerProvider("dino", fixtureFeed)),
+            providers ?: listOf(FeedOfferProvider("dino", fixtureFeed), FeedOfferProvider("aldi", fixtureFeed), fixtureOffers()),
+            flyerProviders = if (providers != null) emptyList() else listOf(fixtureFlyers(), FeedFlyerProvider("dino", fixtureFeed)),
         )
         val repo = Repository(OpenPricesApi(fakeClient()), LocalStore(file, CoroutineScope(Dispatchers.IO)), web)
         compose.setContent {
@@ -232,6 +253,20 @@ class ScreenshotTest {
     private fun shot(name: String) {
         compose.waitForIdle()
         compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+    }
+
+    @Test
+    fun waterComparedPerLitre() {
+        start(waterOffers())
+        compose.onNodeWithText("Szukaj").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("woda żywiec")
+        waitText("Woda źródlana Żywiec Zdrój, 1,75 l")
+        waitText("1,14/l")
+        shot("23_water_search_pl")
+        compose.onNodeWithText("Woda źródlana Żywiec Zdrój, 1,75 l").performClick()
+        waitText("Ceny w sklepach")
+        waitText("porównujemy cenę za litr", substring = true)
+        shot("24_water_product_pl")
     }
 
     @Test

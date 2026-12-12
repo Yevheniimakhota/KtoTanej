@@ -24,7 +24,7 @@ from .model import category_for, offer, packaging_from_name, promo
 from .stokrotka import nice_name
 
 STORE_ID = "biedronka"
-PARSER_VERSION = 1
+PARSER_VERSION = 2
 SKIP_FLYER = re.compile(r"alkohol|toast|piwn|winn|barek|home|biek|przemys", re.I)
 ALCOHOL = re.compile(r"\b(piwo|piwa|wino|wina|wodka|whisky|likier|brandy|gin|rum|prosecco|szampan|nalewka|cydr|"
                      r"radler|lager|koniak|cognac|tequila|aperitif|vermouth|wermut)\b")
@@ -328,6 +328,8 @@ def parse_page(raw_lines, page_no, flyer, around, reread=None):
             continue
         raw_name = " ".join(ln.text for ln in block).strip(" ,.*")
         details = _details(block, lines, tag, where)
+        if tag["kind"] == "price" and not packaging_from_name(raw_name):
+            raw_name = _with_amount(raw_name, details, tag["price"])
         old, basis = _old_price(details)
         days = _offer_days(tag, above, below, marks, width, around, page_top)
         res = dict(page=page_no, idx=idx, name=raw_name, where=where, kind=tag["kind"], price=tag["price"],
@@ -339,6 +341,26 @@ def parse_page(raw_lines, page_no, flyer, around, reread=None):
                                                    reread)
         out.append(res)
     return out
+
+
+def _with_amount(name, details, price):
+    """„Woda źródlana Żywiec Zdrój” + wiersz „1,75 Í:” (OCR zgubił „l”) → „…, 1,75 l”, gdy zgadza się
+    cena za litr / kg z opisu („1,14 zł/l”). Bez gramatury nie da się porównać ceny za litr z innymi sklepami."""
+    if not price:
+        return name
+    text = " ".join(ln.text for ln in details)
+    per = {"l" if m[2].lower() in ("l", "i") else "kg": T.num(m[1])
+           for m in T._UP.finditer(text) if not m[2].startswith("100")}
+    for ln in details[:3]:
+        m = re.fullmatch(r"\s*(\d+(?:,\d+)?)\s*(?:[^\w\s]|[ÍÌÎIil|1łLtg9]){0,3}\W*", ln.text)
+        if not m:
+            continue
+        n = T.num(m[1])
+        for unit, v in per.items():
+            for amount, label in ((n, f"{m[1]} {unit}"), (n / 1000, f"{m[1]} {'ml' if unit == 'l' else 'g'}")):
+                if v and amount > 0 and abs(price / amount - v) <= 0.02 * v + 0.01:
+                    return f"{name.rstrip(' ,.*')}, {label}"
+    return name
 
 
 def _confirm(tag, unit, name, details, c, old, reread):

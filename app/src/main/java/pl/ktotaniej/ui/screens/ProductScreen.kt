@@ -224,12 +224,20 @@ fun ProductScreen(
 
             // oszczędność
             val cheapest = offers.cheapest
-            val max = offers.maxFresh
-            if (cheapest != null && max != null && max - cheapest.unitPrice > 0.009) {
+            val saving = offers.saving
+            if (cheapest != null && saving != null && saving > 0.009) {
                 item {
                     val colors = LocalPriceColors.current
                     Text(
-                        stringResource(R.string.savings, cheapest.store.name, Fmt.price(max - cheapest.unitPrice)),
+                        stringResource(
+                            when (offers.unit) {
+                                "l" -> R.string.savings_per_l
+                                "kg" -> R.string.savings_per_kg
+                                else -> R.string.savings
+                            },
+                            cheapest.store.name,
+                            Fmt.price(saving),
+                        ),
                         color = colors.cheapFg,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(colors.cheapBg).padding(10.dp),
@@ -238,11 +246,20 @@ fun ProductScreen(
             }
 
             item { SectionTitle(stringResource(R.string.prices_in_stores)) }
+            offers.unit?.let { unit ->
+                item {
+                    Text(
+                        stringResource(if (unit == "l") R.string.compare_per_l else R.string.compare_per_kg),
+                        fontSize = 13.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
             // sklepy z ceną – od najtańszego; potem stare ceny i brak ceny
             val sorted = stores.sortedWith(
                 compareBy(
                     { s -> offers.byStore[s.id]?.let { if (it.stale) 1 else 0 } ?: 2 },
-                    { s -> offers.byStore[s.id]?.unitPrice ?: Double.MAX_VALUE },
+                    { s -> offers.byStore[s.id]?.let { offers.value(it) } ?: Double.MAX_VALUE },
                 ),
             )
             items(sorted.chunked(2)) { pair ->
