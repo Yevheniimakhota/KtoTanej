@@ -41,6 +41,8 @@ UNIT_WORD = re.compile(r"^(kg|1\s*kg|100\s*g|100g|100\s*ml|l|1\s*l|szt\.?|zs|zts
                        r"zestaw|tacka|p[eę]czek|bukiet|doniczka)$")
 WEIGHT = re.compile(r"(?:ok\.\s*)?(\d+\s*[x×]\s*)?(?<![\d,])(?:0,\d+|[1-9]\d*(?:,\d+)?)(?:\s*[-–]\s*\d+(?:,\d+)?)?"
                     r"\s*(?:g|kg|ml|l|szt\.?)(?![\w/])")
+NOT_BRAND = re.compile(r"(rozne|wybran|rodzaj|kaucj|cena|opakow|zestaw|klasa|kraj|kaliber|luzem|mix\b|wariant|limit|"
+                       r"oferta|tylko|super|nowos|promocj)")
 VARIOUS = re.compile(r"r[oó][zż]ne\s+(rodzaje|smaki|warianty|gatunki)|wybrane\s+rodzaje|mix\b", re.I)
 HOLES = {"0": "c", "1": "", "2": "", "3": "", "5": "", "6": "l", "7": "", "8": "ul", "9": "u"}
 
@@ -215,15 +217,44 @@ def _name_like(ln):
         and T.upper_ratio(ln.text) < 0.75
 
 
+def _brand_head(text):
+    """„SMAKIJA 130 g” → („SMAKIJA”, „130 g”); „7 ZBÓŻ BAKOMA” → („7 ZBÓŻ BAKOMA”, „”); inaczej (None, None)."""
+    m = re.fullmatch(r"((?:\d+\s+)?[A-ZĄĆĘŁŃÓŚŹŻ][A-ZĄĆĘŁŃÓŚŹŻ'&.\- ]*[A-ZĄĆĘŁŃÓŚŹŻ])"
+                     r"(\s+\d+(?:,\d+)?\s*(?:x\s*\d+(?:,\d+)?\s*)?(?:g|kg|ml|l)\b.*)?", text.strip())
+    if not m or len(T.letters(m[1])) < 4 or (not m[2] and not m[1][0].isdigit()):
+        return None, None  # sam napis WIELKIMI bez cyfr łapie zwykła reguła marki
+    if NOT_BRAND.match(T.fold(m[1])):
+        return None, None
+    return m[1].strip(), (m[2] or "").strip()
+
+
+def _upper_word_line(ln):
+    """Wiersz z samych słów WIELKIMI (bez cyfr), np. „BAKOMA”, „SMAKIJA” – marka, nie opis."""
+    return bool(re.fullmatch(r"[A-ZĄĆĘŁŃÓŚŹŻ][A-ZĄĆĘŁŃÓŚŹŻ'&.,\- ]*", ln.text.strip())) \
+        and len(T.letters(ln.text)) >= 4 and not NOT_BRAND.match(ln.f.strip())
+
+
 def _split_block(block):
     """Nazwa (wiersze do marki), marka (WIELKIMI) i opis."""
     name, brand, details = [], None, []
     for ln in block:
         f = ln.f.strip()
         letters = T.letters(ln.text)
+        if brand is None and not details and name:
+            head, rest = _brand_head(ln.text)
+            if head:  # „SMAKIJA 130 g”, „7 ZBÓŻ BAKOMA” – marka w jednym wierszu z gramaturą
+                brand = T.Line(dict(text=head, x0=ln.x0, y0=ln.y0, x1=ln.x1, y1=ln.y1, score=ln.score))
+                if rest:
+                    details.append(T.Line(dict(text=rest, x0=ln.x0, y0=ln.y0, x1=ln.x1, y1=ln.y1, score=ln.score)))
+                continue
         if brand is None and not details and len(letters) >= 3 and T.upper_ratio(ln.text) >= 0.8 \
-                and not DETAIL.search(f) and name:
+                and (not DETAIL.search(f) or _upper_word_line(ln)) and name:
             brand = ln
+        elif brand is not None and not details and _upper_word_line(ln) and len(ln.text.split()) <= 2 \
+                and brand.text[:1].isdigit():
+            # „7 ZBÓŻ” + „BAKOMA” – marka w dwóch wierszach
+            brand = T.Line(dict(text=f"{brand.text} {ln.text}", x0=brand.x0, y0=brand.y0, x1=max(brand.x1, ln.x1),
+                                y1=ln.y1, score=min(brand.score, ln.score)))
         elif brand is None and not details and _name_like(ln):
             name.append(ln)
         elif not name:

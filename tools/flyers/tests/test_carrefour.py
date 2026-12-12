@@ -36,6 +36,15 @@ EXPECTED = {
                      ("Papier toaletowy Velvet", 14.99, "DISCOUNT", 0, 16.99)],
     ("weekend", 10): [("Masło", 3.99, "MULTI_BUY", 3, 5.99),
                       ("Ręcznik papierowy", 10.99, None, 0, None)],
+    # marka w wierszu z gramaturą („SMAKIJA 130 g”) i w dwóch wierszach („7 ZBÓŻ” + „BAKOMA”);
+    # Danio: „11,98 zł za dwa 4-paki”, cena jednego 4-paku poza zestawem 8,99
+    ("week", 31): [("Jogurt Skyr", 2.99, "DISCOUNT", 0, 3.49),
+                   ("Jogurt 7 Zbóż Bakoma", 3.99, "DISCOUNT", 0, 5.15),
+                   ("Deser Smakija", 2.49, "DISCOUNT", 0, 3.09),
+                   ("Serek Danio", 5.99, "MULTI_BUY", 2, 8.99)],
+    # „przy zakupie 4-paku / 6-paku”: najniższa cena z 30 dni dotyczy całego opakowania
+    ("next", 9): [("Napój gazowany Pepsi", 5.99, "MULTI_BUY", 4, 8.45),
+                  ("Woda źródlana Żywiec Zdrój", 1.89, "MULTI_BUY", 6, 2.58)],
 }
 
 
