@@ -28,7 +28,7 @@ from .model import category_for, offer, promo
 from .textflyer import nice_brand_name
 
 STORE_ID = "carrefour"
-PARSER_VERSION = 1
+PARSER_VERSION = 2
 SKIP_FLYER = re.compile(r"katalog|zabawk|alkohol|\bwin[oa]?\b|piwn|przemys|non.?food|ogr[oó]d|elektro", re.I)
 
 MIN_NAME_SCORE = 0.9    # pewność OCR każdego wiersza nazwy
@@ -39,7 +39,8 @@ DETAIL = re.compile(r"^(\(|\d|ok\.?\s*\d|cena|opakowanie|w opak|zestaw|poza|przy
                     r"/\s*(kg|l|100)|\d\s*(g|kg|ml|l|szt\.?)\s*$")
 UNIT_WORD = re.compile(r"^(kg|1\s*kg|100\s*g|100g|100\s*ml|l|1\s*l|szt\.?|zs|zts|opak\.?|op\.?|\d-?pak|kpl\.?|para|"
                        r"zestaw|tacka|p[eę]czek|bukiet|doniczka)$")
-WEIGHT = re.compile(r"(?:ok\.\s*)?(\d+\s*[x×]\s*)?\d+(?:,\d+)?(?:\s*[-–]\s*\d+(?:,\d+)?)?\s*(?:g|kg|ml|l|szt\.?)(?![\w/])")
+WEIGHT = re.compile(r"(?:ok\.\s*)?(\d+\s*[x×]\s*)?(?<![\d,])(?:0,\d+|[1-9]\d*(?:,\d+)?)(?:\s*[-–]\s*\d+(?:,\d+)?)?"
+                    r"\s*(?:g|kg|ml|l|szt\.?)(?![\w/])")
 VARIOUS = re.compile(r"r[oó][zż]ne\s+(rodzaje|smaki|warianty|gatunki)|wybrane\s+rodzaje|mix\b", re.I)
 HOLES = {"0": "c", "1": "", "2": "", "3": "", "5": "", "6": "l", "7": "", "8": "ul", "9": "u"}
 
@@ -229,6 +230,12 @@ def _split_block(block):
             continue  # napis nad nazwą (np. z opakowania)
         else:
             details.append(ln)
+    # „Wszechstronne zastosowanie” + „Mąka” – napis z opakowania nad nazwą; nazwa zaczyna się od
+    # ostatniego wiersza z wielkiej litery (chyba że poprzedni kończy się przecinkiem: „Pierś z kaczki,”)
+    for i in range(len(name) - 1, 0, -1):
+        if re.match(r"[A-ZĄĆĘŁŃÓŚŹŻ]", name[i].text.strip()) and not re.search(r"[,/-]\s*$", name[i - 1].text):
+            name = name[i:]
+            break
     return name, brand, details
 
 
@@ -244,16 +251,22 @@ def _join(lines):
     return out
 
 
-def _fix_weight(details, fx):
-    """„5209” – OCR przeczytał „520 g” jako liczbę; poprawiamy, gdy zgadza się z ceną za kg."""
+def _fix_weight(details, fx, price=None):
+    """„5209” albo „2005g” – OCR przeczytał „520 g” / „200g” z dodatkową cyfrą; poprawiamy, gdy krótsza
+    gramatura zgadza się z ceną za kg, a odczytana nie."""
+    refs = [v for v in (price, fx["single"], fx["old"]) if v]
+    kgs = [v for v, unit in fx["ups"] + fx["multi_ups"] if unit == "kg"]
+
+    def fits(grams):
+        return grams > 0 and any(abs(r * 1000 / grams - v) <= 0.015 * v for r in refs for v in kgs)
+
+    def fix(m):
+        return f"{m[1]} g" if fits(int(m[1])) and not fits(int(m[1] + m[2])) else m[0]
+
     out = []
-    ref = fx["single"] or fx["old"]
     for t in details:
-        m = re.fullmatch(r"\s*(\d{2,4})9\s*", t)
-        if m and ref and fx["ups"]:
-            kg = int(m[1]) / 1000
-            if any(unit == "kg" and abs(ref / kg - v) <= 0.015 * v for v, unit in fx["ups"]):
-                t = f"{m[1]} g"
+        t = re.sub(r"^\s*(\d{2,4})(9)\s*$", fix, t)
+        t = re.sub(r"(?<![\d,])(\d{2,4})(\d)\s*g\b", fix, t)
         out.append(t)
     return out
 
@@ -539,6 +552,8 @@ def parse_page(raw_lines, page_no, flyer, around, extras):
         page_reads = [re.sub(r"\D", "", ln.text) for ln in inside
                       if re.fullmatch(r"[\d\s,.]+", ln.text) and ln.h >= 2.5 * u]
         price, status = _price(rec, page_reads, c, fx, unit, pack_text)
+        if price and unit == "szt":
+            detail = " ".join(_fix_weight([ln.text for ln in details], fx, price))
         days = (T.banner_for((x0 + x1) / 2, y0, marks, width) if marks else None) or whole
         out.append(dict(page=page_no, idx=idx, name=_join(name), name_score=min(ln.score for ln in name),
                         brand=brand.text if brand else None, detail=detail, where=where, price=price,
@@ -613,7 +628,9 @@ def to_offer(r, flyer, local_id, default_days):
     per_kg = unit in ("kg", "l") or per100
     pack = None
     if not per_kg:
-        m = WEIGHT.search(re.sub(r"\(.*?\)|\d+[,.]\d{2}\s*z[lł].*", " ", r["detail"]))
+        d = re.sub(r"\(.*?\)|\d+[,.]\d{2}\s*z[lł].*", " ", r["detail"])
+        d = re.sub(r"(\d+(?:,\d+)?\s*(?:g|ml))\s*[x×]\s*(\d+)", r"\2 x \1", d)  # „2 g x 100 torebek”
+        m = WEIGHT.search(d)
         pack = re.sub(r"(\d)\s*(g|kg|ml|l|szt\.?)$", r"\1 \2", re.sub(r"\s+", " ", m[0])).replace("–", "-") \
             .replace("×", "x") if m else None
     days = r["days"] or default_days
