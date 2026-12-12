@@ -89,6 +89,8 @@ def main(argv=None):
         return offers, flyers
 
     def run_stokrotka():
+        if photos:  # wyszukiwarka zdjęć jest wolna – po tym czasie reszta zdjęć przy następnym uruchomieniu
+            photos.deadline = time.time() + args.photo_minutes * 60
         offers, flyers, parsed = stokrotka.fetch(fetcher, today, cache.get("stokrotka"), photos=photos)
         new_cache["stokrotka"] = parsed
         return offers, flyers
