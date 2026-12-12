@@ -369,9 +369,14 @@ class WebOffers(val feeds: Map<String, StoreFeed>) {
 
     fun offer(id: String): WebOffer? = byId[id]
 
-    /** Grupy produktu o kluczu [key]: karta owocu lub warzywa („cat:…”) to grupa tego towaru na kg. */
+    /** Grupy produktu o kluczu [key]: karta owocu lub warzywa („cat:…”) to grupa tego towaru na kg (albo na sztuki). */
     private fun groupsOf(key: String): List<String> =
-        if (key.startsWith(ProduceItem.KEY_PREFIX)) listOf(SameProduct.produceGroup(key))
+        if (key.startsWith(ProduceItem.KEY_PREFIX)) listOf(
+            SameProduct.produceGroup(
+                key.removeSuffix(ProduceItem.PIECE_SUFFIX),
+                unit = if (ProduceItem.isPieceKey(key)) "szt" else "kg",
+            ),
+        )
         else forKey(key).map(::groupKey).distinct()
 
     /** Grupa „ten sam produkt” – jedna karta w wynikach wyszukiwania (null – brak ofert). */
@@ -406,6 +411,27 @@ class WebOffers(val feeds: Map<String, StoreFeed>) {
 
     /** Produkt z oferty ze zdjęciem z grupy ([imageFor]). */
     fun product(o: WebOffer): Product = o.toProduct().let { p -> if (p.imageUrl == null) p.copy(imageUrl = imageFor(o)) else p }
+
+    /**
+     * Ten sam produkt w aktualnych ofertach, gdy oferty zapisanej w koszyku już nie ma (gazetka się skończyła
+     * albo została przeczytana na nowo): po grupie z nazwy i opakowania, najpierw w tej samej sieci.
+     */
+    fun sameAs(p: Product, today: LocalDate = LocalDate.now()): String? {
+        if (!p.key.startsWith(WebOffer.KEY_PREFIX) || forKey(p.key).isNotEmpty()) return null
+        val storeId = p.key.removePrefix(WebOffer.KEY_PREFIX).substringBefore(':')
+        val perKg = p.quantity == "1 kg"
+        val pseudo = WebOffer(
+            id = p.key, storeId = storeId, name = p.name, price = 0.0, perKg = perKg,
+            packaging = p.quantity.takeIf { !perKg },
+            category = WebOffer.PRODUCE_CATEGORY.takeIf { Produce.classify(p.name) != null },
+        )
+        val name = p.name.normalized().trim()
+        val candidates = SameProduct.groupKey(pseudo, twoWord)?.let { byGroup[it] }
+            ?: all.filter { it.storeId == storeId && it.name.normalized().trim() == name && it.packaging == pseudo.packaging }
+        return candidates.sortedWith(
+            compareByDescending<WebOffer> { it.storeId == storeId }.thenByDescending { it.isCurrent(today) },
+        ).firstOrNull()?.productKey
+    }
 
     /** Oferta dla kodu EAN (nazwa i zdjęcie, gdy produktu nie ma w Open Food Facts). */
     fun offerForEan(ean: String): WebOffer? = byEan[ean]

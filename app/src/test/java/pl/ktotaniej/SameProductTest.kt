@@ -5,6 +5,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -211,11 +212,18 @@ class SameProductTest {
         val d = r.data.value
         val item = CompareItem(biedronka.toProduct(), qty = 12)
         val offers = mapOf(biedronka.id to r.offers(biedronka.id, d, r.web.value, today))
+        // inne opakowanie (1,5 l w Dino zamiast 1,75 l) – widać jego cenę, ale nie wchodzi do sumy
         val basket = OfferLogic.basket(listOf(item), offers, all)
         val dino = basket.cells.getValue(biedronka.id).getValue("dino")
-        // 12 butelek po 1,75 l = 21 l; w Dino 21 l to 14 butelek po 1,89 zł
-        assertEquals(12 * 1.89 * 1.75 / 1.5, dino.total, 1e-6)
-        assertTrue(dino.approximate)
-        assertEquals("biedronka", basket.rowCheapest[biedronka.id])
+        assertFalse(dino.counted)
+        assertEquals(1.5 to "l", dino.otherPack)
+        assertEquals(1.89, dino.packPrice!!, 1e-9)
+        assertEquals(0, basket.storeCovered.getValue("dino"))
+        assertEquals(setOf("biedronka"), basket.rowCheapest[biedronka.id])
+        // po zgodzie na zamianę: 12 butelek po 1,75 l = 21 l; w Dino 21 l to 14 butelek po 1,89 zł
+        val swapped = OfferLogic.basket(listOf(item), offers, all, otherPacks = true)
+        val dino2 = swapped.cells.getValue(biedronka.id).getValue("dino")
+        assertEquals(12 * 1.89 * 1.75 / 1.5, dino2.total, 1e-6)
+        assertTrue(dino2.approximate && dino2.counted)
     }
 }

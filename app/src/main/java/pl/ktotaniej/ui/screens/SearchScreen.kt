@@ -38,6 +38,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
@@ -69,7 +72,7 @@ import pl.ktotaniej.data.Stores
 import pl.ktotaniej.ui.LocalRepo
 import pl.ktotaniej.ui.LocalToday
 import pl.ktotaniej.ui.LocalSnackbar
-import pl.ktotaniej.ui.components.PriceStrip
+import pl.ktotaniej.ui.components.CompactPrices
 import pl.ktotaniej.ui.components.ProductImage
 import pl.ktotaniej.ui.components.SectionTitle
 
@@ -223,6 +226,16 @@ fun SearchScreen(onOpen: (Product) -> Unit) {
                         },
                     )
                 }
+                if (list.isNotEmpty()) {
+                    item(key = "legend") {
+                        Text(
+                            stringResource(R.string.search_legend),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
                 if (!showRecent && state.hasMore) {
                     item {
                         Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
@@ -280,7 +293,9 @@ fun ProductRow(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            PriceStrip(stores, offers, loading)
+            // najtańsza sieć w jednej linii; reszta po naciśnięciu
+            var expanded by rememberSaveable(product.key) { mutableStateOf(false) }
+            CompactPrices(stores, offers, expanded, onToggle = { expanded = !expanded })
         }
     }
 }

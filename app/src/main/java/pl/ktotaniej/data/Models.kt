@@ -93,6 +93,8 @@ data class PriceObservation(
     val variant: String? = null,
     /** Inne opakowanie niż produktu („5 l”, „6 x 1,5 l”) – cenę porównujemy wtedy za litr albo kg. */
     val otherPack: String? = null,
+    /** Cena „za 1 szt. bez warunków”: promocja od kilku sztuk, która tu nie jest liczona (cena regularna zamiast niej). */
+    val skippedPromo: PriceObservation? = null,
 )
 
 /** Cena zapisana przez użytkownika – z gazetki, cenówki lub paragonu. */
@@ -151,6 +153,8 @@ data class Settings(
     val selectedStores: List<String> = Stores.defaultSelected,
     /** Ceny starsze niż tyle dni nie biorą udziału w porównaniu (0 = bez limitu). */
     val maxAgeDays: Int = 180,
+    /** Koszyk: inne opakowanie w sieci (5 l zamiast 1,75 l) liczone w sumie, przeliczone na tę samą ilość. */
+    val basketOtherPacks: Boolean = false,
 )
 
 @Serializable

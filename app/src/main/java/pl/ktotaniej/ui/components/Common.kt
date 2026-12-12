@@ -186,3 +186,15 @@ fun unitPriceText(product: Product?, price: Double, perKg: Boolean): String? {
     if (amount <= 0 || amount == 1.0) return null
     return "${Fmt.price(price / amount)}/$unit"
 }
+
+/**
+ * Uwagi oferty bez nazwy gazetki („Codziennie niskie ceny P - oferta od 07.12, str. 76”) i bez powtórzonego
+ * warunku („cena za 1 szt. przy zakupie 2 szt.” – jest w opisie promocji): gazetkę opisuje źródło i przycisk ze stroną.
+ */
+fun noteConditions(note: String?): String? = note?.split(" · ")
+    ?.map { it.trim() }
+    ?.filter { part -> part.isNotEmpty() && !FLYER_REF.containsMatchIn(part) && !part.startsWith("cena za 1 szt. przy zakupie") }
+    ?.joinToString(" · ")
+    ?.takeIf { it.isNotBlank() }
+
+private val FLYER_REF = Regex("""(?i)(?:,\s*|^)str\.\s*\d+\s*$|^gazetka\b""")

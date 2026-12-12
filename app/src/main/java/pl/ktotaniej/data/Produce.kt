@@ -11,10 +11,19 @@ data class ProduceItem(
 ) {
     val key: String get() = KEY_PREFIX + tags.first()
 
+    /** Karta tego owocu lub warzywa na sztuki („Awokado”, „Kaki” po 1,99 zł za sztukę) – osobno od ceny za kg. */
+    val pieceKey: String get() = key + PIECE_SUFFIX
+
     fun toProduct() = Product(key = key, name = namePl, quantity = "1 kg", quantityValue = 1.0, quantityUnit = "kg")
+
+    fun toPieceProduct() = Product(key = pieceKey, name = namePl, quantity = "1 szt.")
 
     companion object {
         const val KEY_PREFIX = "cat:"
+        const val PIECE_SUFFIX = "@szt"
+
+        /** Czy [key] to karta owocu lub warzywa na sztuki ([pieceKey]). */
+        fun isPieceKey(key: String) = key.startsWith(KEY_PREFIX) && key.endsWith(PIECE_SUFFIX)
     }
 }
 
@@ -75,7 +84,11 @@ object Produce {
 
     private val byKey = items.associateBy { it.key }
 
-    fun byKey(key: String): ProduceItem? = byKey[key]
+    fun byKey(key: String): ProduceItem? = byKey[key.removeSuffix(ProduceItem.PIECE_SUFFIX)]
+
+    /** Karta owocu lub warzywa: na kg albo na sztuki ([ProduceItem.pieceKey]). */
+    fun product(key: String): Product? =
+        byKey(key)?.let { if (ProduceItem.isPieceKey(key)) it.toPieceProduct() else it.toProduct() }
 
     /**
      * Przetwory, nie świeże owoce i warzywa: kiszone, z puszki, mrożone, suszone („Ogórki kiszone”,

@@ -88,7 +88,9 @@ class LogicTest {
         assertEquals(2, r.storeCovered.getValue("biedronka"))
         assertEquals("biedronka", r.bestStoreId) // jedyny z kompletem
         assertEquals(9.0, r.splitTotal, 1e-9) // A w Lidlu (4) + B w Biedronce (5)
-        assertEquals("lidl", r.rowCheapest["1"])
+        assertEquals(setOf("lidl"), r.rowCheapest["1"])
+        assertEquals(mapOf("1" to "lidl", "2" to "biedronka"), r.splitPlan)
+        assertEquals(2.0, r.splitSaving!!, 1e-9) // 11 zł w Biedronce, 9 zł w dwóch sieciach
     }
 
     @Test

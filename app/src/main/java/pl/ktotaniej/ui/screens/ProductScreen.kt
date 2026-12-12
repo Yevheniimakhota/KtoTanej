@@ -74,6 +74,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material3.FilterChip
+import pl.ktotaniej.data.OfferFilter
+import pl.ktotaniej.data.OfferLogic
+import pl.ktotaniej.data.PromoMath
+import pl.ktotaniej.data.PromoType
 import pl.ktotaniej.R
 import pl.ktotaniej.ui.components.validityText
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
@@ -151,7 +159,22 @@ fun ProductScreen(
     val addedText = stringResource(R.string.added_to_compare)
     val web by repo.web.collectAsStateWithLifecycle()
     val today = LocalToday.current
-    val offers = remember(data, web, today) { repo.offers(productKey, data, web, today) }
+    // zawężenie porównania: za 1 szt. bez warunków, jedno opakowanie, bez innych wariantów
+    var singleUnit by rememberSaveable { mutableStateOf(false) }
+    var packIndex by rememberSaveable { mutableStateOf(-1) }
+    var sameVariant by rememberSaveable { mutableStateOf(false) }
+    val current = remember(data, web, today) {
+        OfferLogic.current(repo.localObservations(productKey, data, web), today).filter { it.storeId in data.settings.selectedStores }
+    }
+    val packs = remember(current) { current.mapNotNull { o -> o.amount?.takeIf { !o.perKg } }.distinct().sortedBy { it.first } }
+    val hasConditions = current.any { PromoMath.requiredQty(it.promo) > 1 && it.promo.type != PromoType.NONE }
+    val hasVariants = current.any { it.variant != null }
+    val filter = OfferFilter(
+        singleUnit = singleUnit && hasConditions,
+        pack = packs.getOrNull(packIndex)?.takeIf { packs.size > 1 },
+        sameVariant = sameVariant && hasVariants,
+    )
+    val offers = remember(data, web, today, filter) { repo.offers(productKey, data, web, today, filter) }
     val stores = data.settings.selectedStores.mapNotNull(Stores::byId)
     val inCompare = data.compare.any { it.product.key == productKey }
     val product = state.product
@@ -267,13 +290,32 @@ fun ProductScreen(
                     )
                 }
             }
-            // sklepy z ceną – od najtańszego; potem stare ceny i brak ceny
-            val sorted = stores.sortedWith(
+            if (hasConditions || packs.size > 1 || hasVariants) {
+                item {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        if (hasConditions) {
+                            FilterChip(selected = singleUnit, onClick = { singleUnit = !singleUnit }, label = { Text(stringResource(R.string.filter_single_unit)) })
+                        }
+                        if (hasVariants) {
+                            FilterChip(selected = sameVariant, onClick = { sameVariant = !sameVariant }, label = { Text(stringResource(R.string.filter_same_variant)) })
+                        }
+                        if (packs.size > 1) {
+                            FilterChip(selected = packIndex !in packs.indices, onClick = { packIndex = -1 }, label = { Text(stringResource(R.string.filter_all_packs)) })
+                            packs.forEachIndexed { i, pack ->
+                                FilterChip(selected = packIndex == i, onClick = { packIndex = if (packIndex == i) -1 else i }, label = { Text(Fmt.pack(pack)) })
+                            }
+                        }
+                    }
+                }
+            }
+            // sklepy z ceną – od najtańszego, potem stare ceny; sieci bez ceny – w jednej linii
+            val sorted = stores.filter { offers.byStore[it.id] != null }.sortedWith(
                 compareBy(
                     { s -> offers.byStore[s.id]?.let { if (it.stale) 1 else 0 } ?: 2 },
                     { s -> offers.byStore[s.id]?.let { offers.value(it) } ?: Double.MAX_VALUE },
                 ),
             )
+            val noPrice = stores.filter { offers.byStore[it.id] == null }
             items(sorted.chunked(2)) { pair ->
                 val context = LocalContext.current
                 Row(Modifier.fillMaxWidth().height(IntrinsicSize.Max), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -290,6 +332,23 @@ fun ProductScreen(
                     }
                     if (pair.size == 1) Spacer(Modifier.weight(1f))
                 }
+            }
+
+            if (noPrice.isNotEmpty()) {
+                item {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.no_price_stores, noPrice.joinToString(", ") { it.name }),
+                            fontSize = 13.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = { onAddPrice(null) }) { Text(stringResource(R.string.add_price)) }
+                    }
+                }
+            }
+            item {
+                Text(stringResource(R.string.price_disclaimer), fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
             if (offers.upcoming.isNotEmpty()) {

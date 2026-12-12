@@ -74,7 +74,7 @@
     <string name="data_attribution">Ceny z gazetek i stron sklepów oraz Twoje · dane produktów: Open Food Facts (ODbL)</string>
 
     <string name="compare_title">Koszyk – porównanie</string>
-    <string name="compare_empty">Dodaj produkty z wyszukiwarki lub skanera (przycisk „Do koszyka”), a zobaczysz w tabeli, w którym sklepie cały koszyk wyjdzie najtaniej.</string>
+    <string name="compare_empty">Dodaj produkty z wyszukiwarki lub skanera (przycisk „Do koszyka”), a zobaczysz, w którym sklepie cały koszyk wyjdzie najtaniej.</string>
     <string name="compare_total">Razem</string>
     <string name="compare_best_single">Najtaniej w jednym sklepie: %1$s – %2$s</string>
     <string name="compare_best_partial">Najwięcej cen (%1$d z %2$d) ma %3$s – %4$s</string>
@@ -83,7 +83,7 @@
     <string name="compare_no_prices">Brak cen dla produktów w koszyku. Dodaj ceny z gazetek.</string>
     <string name="compare_covered" translatable="false">%1$d/%2$d</string>
     <string name="compare_clear_confirm">Usunąć wszystkie produkty z koszyka?</string>
-    <string name="compare_legend">Zielone – najtaniej. Szare – stara cena (nie liczona). Kwoty za podaną ilość z uwzględnieniem promocji.</string>
+    <string name="compare_legend">Zielone – najtaniej dla tego produktu (przy równej cenie kilka sklepów). ♥ – cena z kartą lub aplikacją sieci. ≈ – w przybliżeniu (bez ceny regularnej albo przeliczone z innego opakowania). Kwoty za podaną liczbę sztuk z uwzględnieniem promocji.</string>
     <string name="quantity">Ilość</string>
     <string name="open">Otwórz</string>
     <string name="remove">Usuń</string>
@@ -203,7 +203,7 @@ Ceny innych sieci dodajesz z gazetki jednym dotknięciem. Nazwy i zdjęcia produ
     <string name="web_error_old">Nie udało się odświeżyć (%1$s). Pokazujemy oferty pobrane %2$s.</string>
     <string name="web_error_none">Nie udało się pobrać promocji (%1$s). Sprawdź połączenie z internetem.</string>
     <string name="web_refreshed">Promocje zaktualizowane</string>
-    <string name="web_info">Promocje pobieramy automatycznie: Dino i Stokrotka – z ich gazetek i stron ofert, Lidl i Aldi – z ich stron (ze zdjęciami) i gazetek w PDF, Biedronka, Kaufland, Auchan i Carrefour – z gazetek w PDF, które program czyta sam (zbierane dwa razy dziennie, razem z warunkami typu „przy zakupie 3 szt.”, „2+1”, „drugi produkt 50% taniej”, „kup 3 i więcej”, „z kartą” czy „z aplikacją”). Ceny odczytane z obrazków gazetek (Biedronka, Auchan, Carrefour) publikujemy tylko wtedy, gdy zgadzają się z ceną za kg albo procentem obniżki, więc część produktów z gazetki może nie trafić do aplikacji. Liczymy je tylko w dniach, w których obowiązują w sklepach, a po promocji porównujemy cenę regularną. Zdjęcia produktów Stokrotki pochodzą z Open Food Facts (gdy produkt jest w bazie). Produkty z Dino mają kod kreskowy, więc ich cena pokaże się też po zeskanowaniu. Inne sieci nie udostępniają ofert jako danych – ich gazetki otworzysz w zakładce „Gazetki” i odczytasz z nich ceny jednym dotknięciem.</string>
+    <string name="web_info">Promocje pobieramy automatycznie: Dino i Stokrotka – z ich gazetek i stron ofert, Lidl i Aldi – z ich stron (ze zdjęciami) i gazetek w PDF, Biedronka, Kaufland, Auchan i Carrefour – z gazetek w PDF, które program czyta sam (zbierane dwa razy dziennie, razem z warunkami typu „przy zakupie 3 szt.”, „2+1”, „drugi produkt 50% taniej”, „kup 3 i więcej”, „z kartą” czy „z aplikacją”). Ceny odczytane z obrazków gazetek (Biedronka, Auchan, Carrefour) publikujemy tylko wtedy, gdy zgadzają się z ceną za kg albo procentem obniżki, więc część produktów z gazetki może nie trafić do aplikacji. Liczymy je tylko w dniach, w których obowiązują w sklepach, a po promocji porównujemy cenę regularną. Gazetki w PDF nie mają zdjęć – zdjęcia produktów z innych sieci albo z Open Food Facts (gdy produkt i marka są w bazie). Wyszukiwarka rozumie też zapytania po rosyjsku i ukraińsku („масло”, „картопля”). Produkty z Dino mają kod kreskowy, więc ich cena pokaże się też po zeskanowaniu. Inne sieci nie udostępniają ofert jako danych – ich gazetki otworzysz w zakładce „Gazetki” i odczytasz z nich ceny jednym dotknięciem.</string>
     <string name="web_empty_today">Brak aktualnych promocji. Odśwież albo zajrzyj później.</string>
     <string name="web_empty_soon">Brak zapowiedzianych promocji.</string>
     <string name="web_other_category">Pozostałe</string>
@@ -235,4 +235,48 @@ Ceny innych sieci dodajesz z gazetki jednym dotknięciem. Nazwy i zdjęcia produ
     <string name="compare_prices">Porównaj ceny</string>
     <string name="diff_variant">Inny wariant: %1$s</string>
     <string name="diff_pack">inne opakowanie: %1$s</string>
+    <string name="also_in_store">W tej sieci także: %1$s</string>
+    <string name="compare_items">Produkty</string>
+    <string name="compare_stores">Suma w sklepach</string>
+    <string name="compare_split_saving">W %1$d sklepach: %2$s – taniej o %3$s</string>
+    <string name="compare_split_not_worth">Różnica poniżej %1$s – wygodniej kupić wszystko w %2$s.</string>
+    <string name="compare_plan_title">Co kupić w którym sklepie</string>
+    <string name="compare_share">Udostępnij listę</string>
+    <string name="compare_share_title">Lista zakupów (KtoTaniej)</string>
+    <string name="compare_incomplete">brak %1$d z %2$d produktów</string>
+    <string name="compare_no_price">brak ceny</string>
+    <string name="compare_other_pack">%1$s: %2$s · inne opakowanie, poza sumą</string>
+    <string name="compare_other_pack_counted">≈ przeliczone z opakowania %1$s za %2$s</string>
+    <string name="compare_need_qty">promocja %1$s przy %2$d szt.</string>
+    <string name="compare_loyalty">♥ z kartą / aplikacją</string>
+    <string name="compare_other_packs_switch">Zamieniaj na inne opakowanie</string>
+    <string name="compare_other_packs_hint">Gdy w sieci jest tylko inne opakowanie (np. 5 l zamiast 1,75 l), licz koszt tej samej ilości po jego cenie. Wyłączone – takie ceny są widoczne, ale nie wchodzą do sumy.</string>
+    <string name="compare_missing_prices">Bez ceny: %1$d</string>
+    <string name="valid_tomorrow">kończy się jutro</string>
+    <string name="increase">Więcej</string>
+    <string name="decrease">Mniej</string>
+    <string name="search_no_prices">brak cen w wybranych sklepach</string>
+    <string name="search_more_stores">+%1$d skl.</string>
+    <string name="search_from_price">od %1$s</string>
+    <string name="search_legend">♥ – cena z kartą lub aplikacją sieci · „od 2 szt.” – cena za sztukę przy zakupie kilku · /kg, /szt. – za co jest cena · sklepy bez ceny są ukryte.</string>
+    <string name="promo_from_qty">od %1$d szt.</string>
+    <string name="promo_loyalty_short">♥ z kartą</string>
+    <string name="condition_total">Za %1$d szt.: %2$s</string>
+    <string name="promo_needs_qty">promocja %1$s tylko przy %2$d szt.</string>
+    <string name="filter_single_unit">Za 1 szt., bez warunków</string>
+    <string name="filter_all_packs">Wszystkie opakowania</string>
+    <string name="filter_same_variant">Tylko ten wariant</string>
+    <string name="no_price_stores">Brak ceny: %1$s</string>
+    <string name="web_updated">Zaktualizowano %1$s</string>
+    <string name="web_status_store">%1$s: dziś %2$d, wkrótce %3$d</string>
+    <string name="web_details">Szczegóły</string>
+    <string name="source_flyer_store">gazetka %1$s, %2$s</string>
+    <string name="source_label">Źródło: %1$s</string>
+    <string name="sort_category">Kategorie</string>
+    <string name="sort_discount">Największa obniżka</string>
+    <string name="sort_ending">Kończą się</string>
+    <string name="sort_price">Najniższa cena</string>
+    <string name="filter_all_categories">Wszystkie kategorie</string>
+    <string name="price_disclaimer">Ceny z gazetek i stron sieci – w sklepie mogą się różnić.</string>
+    <string name="off_attribution">Część zdjęć produktów: Open Food Facts (openfoodfacts.org), licencja CC BY-SA.</string>
 </resources>

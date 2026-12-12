@@ -187,7 +187,9 @@ class AddPriceViewModel(
             product = existing.toProduct()
         } else if (productKey != null) {
             if (productKey.all(Char::isDigit)) ean = productKey
-            if (productKey.startsWith(pl.ktotaniej.data.ProduceItem.KEY_PREFIX)) perKg = true
+            if (productKey.startsWith(pl.ktotaniej.data.ProduceItem.KEY_PREFIX) &&
+                !pl.ktotaniej.data.ProduceItem.isPieceKey(productKey)
+            ) perKg = true
             viewModelScope.launch {
                 val p = runCatching { repo.product(productKey) }.getOrNull()
                 product = p

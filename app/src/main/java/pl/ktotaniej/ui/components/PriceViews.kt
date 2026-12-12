@@ -40,9 +40,13 @@ import androidx.compose.ui.unit.sp
 import pl.ktotaniej.R
 import pl.ktotaniej.ui.LocalToday
 import pl.ktotaniej.data.FlyerLinks
+import pl.ktotaniej.data.OfferSource
 import pl.ktotaniej.data.PriceObservation
 import java.time.LocalDate
 import pl.ktotaniej.data.Product
+import pl.ktotaniej.data.Promo
+import pl.ktotaniej.data.PromoMath
+import pl.ktotaniej.data.PromoType
 import pl.ktotaniej.data.ProductOffers
 import pl.ktotaniej.data.Store
 import pl.ktotaniej.data.StoreOffer
@@ -76,6 +80,113 @@ fun PriceStrip(stores: List<Store>, offers: ProductOffers?, loading: Boolean, mo
             }
         }
     }
+}
+
+/**
+ * Ceny w wynikach wyszukiwania w jednej linii: najtańsza sieć z ceną i warunkiem, „+4 sklepy od 3,99 zł”;
+ * po naciśnięciu – pozostałe sieci z ceną. Sieci bez ceny nie są pokazywane.
+ */
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+fun CompactPrices(
+    stores: List<Store>,
+    offers: ProductOffers?,
+    expanded: Boolean,
+    onToggle: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = LocalPriceColors.current
+    val priced = stores.mapNotNull { s -> offers?.byStore?.get(s.id)?.let { s to it } }
+        .sortedWith(compareBy({ it.second.stale }, { offers?.value(it.second) ?: Double.MAX_VALUE }))
+    if (priced.isEmpty() || offers == null) {
+        Text(stringResource(R.string.search_no_prices), fontSize = 12.sp, color = MaterialTheme.colorScheme.outline, modifier = modifier)
+        return
+    }
+    val best = priced.firstOrNull { it.first.id == offers.cheapestStoreId } ?: priced.first()
+    val rest = priced.filter { it !== best }
+    Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Row(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(colors.cheapBg)
+                .then(if (rest.isNotEmpty()) Modifier.clickable(onClick = onToggle) else Modifier)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            StoreBadge(best.first, small = true)
+            Spacer(Modifier.width(6.dp))
+            Column(Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(Fmt.price(best.second.obs.price), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = colors.cheapFg)
+                    priceSuffix(best.second, offers.unit)?.let {
+                        Text(it, fontSize = 12.sp, color = colors.cheapFg, modifier = Modifier.padding(start = 2.dp, bottom = 1.dp))
+                    }
+                }
+                val effective = effectiveText(best.second.obs.price, best.second.obs.promo)?.let { stringResource(R.string.promo_effective, it) }
+                listOfNotNull(promoText(best.second.obs.promo), effective).takeIf { it.isNotEmpty() }?.let {
+                    Text(it.joinToString(" · "), fontSize = 11.sp, lineHeight = 13.sp, color = colors.promoFg, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (rest.isNotEmpty()) {
+                val from = rest.filter { !it.second.stale }.minOfOrNull { it.second.obs.price }
+                Text(
+                    stringResource(R.string.search_more_stores, rest.size) +
+                        (from?.let { " " + stringResource(R.string.search_from_price, Fmt.price(it)) } ?: "") +
+                        if (expanded) " ▴" else " ▾",
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.End,
+                )
+            }
+        }
+        if (expanded && rest.isNotEmpty()) {
+            androidx.compose.foundation.layout.FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                rest.forEach { (store, offer) ->
+                    Row(
+                        Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
+                            .padding(horizontal = 6.dp, vertical = 3.dp)
+                            .then(if (offer.stale) Modifier.alpha(0.6f) else Modifier),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        StoreBadge(store, small = true)
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            Fmt.price(offer.obs.price) + (priceSuffix(offer, offers.unit)?.let { " $it" } ?: "") +
+                                (promoTag(offer.obs.promo)?.let { " · $it" } ?: ""),
+                            fontSize = 12.sp,
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Za co jest cena: „/kg”, „/szt.” albo – przy różnych opakowaniach – cena za litr / kg („· 1,14 zł/l”). */
+fun priceSuffix(offer: StoreOffer, unit: String?): String? {
+    val obs = offer.obs
+    return when {
+        obs.perKg -> "/kg"
+        unit != null && offer.perUnit != null && obs.amount?.first != 1.0 -> "· " + Fmt.price(offer.perUnit) + "/" + Fmt.unit(unit)
+        obs.amount?.second == "szt" && obs.amount.first == 1.0 -> "/szt."
+        else -> null
+    }
+}
+
+/** Krótki, ale czytelny warunek promocji: „od 2 szt.”, „1+1”, „2. −50%”, „♥ z kartą”. */
+@Composable
+fun promoTag(promo: Promo): String? {
+    val parts = buildList {
+        when (promo.type) {
+            PromoType.MULTI_BUY -> if (promo.qty > 1) add(stringResource(R.string.promo_from_qty, promo.qty))
+            PromoType.BUY_GET -> add("${promo.qty}+${promo.free}")
+            PromoType.NTH_DISCOUNT -> add("${promo.qty}. −${promo.percent}%")
+            else -> Unit
+        }
+        if (promo.loyalty) add(stringResource(R.string.promo_loyalty_short))
+    }
+    return parts.takeIf { it.isNotEmpty() }?.joinToString(" ")
 }
 
 @Composable
@@ -227,7 +338,25 @@ fun StoreOfferCard(
             effectiveText(obs.price, obs.promo)?.let {
                 Text(stringResource(R.string.promo_effective, it), fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = colors.promoFg)
             }
-            (unitPriceText(obs, offer) ?: unitPriceText(product, offer.unitPrice, obs.perKg))?.let {
+            // ile zapłacisz, żeby promocja zadziałała („za 12 szt.: 23,88 zł”)
+            val need = PromoMath.requiredQty(obs.promo)
+            if (need > 1 && obs.promo.type != PromoType.NONE) {
+                Text(
+                    stringResource(R.string.condition_total, need, Fmt.price(PromoMath.total(obs.price, obs.regularPrice, obs.promo, need).total)),
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            obs.skippedPromo?.let { p ->
+                Text(
+                    stringResource(R.string.promo_needs_qty, Fmt.price(p.price), PromoMath.requiredQty(p.promo)),
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    color = colors.promoFg,
+                )
+            }
+            // oferta z własną gramaturą (1 kg na karcie 500 g) – cena za kg z jej gramatury, nie z karty
+            (if (obs.amount != null) unitPriceText(obs, offer) else unitPriceText(product, offer.unitPrice, obs.perKg))?.let {
                 Text(it, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
             obs.offerName?.let {
@@ -243,8 +372,20 @@ fun StoreOfferCard(
                     modifier = Modifier.padding(top = 2.dp),
                 )
             }
-            obs.note?.let {
+            noteConditions(obs.note)?.let {
                 Text(it, fontSize = 11.sp, lineHeight = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+            }
+            if (offer.others.isNotEmpty()) {
+                // inne aktualne oferty tej sieci, np. ten sam ser 500 g obok 1 kg
+                Text(
+                    stringResource(R.string.also_in_store, offer.others.take(3).joinToString(" · ") { o ->
+                        listOfNotNull(o.amount?.takeIf { !o.perKg }?.let(Fmt::pack), Fmt.price(o.price) + if (o.perKg) "/kg" else "")
+                            .joinToString(" – ")
+                    }),
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
             }
             val today = LocalToday.current
             obs.regularOf?.let { promo ->
@@ -259,17 +400,29 @@ fun StoreOfferCard(
                 )
             }
             Spacer(Modifier.height(4.dp))
+            // źródło: „gazetka Lidl, 10.12 – 13.12” zamiast „strona sklepu” i nazwy gazetki
+            val period = if (obs.regularOf == null && obs.validFrom != null && obs.validTo != null) {
+                stringResource(R.string.valid_range, Fmt.date(obs.validFrom), Fmt.date(obs.validTo))
+            } else null
+            val source = if (obs.source == OfferSource.STORE_SITE && period != null) {
+                stringResource(R.string.source_flyer_store, store.name, period)
+            } else sourceText(obs.source)
             val meta = buildList {
-                add(sourceText(obs.source))
+                add(stringResource(R.string.source_label, source))
                 when {
-                    obs.regularOf != null -> Unit
-                    obs.validTo != null && obs.validTo == today -> add(stringResource(R.string.valid_only_today))
+                    obs.regularOf != null || period != null -> Unit
                     obs.validTo != null -> add(stringResource(R.string.valid_until, Fmt.date(obs.validTo)))
                     obs.date != null -> add(Fmt.date(obs.date))
                 }
                 obs.city?.let { add(it) }
             }.joinToString(" · ")
-            Text(meta, fontSize = 11.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Text(meta, fontSize = 11.sp, lineHeight = 13.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 3, overflow = TextOverflow.Ellipsis)
+            // kończy się dziś / jutro – wyraźnie
+            if (obs.regularOf == null && obs.validTo != null && !obs.validTo.isAfter(today.plusDays(1))) {
+                validityText(null, obs.validTo, today)?.let {
+                    Text(it, fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.promoFg)
+                }
+            }
             if (offer.stale) {
                 Text(stringResource(R.string.old_price), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.stale)
             }
@@ -312,6 +465,7 @@ fun validityText(from: LocalDate?, to: LocalDate?, today: LocalDate): String? = 
     from != null && from.isAfter(today) && to != null -> stringResource(R.string.valid_range, Fmt.date(from), Fmt.date(to))
     from != null && from.isAfter(today) -> stringResource(R.string.valid_from, Fmt.date(from))
     to != null && to == today -> stringResource(R.string.valid_only_today)
+    to != null && to == today.plusDays(1) -> stringResource(R.string.valid_tomorrow)
     to != null -> stringResource(R.string.valid_until, Fmt.date(to))
     else -> null
 }

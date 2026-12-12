@@ -246,11 +246,14 @@ class ScreenshotTest {
 
     /** Awokado na sztuki w sześciu sieciach i pomarańcze na kg (z siatką z Dino) – gazetki z 7–13.12.2026. */
     private fun produceOffers(): List<OfferProvider> {
-        fun o(store: String, id: String, name: String, price: Double, pack: String? = null, promo: Promo = Promo(), perKg: Boolean = false, regular: Double? = null) =
+        fun o(
+            store: String, id: String, name: String, price: Double, pack: String? = null, promo: Promo = Promo(), perKg: Boolean = false,
+            regular: Double? = null, category: String? = WebOffer.PRODUCE_CATEGORY,
+        ) =
             FeedOfferProvider.withProduce(
                 WebOffer(
                     id = WebOffer.key(store, id), storeId = store, name = name, packaging = pack, price = price,
-                    regularPrice = regular, promo = promo, perKg = perKg, category = WebOffer.PRODUCE_CATEGORY,
+                    regularPrice = regular, promo = promo, perKg = perKg, category = category,
                     validFrom = today.minusDays(1).toString(), validTo = today.plusDays(1).toString(),
                 ),
             )
@@ -268,6 +271,15 @@ class ScreenshotTest {
             o("lidl", "p1", "Pomarańcze, XXL, luzem", 6.99, perKg = true, regular = 9.99),
             o("biedronka", "p1", "Pomarańcze deserowe na wagę", 2.99, perKg = true, regular = 6.99),
             o("carrefour", "p1", "Pomarańcze Carrefour", 3.49, perKg = true, regular = 6.99),
+            // kaki: w Dino na wagę, w Aldi, Lidlu i Carrefourze na sztuki
+            o("dino", "k1", "Kaki kg", 9.99, perKg = true, regular = 14.99),
+            o("aldi", "k1", "Kaki", 1.99, promo = Promo(PromoType.MULTI_BUY, qty = 2), regular = 4.99),
+            o("lidl", "k1", "Kaki", 4.99, "1 szt.", Promo(PromoType.BUY_GET, qty = 1, free = 1, loyalty = true)),
+            o("carrefour", "k1", "Kaki", 2.5, promo = Promo(PromoType.MULTI_BUY, qty = 2), regular = 4.99),
+            // ten sam ser w Lidlu: 500 g i 1 kg
+            o("lidl", "s1", "Ser gouda w plastrach, XXL Pilos", 11.99, "500 g", Promo(PromoType.DISCOUNT, percent = 14), regular = 13.99, category = null),
+            o("lidl", "s2", "Ser gouda w plastrach, XXL Pilos", 22.99, "1 kg", Promo(PromoType.DISCOUNT, percent = 23), regular = 29.89, category = null),
+            o("aldi", "s1", "Ser w plastrach Gouda Polmlek", 29.99, "1 kg", category = null),
         )
         return offers.groupBy { it.storeId }.map { (store, list) ->
             object : OfferProvider {
@@ -314,9 +326,9 @@ class ScreenshotTest {
         compose.onNodeWithText("Szukaj").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("woda żywiec")
         waitText("Woda źródlana Żywiec Zdrój, 1,75 l")
-        waitText("1,14/l")
+        waitText("1,14 zł/l", substring = true)
         shot("23_water_search_pl")
-        compose.onNodeWithText("Woda źródlana Żywiec Zdrój, 1,75 l").performClick()
+        compose.onNodeWithText("Woda źródlana Żywiec Zdrój, 1,75 l", useUnmergedTree = true).performClick()
         waitText("Ceny w sklepach")
         waitText("porównujemy cenę za litr", substring = true)
         waitText("Inny wariant: niegazowana · inne opakowanie: 5 l")
@@ -334,7 +346,7 @@ class ScreenshotTest {
         compose.onNodeWithText("Szukaj").performClick()
         compose.onNode(hasSetTextAction()).performTextInput("awokado")
         waitText("Awokado", substring = true)
-        waitText("3,49")
+        waitText("3,49 zł", substring = true)
         // jedna karta z cenami wszystkich sieci, nie osobna karta w każdej sieci
         assertEquals(1, compose.onAllNodesWithText("Awokado", substring = true).fetchSemanticsNodes().size)
         shot("26_avocado_search_pl")
@@ -347,10 +359,27 @@ class ScreenshotTest {
         compose.onNode(hasSetTextAction()).performTextInput("pomarańcza")
         waitText("Pomarańcze")
         assertEquals(0, compose.onAllNodesWithText("Pomarańcza siatka", substring = true).fetchSemanticsNodes().size)
-        compose.onNodeWithText("Pomarańcze").performClick()
+        compose.onNodeWithText("Pomarańcze", useUnmergedTree = true).performClick()
         waitText("Ceny w sklepach")
         waitText("na kilogramie", substring = true)
         shot("28_oranges_product_pl")
+
+        // kaki na kg (Dino) i na sztuki (Aldi, Lidl, Carrefour) – dwie karty
+        compose.onNodeWithContentDescription("Wstecz").performClick()
+        compose.onNode(hasSetTextAction()).performTextClearance()
+        compose.onNode(hasSetTextAction()).performTextInput("kaki")
+        waitText("1 szt.")
+        assertEquals(2, compose.onAllNodesWithText("Kaki").fetchSemanticsNodes().size)
+        shot("29_kaki_search_pl")
+
+        // ser 500 g i 1 kg w Lidlu: cena za kg z opakowania 1 kg, a 500 g pod spodem
+        compose.onNode(hasSetTextAction()).performTextClearance()
+        compose.onNode(hasSetTextAction()).performTextInput("ser gouda")
+        waitText("Ser gouda w plastrach, XXL Pilos")
+        compose.onNodeWithText("Ser gouda w plastrach, XXL Pilos", useUnmergedTree = true).performClick()
+        waitText("W tej sieci także", substring = true)
+        assertEquals(0, compose.onAllNodesWithText("45,98", substring = true).fetchSemanticsNodes().size)
+        shot("30_cheese_product_pl")
     }
 
     @Test
@@ -365,14 +394,14 @@ class ScreenshotTest {
         waitNoText("…")
         shot("01_search_pl")
 
-        compose.onNodeWithText("Mleko 2%").performClick()
+        compose.onNodeWithText("Mleko 2%", useUnmergedTree = true).performClick()
         waitText("Ceny w sklepach")
         waitText("NAJTANIEJ")
         shot("02_product_pl")
 
         compose.onNodeWithContentDescription("Wstecz").performClick()
         compose.onNodeWithText("Koszyk").performClick()
-        waitText("Razem")
+        waitText("Razem", substring = true)
         shot("03_compare_pl")
 
         // promocje pobrane automatycznie – tylko te, które obowiązują dziś
@@ -430,7 +459,7 @@ class ScreenshotTest {
         compose.onNode(hasSetTextAction()).performTextInput("buraki")
         // oferta Lidla jest na karcie „Buraki” (ten sam towar na kg) – bez osobnej karty w wynikach
         waitText("Buraki")
-        compose.onNodeWithText("Buraki").performClick()
+        compose.onNodeWithText("Buraki", useUnmergedTree = true).performClick()
         waitText("Ceny w sklepach")
         waitText("cena regularna", substring = true)
         shot("17_regular_after_promo_pl")
@@ -441,7 +470,7 @@ class ScreenshotTest {
         compose.onNode(hasSetTextAction()).performTextInput("masło")
         waitText("Masło Extra Łaciate 200 g")
         waitNoText("…")
-        compose.onAllNodesWithText("Masło Extra Łaciate 200 g")[0].performClick()
+        compose.onAllNodesWithText("Masło Extra Łaciate 200 g", useUnmergedTree = true)[0].performClick()
         waitText("Ceny w sklepach")
         shot("07_product_photo_pl")
         compose.onNodeWithContentDescription("Zdjęcie produktu").performClick()
@@ -459,14 +488,14 @@ class ScreenshotTest {
         waitNoText("…")
         shot("11_search_ru")
 
-        compose.onNodeWithText("Mleko 2%").performClick()
+        compose.onNodeWithText("Mleko 2%", useUnmergedTree = true).performClick()
         waitText("Цены в магазинах")
         waitText("ДЕШЕВЛЕ ВСЕГО")
         shot("12_product_ru")
 
         compose.onNodeWithContentDescription("Назад").performClick()
         compose.onNodeWithText("Корзина").performClick()
-        waitText("Итого")
+        waitText("Итого", substring = true)
         shot("13_compare_ru")
 
         compose.onNodeWithText("Газетки").performClick()

@@ -15,6 +15,8 @@ data class StoreOffer(
     val count: Int,
     /** Cena za kg / litr po spełnieniu warunku promocji (gdy znamy gramaturę). */
     val perUnit: Double? = null,
+    /** Inne aktualne oferty tej sieci (inne opakowanie, inna gazetka) – pokazywane pod najlepszą. */
+    val others: List<PriceObservation> = emptyList(),
 )
 
 data class ProductOffers(
@@ -54,19 +56,65 @@ data class ProductOffers(
     }
 }
 
-data class BasketCell(val total: Double, val promoApplied: Boolean, val approximate: Boolean, val stale: Boolean)
+/**
+ * Koszt produktu z koszyka w jednej sieci.
+ * [total] – ile zapłacisz za [CompareItem.qty] sztuk; przy innym opakowaniu ([otherPack]) i bez zgody na zamianę
+ * to cena tych innych opakowań, która nie wchodzi do sumy ([counted] = false).
+ */
+data class BasketCell(
+    val total: Double,
+    val promoApplied: Boolean,
+    val approximate: Boolean,
+    val stale: Boolean,
+    /** Wchodzi do sumy sieci (nie: inne opakowanie bez zgody na zamianę, stara cena). */
+    val counted: Boolean = !stale,
+    /** Inne opakowanie w tej sieci (5 l zamiast 1,75 l) i jego prawdziwa cena. */
+    val otherPack: Pair<Double, String>? = null,
+    val packPrice: Double? = null,
+    /** Promocja działa od tylu sztuk (np. 2) – przy mniejszej ilości liczona jest cena regularna. */
+    val needQty: Int? = null,
+    /** Cena promocyjna za sztukę, gdy warunek [needQty] nie jest spełniony. */
+    val promoPrice: Double? = null,
+    /** Cena tylko z kartą lub aplikacją sieci. */
+    val loyalty: Boolean = false,
+    val validTo: LocalDate? = null,
+)
 
 data class BasketResult(
     /** klucz produktu → (sklep → koszt) */
     val cells: Map<String, Map<String, BasketCell>>,
-    val rowCheapest: Map<String, String?>,
+    /** klucz produktu → sieci z najniższą ceną (przy remisie kilka). */
+    val rowCheapest: Map<String, Set<String>>,
     val storeTotals: Map<String, Double>,
     val storeCovered: Map<String, Int>,
     val bestStoreId: String?,
     val splitTotal: Double,
     val splitCovered: Int,
     val itemCount: Int,
-)
+    /** Gdzie kupić który produkt, żeby wyszło najtaniej: klucz produktu → sieć. */
+    val splitPlan: Map<String, String> = emptyMap(),
+) {
+    /** Sieci w kolejności: najpierw z kompletem produktów, potem po sumie. */
+    val ranking: List<String>
+        get() = storeTotals.keys.filter { (storeCovered[it] ?: 0) > 0 }
+            .sortedWith(compareByDescending<String> { storeCovered[it] ?: 0 }.thenBy { storeTotals[it] ?: Double.MAX_VALUE })
+
+    /** Ile oszczędzasz, kupując w kilku sieciach zamiast w najlepszej jednej (gdy ta ma te same produkty). */
+    val splitSaving: Double?
+        get() {
+            val best = bestStoreId ?: return null
+            if ((storeCovered[best] ?: 0) < splitCovered) return null
+            return (storeTotals[best] ?: return null) - splitTotal
+        }
+
+    /** Ile sieci trzeba odwiedzić przy zakupach „każdy produkt tam, gdzie najtaniej”. */
+    val splitStores: Int get() = splitPlan.values.distinct().size
+
+    companion object {
+        /** Poniżej tej oszczędności nie opłaca się jechać do kilku sklepów. */
+        const val SPLIT_WORTH = 5.0
+    }
+}
 
 object OfferLogic {
 
@@ -91,11 +139,14 @@ object OfferLogic {
             val store = Stores.byId(id) ?: continue
             val list = active.filter { it.storeId == id }
             if (list.isEmpty()) continue
-            val best = list.sortedWith(
-                compareByDescending<PriceObservation> { it.validTo != null } // aktualna promocja z gazetki
-                    .thenByDescending { it.date ?: LocalDate.MIN }
-                    .thenBy { (if (unit != null) perUnit(it) else null) ?: it.price },
-            ).first()
+            // aktualne promocje z gazetek obowiązują naraz – wybieramy najtańszą (1,5 kg po 1,99 zł/kg, a nie
+            // późniejszą gazetkę po 2,99 zł/kg); ceny bez terminu – najnowszą
+            val sorted = list.sortedWith(
+                compareByDescending<PriceObservation> { it.validTo != null }
+                    .thenByDescending { if (it.validTo != null) LocalDate.MIN else it.date ?: LocalDate.MIN }
+                    .thenBy { (if (unit != null) perUnit(it) else null) ?: PromoMath.bestUnitPrice(it.price, it.promo) },
+            )
+            val best = sorted.first()
             val withRegular = if (best.promo.type == PromoType.MULTI_BUY && best.regularPrice == null) {
                 // cenę regularną bierzemy z ostatniej zwykłej obserwacji w tej sieci
                 val regular = list.filter { !it.promo.isPromo }.maxByOrNull { it.date ?: LocalDate.MIN }?.price
@@ -103,8 +154,11 @@ object OfferLogic {
             } else best
             val stale = maxAgeDays > 0 && best.validTo == null &&
                 (best.date?.let { ChronoUnit.DAYS.between(it, today) > maxAgeDays } ?: true)
+            val others = sorted.drop(1)
+                .filter { it.validTo != null && (it.price != best.price || it.amount != best.amount) }
+                .distinctBy { it.price to it.amount }
             byStore[id] = StoreOffer(
-                store, withRegular, PromoMath.bestUnitPrice(best.price, best.promo), stale, list.size, perUnit(best),
+                store, withRegular, PromoMath.bestUnitPrice(best.price, best.promo), stale, list.size, perUnit(best), others,
             )
         }
         val cheapest = byStore.values.filter { !it.stale }
@@ -112,6 +166,16 @@ object OfferLogic {
             .minByOrNull { it.second }?.first?.store?.id
         val history = observations.sortedByDescending { it.date ?: LocalDate.MIN }
         return ProductOffers(byStore, cheapest, history, upcoming, unit)
+    }
+
+    /**
+     * Cena za 1 sztukę bez warunków: promocja „od 2 szt.”, „1+1” albo „druga −50%” nie działa przy jednej
+     * sztuce – zamiast niej cena regularna (a gdy jej nie znamy – tej ceny nie porównujemy).
+     */
+    fun singleUnit(o: PriceObservation): PriceObservation? {
+        if (PromoMath.requiredQty(o.promo) <= 1 || o.promo.type == PromoType.NONE) return o
+        val regular = o.regularPrice?.takeIf { it > 0 } ?: return null
+        return o.copy(price = regular, regularPrice = null, promo = Promo(), skippedPromo = o)
     }
 
     /**
@@ -143,11 +207,21 @@ object OfferLogic {
         return out
     }
 
-    fun basket(items: List<CompareItem>, offers: Map<String, ProductOffers>, selected: List<String>): BasketResult {
+    /**
+     * Koszyk w każdej sieci. Inne opakowanie (5 l zamiast 1,75 l) nie wchodzi do sumy, chyba że [otherPacks]:
+     * wtedy liczymy koszt tej samej ilości (litrów, kg) po cenie tego opakowania – w przybliżeniu.
+     */
+    fun basket(
+        items: List<CompareItem>,
+        offers: Map<String, ProductOffers>,
+        selected: List<String>,
+        otherPacks: Boolean = false,
+    ): BasketResult {
         val cells = LinkedHashMap<String, Map<String, BasketCell>>()
-        val rowCheapest = LinkedHashMap<String, String?>()
+        val rowCheapest = LinkedHashMap<String, Set<String>>()
         val totals = selected.associateWith { 0.0 }.toMutableMap()
         val covered = selected.associateWith { 0 }.toMutableMap()
+        val plan = LinkedHashMap<String, String>()
         var split = 0.0
         var splitCovered = 0
         for (item in items) {
@@ -159,32 +233,51 @@ object OfferLogic {
             }
             for (id in selected) {
                 val offer = productOffers.byStore[id] ?: continue
-                val t = PromoMath.total(offer.obs.price, offer.obs.regularPrice, offer.obs.promo, item.qty)
-                // inne opakowanie w tej sieci (1,5 l zamiast 1,75 l) – koszt tej samej ilości, w przybliżeniu
-                val has = offer.obs.amount
-                val factor = if (want != null && has != null && has.second == want.second && has.first > 0 &&
+                val obs = offer.obs
+                val t = PromoMath.total(obs.price, obs.regularPrice, obs.promo, item.qty)
+                val need = PromoMath.requiredQty(obs.promo).takeIf { it > 1 && item.qty < it && obs.promo.type != PromoType.NONE }
+                val has = obs.amount
+                val other = want != null && has != null && has.second == want.second && has.first > 0 &&
                     abs(has.first - want.first) > 0.01 * want.first
-                ) want.first / has.first else 1.0
-                row[id] = BasketCell(t.total * factor, t.promoApplied, t.approximate || factor != 1.0, offer.stale)
+                row[id] = BasketCell(
+                    // inne opakowanie: koszt tej samej ilości (zamiana) albo prawdziwa cena tych opakowań (poza sumą)
+                    total = if (other && otherPacks) t.total * want!!.first / has!!.first else t.total,
+                    promoApplied = t.promoApplied,
+                    approximate = t.approximate || other && otherPacks,
+                    stale = offer.stale,
+                    counted = !offer.stale && (!other || otherPacks),
+                    otherPack = has.takeIf { other },
+                    packPrice = obs.price.takeIf { other },
+                    needQty = need,
+                    promoPrice = obs.price.takeIf { need != null },
+                    loyalty = obs.promo.loyalty && t.promoApplied,
+                    validTo = obs.validTo,
+                )
             }
             cells[key] = row
-            val best = row.filter { !it.value.stale }.minByOrNull { it.value.total }
-            rowCheapest[key] = best?.key
-            if (best != null) {
-                split += best.value.total
+            val counted = row.filter { it.value.counted }
+            val min = counted.values.minOfOrNull { it.total }
+            val cheapest = if (min == null) emptySet() else counted.filter { it.value.total <= min + 0.005 }.keys
+            rowCheapest[key] = cheapest
+            if (min != null) {
+                split += min
                 splitCovered++
+                plan[key] = cheapest.first()
             }
-            row.forEach { (id, cell) ->
-                if (!cell.stale) {
-                    totals[id] = (totals[id] ?: 0.0) + cell.total
-                    covered[id] = (covered[id] ?: 0) + 1
-                }
+            counted.forEach { (id, cell) ->
+                totals[id] = (totals[id] ?: 0.0) + cell.total
+                covered[id] = (covered[id] ?: 0) + 1
             }
+        }
+        // przy remisie w kilku sieciach – ta, w której i tak kupujemy więcej
+        val visits = plan.values.groupingBy { it }.eachCount()
+        plan.keys.toList().forEach { key ->
+            plan[key] = rowCheapest.getValue(key).maxByOrNull { visits[it] ?: 0 } ?: plan.getValue(key)
         }
         val bestStore = selected
             .filter { (covered[it] ?: 0) > 0 }
             .sortedWith(compareByDescending<String> { covered[it] ?: 0 }.thenBy { totals[it] ?: Double.MAX_VALUE })
             .firstOrNull()
-        return BasketResult(cells, rowCheapest, totals, covered, bestStore, split, splitCovered, items.size)
+        return BasketResult(cells, rowCheapest, totals, covered, bestStore, split, splitCovered, items.size, plan)
     }
 }

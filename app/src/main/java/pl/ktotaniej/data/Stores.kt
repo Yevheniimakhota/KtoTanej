@@ -34,7 +34,7 @@ object Stores {
         Store("frisco", "Frisco", 0xFF6A9A1F, listOf("frisco"), listOf("frisco.pl")),
     )
 
-    val defaultSelected = listOf("biedronka", "lidl", "kaufland", "auchan", "carrefour", "dino", "stokrotka")
+    val defaultSelected = listOf("biedronka", "lidl", "kaufland", "auchan", "carrefour", "dino", "aldi", "stokrotka")
 
     private val byId = all.associateBy { it.id }
     private val patterns: List<Pair<Store, List<Regex>>> = all.map { s ->

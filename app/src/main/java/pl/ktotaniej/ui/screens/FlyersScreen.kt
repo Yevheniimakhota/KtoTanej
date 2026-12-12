@@ -86,6 +86,7 @@ import pl.ktotaniej.ui.components.ProductImage
 import pl.ktotaniej.ui.components.SectionTitle
 import pl.ktotaniej.ui.components.StoreBadge
 import pl.ktotaniej.ui.components.effectiveText
+import pl.ktotaniej.ui.components.noteConditions
 import pl.ktotaniej.ui.components.promoText
 import pl.ktotaniej.ui.components.sourceText
 import pl.ktotaniej.ui.components.validityText
@@ -98,6 +99,9 @@ import java.time.format.DateTimeFormatter
 import kotlin.math.roundToInt
 
 private enum class FlyerTab { TODAY, SOON, FLYERS, MINE }
+
+/** Kolejność promocji „Dziś”: kategoriami, największa obniżka, kończące się najpierw, najtańsze. */
+private enum class OfferSort { CATEGORY, DISCOUNT, ENDING, PRICE }
 
 /** Kolejność kategorii jak na stronie sklepu; bez kategorii – na końcu. */
 private val categoryOrder = LidlParser.FOOD_CATEGORIES + listOf("dania-gotowe", "chemia-i-kosmetyki", "dla-zwierzat")
@@ -139,6 +143,9 @@ fun FlyersScreen(
     var tab by rememberSaveable { mutableStateOf(FlyerTab.TODAY) }
     var onlyCurrent by rememberSaveable { mutableStateOf(true) }
     var storeFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var sort by rememberSaveable { mutableStateOf(OfferSort.CATEGORY) }
+    var categoryFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var statusOpen by rememberSaveable { mutableStateOf(false) }
     val deletedText = stringResource(R.string.deleted)
     val undoText = stringResource(R.string.undo)
     val refreshedText = stringResource(R.string.web_refreshed)
@@ -147,7 +154,15 @@ fun FlyersScreen(
     val allSoon = remember(web, today) {
         web.all.filter { it.isUpcoming(today) }.sortedWith(compareBy<WebOffer> { it.validFrom }.thenBy { categoryIndex(it) }.thenBy { it.name })
     }
-    val todayOffers = remember(allToday, storeFilter) { allToday.filter { storeFilter == null || it.storeId == storeFilter } }
+    val todayOffers = remember(allToday, storeFilter, sort, categoryFilter) {
+        val list = allToday.filter { (storeFilter == null || it.storeId == storeFilter) && (categoryFilter == null || it.category == categoryFilter) }
+        when (sort) {
+            OfferSort.CATEGORY -> list
+            OfferSort.DISCOUNT -> list.sortedWith(compareByDescending<WebOffer> { discountPercent(it) ?: -1 }.thenBy { it.name })
+            OfferSort.ENDING -> list.sortedWith(compareBy<WebOffer> { it.validToDate() ?: LocalDate.MAX }.thenBy { categoryIndex(it) }.thenBy { it.name })
+            OfferSort.PRICE -> list.sortedWith(compareBy<WebOffer> { it.price }.thenBy { it.name })
+        }
+    }
     val soonOffers = remember(allSoon, storeFilter) { allSoon.filter { storeFilter == null || it.storeId == storeFilter } }
     val storeFlyers = remember(web, today) { BiedronkaFlyers.relevant(web.flyers, today) }
     val mine = data.userPrices
@@ -220,8 +235,62 @@ fun FlyersScreen(
                     if (counts.size > 1 || storeFilter != null) {
                         item(key = "stores") { StoreFilterRow(counts, all.size, storeFilter) { storeFilter = it } }
                     }
-                    repo.webStoreIds.filter { storeFilter == null || it == storeFilter }.forEach { id ->
-                        item(key = "status-$id") { FeedStatus(id, web.feeds[id], refreshing) }
+                    // jedna linia „Zaktualizowano 12.12 20:24”, szczegóły sieci po naciśnięciu
+                    item(key = "status") {
+                        FeedSummary(
+                            ids = repo.webStoreIds.filter { storeFilter == null || it == storeFilter },
+                            feeds = web.feeds,
+                            todayCounts = allToday.groupingBy { it.storeId }.eachCount(),
+                            soonCounts = allSoon.groupingBy { it.storeId }.eachCount(),
+                            refreshing = refreshing,
+                            open = statusOpen,
+                            onToggle = { statusOpen = !statusOpen },
+                        )
+                    }
+                    if (tab == FlyerTab.TODAY) {
+                        item(key = "sort") {
+                            Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                OfferSort.entries.forEach { option ->
+                                    FilterChip(
+                                        selected = sort == option,
+                                        onClick = { sort = option },
+                                        label = {
+                                            Text(
+                                                stringResource(
+                                                    when (option) {
+                                                        OfferSort.CATEGORY -> R.string.sort_category
+                                                        OfferSort.DISCOUNT -> R.string.sort_discount
+                                                        OfferSort.ENDING -> R.string.sort_ending
+                                                        OfferSort.PRICE -> R.string.sort_price
+                                                    },
+                                                ),
+                                            )
+                                        },
+                                    )
+                                }
+                            }
+                        }
+                        val categories = allToday.filter { storeFilter == null || it.storeId == storeFilter }
+                            .groupingBy { it.category }.eachCount()
+                        if (categories.size > 1) {
+                            item(key = "categories") {
+                                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    FilterChip(
+                                        selected = categoryFilter == null,
+                                        onClick = { categoryFilter = null },
+                                        label = { Text(stringResource(R.string.filter_all_categories)) },
+                                    )
+                                    categories.entries.sortedBy { categoryOrder.indexOf(it.key).let { i -> if (i < 0) categoryOrder.size else i } }
+                                        .forEach { (cat, n) ->
+                                            FilterChip(
+                                                selected = categoryFilter == cat && cat != null,
+                                                onClick = { categoryFilter = if (categoryFilter == cat) null else cat },
+                                                label = { Text(categoryName(cat) + " ($n)") },
+                                            )
+                                        }
+                                }
+                            }
+                        }
                     }
                     if (list.isEmpty() && !refreshing) {
                         item {
@@ -232,7 +301,7 @@ fun FlyersScreen(
                             )
                         }
                     }
-                    if (tab == FlyerTab.TODAY) {
+                    if (tab == FlyerTab.TODAY && sort == OfferSort.CATEGORY) {
                         var lastCategory: String? = "\u0000"
                         list.forEach { o ->
                             if (o.category != lastCategory) {
@@ -246,7 +315,7 @@ fun FlyersScreen(
                     } else {
                         items(list, key = { it.id }) { o -> WebOfferRow(o, web, today, onOpen = { onOpen(o.productKey) }, onOpenFlyer = onOpenFlyer) }
                     }
-                    item { InfoCard(stringResource(R.string.web_info), Modifier.padding(top = 8.dp)) }
+                    item { InfoCard(stringResource(R.string.web_info) + "\n\n" + stringResource(R.string.price_disclaimer), Modifier.padding(top = 8.dp)) }
                 }
                 FlyerTab.FLYERS -> {
                     item { InfoCard(stringResource(R.string.flyers_browse_info)) }
@@ -376,9 +445,11 @@ private fun discountPercent(o: WebOffer): Int? {
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
 
 @Composable
-private fun FeedStatus(storeId: String, feed: StoreFeed?, refreshing: Boolean) {
+private fun FeedStatus(storeId: String, feed: StoreFeed?, refreshing: Boolean, compact: Boolean = false) {
     val store = Stores.byId(storeId) ?: return
     val today = LocalToday.current
+    // w szczegółach pod liczbą promocji – tylko błąd (czas pobrania jest w linii „Zaktualizowano”)
+    if (compact && feed?.error == null) return
     val text = when {
         feed == null || feed.fetchedAt <= 0 && feed.error == null ->
             if (refreshing) stringResource(R.string.web_loading) else null
@@ -399,6 +470,63 @@ private fun FeedStatus(storeId: String, feed: StoreFeed?, refreshing: Boolean) {
             style = MaterialTheme.typography.labelMedium,
             color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
         )
+    }
+}
+
+/**
+ * Stan pobrania promocji w jednej linii („Zaktualizowano 12.12 20:24”, błędy na czerwono), a po naciśnięciu –
+ * każda sieć z liczbą promocji na dziś i wkrótce (te same liczby co na przyciskach sieci).
+ */
+@Composable
+private fun FeedSummary(
+    ids: List<String>,
+    feeds: Map<String, StoreFeed>,
+    todayCounts: Map<String, Int>,
+    soonCounts: Map<String, Int>,
+    refreshing: Boolean,
+    open: Boolean,
+    onToggle: () -> Unit,
+) {
+    val today = LocalToday.current
+    val shown = ids.mapNotNull { id -> Stores.byId(id)?.let { it to feeds[id] } }
+    val latest = shown.mapNotNull { it.second?.fetchedAt?.takeIf { t -> t > 0 } }.maxOrNull()
+    val errors = shown.filter { it.second?.error != null }
+    val whenText = latest?.let {
+        val at = Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
+        Fmt.date(at.toLocalDate(), today) + " " + at.format(timeFormat)
+    }
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onToggle).padding(vertical = 2.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                when {
+                    whenText != null -> stringResource(R.string.web_updated, whenText)
+                    refreshing -> stringResource(R.string.web_loading)
+                    else -> ""
+                } + if (errors.isNotEmpty()) " · " + errors.joinToString(", ") { it.first.name } + " ⚠" else "",
+                style = MaterialTheme.typography.labelMedium,
+                color = if (errors.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                stringResource(R.string.web_details) + if (open) " ▴" else " ▾",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        if (open) {
+            shown.forEach { (store, _) ->
+                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    StoreBadge(store, small = true)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        stringResource(R.string.web_status_store, store.name, todayCounts[store.id] ?: 0, soonCounts[store.id] ?: 0),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                FeedStatus(store.id, feeds[store.id], refreshing, compact = true)
+            }
+        }
     }
 }
 
@@ -461,7 +589,7 @@ private fun WebOfferRow(
                     if (store != null) StoreBadge(store, small = true)
                     validityText(o.validFromDate(), o.validToDate(), today)?.let {
                         Spacer(Modifier.width(6.dp))
-                        val urgent = o.validToDate() == today
+                        val urgent = o.validToDate()?.let { !it.isAfter(today.plusDays(1)) } == true
                         Text(
                             it,
                             style = MaterialTheme.typography.labelSmall,
@@ -477,7 +605,7 @@ private fun WebOfferRow(
                 promoText(o.promo)?.let {
                     Text(it, color = colors.promoFg, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
                 }
-                o.note?.let {
+                noteConditions(o.note)?.let {
                     Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
                 if (flyer != null) {
