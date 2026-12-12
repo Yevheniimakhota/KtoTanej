@@ -44,6 +44,7 @@
     <string name="savings_per_kg">Kupując w %1$s oszczędzasz do %2$s na kilogramie</string>
     <string name="compare_per_l">Opakowania w sklepach są różne – porównujemy cenę za litr.</string>
     <string name="compare_per_kg">Opakowania w sklepach są różne – porównujemy cenę za kilogram.</string>
+    <string name="compare_per_szt">Liczba sztuk w ofertach jest różna – porównujemy cenę za sztukę.</string>
     <string name="observations">%1$d cen</string>
     <string name="refresh">Odśwież</string>
 

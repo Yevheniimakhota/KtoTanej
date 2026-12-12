@@ -1,10 +1,11 @@
 """Zdjęcia produktów z Open Food Facts dla ofert z gazetek (bez kodu EAN).
 
 Gazetka podaje tylko nazwę („Twaróg sernikowy Président, 1 kg”), więc szukamy produktu po nazwie
-w wyszukiwarce Open Food Facts (search.openfoodfacts.org) – najpierw wśród produktów sprzedawanych
-w Polsce, potem wszędzie. Zdjęcie bierzemy tylko wtedy, gdy zgadza się marka (albo wszystkie słowa
-nazwy), żeby przy maśle jednej firmy nie pokazać masła innej. Wyniki (także „nie znaleziono”)
-zapamiętujemy w cache.json, więc każdą nazwę sprawdzamy raz na kilka tygodni.
+w bazie produktów Open Prices (kopia Open Food Facts, z tego samego korzysta aplikacja): rodzaj produktu
+w nazwie i marka („majonez” + „Winiary”). Wyszukiwarka search.openfoodfacts.org prawie nic nie znajdowała.
+Zdjęcie bierzemy tylko wtedy, gdy zgadza się marka (albo wszystkie słowa nazwy), żeby przy maśle jednej
+firmy nie pokazać masła innej. Wyniki (także „nie znaleziono”) zapamiętujemy w cache.json, więc każdą
+nazwę sprawdzamy raz na kilka tygodni.
 """
 import json
 import re
@@ -13,12 +14,13 @@ import unicodedata
 import urllib.parse
 import urllib.request
 
-SEARCH = "https://search.openfoodfacts.org/search"
+PRODUCTS = "https://prices.openfoodfacts.org/api/v1/products"
 UA = "KtoTaniej-feed/1.0 (github.com/Yevheniimakhota/KtoTanej)"
 RETRY_MISS_DAYS = 7
-MATCH_VERSION = 3  # zmiana zasad dopasowania = nowe wyszukiwanie dla zapamiętanych nazw
+MATCH_VERSION = 4  # zmiana zasad dopasowania = nowe wyszukiwanie dla zapamiętanych nazw
+# słowa po fold() (bez polskich znaków)
 STOP = {"z", "ze", "w", "we", "i", "na", "do", "od", "dla", "bez", "o", "lub", "a", "la", "x", "g", "kg", "ml", "l",
-        "szt", "op", "opak", "oraz", "po", "mix", "różne", "rodzaje", "wybrane"}
+        "szt", "op", "opak", "oraz", "po", "mix", "rozne", "rodzaje", "rodzaj", "rodz", "wybrane", "xxl", "xl", "pak"}
 
 
 def fold(s):
@@ -56,10 +58,11 @@ def pick(name, hits):
         have = named | brands
         score = len(want & have) / len(want)
         brand_ok = bool(brands & want)
-        # pewne dopasowanie: wszystkie słowa nazwy albo marka i co najmniej połowa słów, w tym choć jedno słowo
-        # spoza marki („Ogórki Well Done” to nie łosoś tej samej marki); jedno słowo („Kasia”) to za mało
+        # pewne dopasowanie: marka i co najmniej połowa słów, w tym choć jedno słowo spoza marki („Ogórki Well
+        # Done” to nie łosoś tej samej marki); jedno słowo („Kasia”) to za mało. Bez marki („Ciasto francuskie”)
+        # zdjęcie pokazywałoby produkt jakiejś innej firmy – nie bierzemy.
         product_ok = bool((want - brands) & named)
-        if len(want) < 2 or not (score == 1.0 or (brand_ok and product_ok and score >= 0.5)):
+        if len(want) < 2 or not (brand_ok and product_ok and score >= 0.5):
             continue
         rank = (score, brand_ok)
         if best is None or rank > best[0]:
@@ -67,42 +70,56 @@ def pick(name, hits):
     return best[1] if best else None
 
 
-def plan(ws):
-    """Zapytania od najdokładniejszego: wyszukiwarka wymaga wszystkich słów, a w bazie nazwy bywają krótsze
-    („Actimel” zamiast „Napój Actimel”), więc próbujemy też samą markę (ostatnie słowa) z pierwszym słowem."""
-    out = [(" ".join(ws), True), (" ".join(ws), False)]
-    if len(ws) >= 3:
-        out += [(f"{ws[0]} {ws[-1]}", True), (" ".join(ws[-2:]), False)]
-    if len(ws) >= 2:
-        out += [(ws[-1], True)]
-    seen, res = set(), []
-    for q in out:
-        if q not in seen:
-            seen.add(q)
-            res.append(q)
-    return res
+def brands_in(name):
+    """Słowa, które mogą być marką: pisane wielką literą (nie pierwsze), albo pierwsze wersalikami („LAY'S”)."""
+    tokens = [t for t in re.findall(r"[^\W_]+", name or "") if not t.isdigit() and len(t) >= 2 and fold(t) not in STOP]
+    out = []
+    for i, t in enumerate(tokens):
+        if (i > 0 and t[0].isupper()) or (i == 0 and len(t) >= 3 and t.isupper() and len(tokens) > 1):
+            out.append(i)
+    return tokens, out
+
+
+def plan(name):
+    """Zapytania (rodzaj produktu, marka): „Majonez dekoracyjny Winiary” → („majonez”, „winiary”). Marka jest
+    zwykle na końcu nazwy, więc zaczynamy od ostatniego słowa pisanego wielką literą; gdy marka jest pierwsza
+    („LAY'S Chipsy solone”), rodzaj to drugie słowo. Bez słowa, które może być marką – nie szukamy."""
+    tokens, brands = brands_in(name)
+    out = []
+    for i in reversed(brands):
+        kind = tokens[1] if i == 0 else tokens[0]
+        q = (kind.lower(), tokens[i].lower())
+        if q not in out and q[0] != q[1]:
+            out.append(q)
+    return out[:2]
 
 
 class PhotoFinder:
     """Szuka zdjęć z limitem zapytań na jedno uruchomienie; [cache] – {klucz: {url, at}}."""
 
-    def __init__(self, cache=None, budget=400, pause=0.4, search=None, now=None):
-        self.cache = dict(cache or {})
+    def __init__(self, cache=None, budget=400, pause=0.4, search=None, now=None, deadline=None):
+        # wpisy z dawnych zasad dopasowania i tak szukamy od nowa – nie trzymamy ich w cache.json
+        self.cache = {k: v for k, v in (cache or {}).items() if isinstance(v, dict) and v.get("v") == MATCH_VERSION}
         self.budget = budget
         self.pause = pause
         self.requests = 0
         self._search = search or self._http_search
         self.now = now or time.time
+        self.deadline = deadline  # time.time(), po którym nie pytamy już wyszukiwarki (reszta – następnym razem)
 
-    def _http_search(self, q, poland):
-        params = {"q": f'{q} countries:"en:poland"' if poland else q, "page_size": 10,
-                  "fields": "code,product_name,product_name_pl,brands,image_front_url,image_front_small_url"}
-        req = urllib.request.Request(SEARCH + "?" + urllib.parse.urlencode(params), headers={"User-Agent": UA})
+    def _http_search(self, name_like, brand_like):
+        params = {"product_name__like": name_like, "size": 30, "order_by": "-unique_scans_n"}
+        if brand_like:
+            params["brands__like"] = brand_like
+        req = urllib.request.Request(PRODUCTS + "?" + urllib.parse.urlencode(params), headers={"User-Agent": UA})
         with urllib.request.urlopen(req, timeout=20) as r:
-            return json.load(r).get("hits") or []
+            items = json.load(r).get("items") or []
+        # w formacie, którego oczekuje pick(): marki jako lista, zdjęcie przodu opakowania
+        return [{"product_name": i.get("product_name") or "", "brands": (i.get("brands") or "").split(","),
+                 "image_front_url": i.get("image_url")} for i in items]
 
     def _query(self, q, poland):
-        if self.requests >= self.budget:
+        if self.requests >= self.budget or (self.deadline and time.time() > self.deadline):
             raise TimeoutError("limit zapytań")
         if self.requests and self.pause:
             time.sleep(self.pause)
@@ -118,7 +135,7 @@ class PhotoFinder:
         if hit is not None and hit.get("v") == MATCH_VERSION:
             if hit.get("url") or self.now() - hit.get("at", 0) < RETRY_MISS_DAYS * 86400:
                 return hit.get("url") or None
-        queries = plan(words(name))
+        queries = plan(name)
         try:
             url = None
             for q, poland in queries:
@@ -131,3 +148,33 @@ class PhotoFinder:
             return None
         self.cache[k] = {"url": url or "", "at": int(self.now()), "v": MATCH_VERSION}
         return url
+
+
+def add_missing(offers, photos):
+    """Zdjęcia z Open Food Facts dla ofert bez zdjęcia (gazetki w PDF ich nie mają) – we wszystkich sieciach.
+
+    To samo zdjęcie dla produktów o różnych słowach nazwy to niepewne dopasowanie – wtedy go nie dajemy.
+    Ten sam produkt w kilku sieciach („Margaryna Kasia” i „Margaryna Kasia, 250 g”) ma te same słowa.
+    Zwraca liczbę ofert, którym dodaliśmy zdjęcie.
+    """
+    if not photos:
+        return 0
+    found = {}
+    for o in offers:
+        if o.get("imageUrl"):
+            continue
+        url = photos.find(o["name"])
+        if url:
+            found[id(o)] = url
+    owners = {}
+    for o in offers:
+        url = found.get(id(o))
+        if url:
+            owners.setdefault(url, set()).add(frozenset(fold(w) for w in words(o["name"])))
+    added = 0
+    for o in offers:
+        url = found.get(id(o))
+        if url and len(owners[url]) == 1:
+            o["imageUrl"] = url
+            added += 1
+    return added

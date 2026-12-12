@@ -40,9 +40,9 @@ class Repository(
     suspend fun product(key: String): Product? {
         productCache[key]?.takeIf { it.name.isNotBlank() }?.let { return it }
         val result = when {
-            key.startsWith(ProduceItem.KEY_PREFIX) -> Produce.byKey(key)?.toProduct()
+            key.startsWith(ProduceItem.KEY_PREFIX) -> produceProduct(key)
             key.startsWith(Product.CUSTOM_PREFIX) -> localProduct(key)
-            key.startsWith(WebOffer.KEY_PREFIX) -> web.value.offer(key)?.toProduct() ?: localProduct(key)
+            key.startsWith(WebOffer.KEY_PREFIX) -> web.value.offer(key)?.let(web.value::product) ?: localProduct(key)
             else -> try {
                 val remote = api.product(key)
                 if (remote == null || remote.name.isBlank()) {
@@ -68,6 +68,10 @@ class Repository(
         withLocalName?.let { productCache[key] = it }
         return withLocalName
     }
+
+    /** Karta owocu lub warzywa – ze zdjęciem z ofert sieci, jeśli któraś je ma. */
+    private fun produceProduct(key: String, w: WebOffers = web.value): Product? =
+        Produce.byKey(key)?.toProduct()?.let { p -> w.imageFor(key)?.let { p.copy(imageUrl = it) } ?: p }
 
     private fun mergeProducts(a: Product?, b: Product?): Product? = when {
         a == null -> b
@@ -103,18 +107,22 @@ class Repository(
             if (page > 1) return SearchResult(emptyList(), false)
             val d = data.value
             val w = web.value
-            val hits = (Produce.search(q).map { it.toProduct() } + searchLocal(q))
+            val hits = (Produce.search(q).mapNotNull { produceProduct(it.key, w) } + searchLocal(q))
                 .distinctBy { it.key }
                 .filter { p -> localObservations(p.key, d, w).isNotEmpty() }
+                // „Pomarańcza siatka 1kg” z Dino jest na karcie „Pomarańcze” – nie pokazujemy jej drugi raz
+                .distinctBy { w.groupOf(it.key) ?: it.key }
             hits.forEach { if (it.name.isNotBlank()) productCache.putIfAbsent(it.key, it) }
             return SearchResult(hits, false)
         }
         val remote = searchRemote(q, page)
         if (page > 1) return SearchResult(remote.products, remote.page < remote.pages)
         val localHits = searchLocal(q)
-        val produce = Produce.search(q).map { it.toProduct() }
+        val w = web.value
+        val produce = Produce.search(q).mapNotNull { produceProduct(it.key, w) }
         val seen = HashSet<String>()
-        val merged = (produce + localHits + remote.products).filter { seen.add(it.key) }
+        val merged = (produce + localHits + remote.products)
+            .filter { seen.add(it.key) && w.groupOf(it.key)?.let { g -> seen.add("group:$g") } != false }
         merged.forEach { if (it.name.isNotBlank()) productCache.putIfAbsent(it.key, it) }
         return SearchResult(merged, remote.page < remote.pages)
     }
@@ -150,9 +158,11 @@ class Repository(
         val d = data.value
         val today = LocalDate.now()
         // z pobranych promocji te, które obowiązują, zaczną się albo mają znaną cenę regularną
-        val webProducts = web.value.all.filter { !it.isEnded(today) || it.regularPrice != null }.map { it.toProduct() }
-        val candidates = d.userPrices.map { it.toProduct() } + webProducts + d.compare.map { it.product } + d.recent
         val w = web.value
+        val webProducts = w.all.filter { !it.isEnded(today) || it.regularPrice != null }
+            .sortedByDescending { it.isCurrent(today) } // ta sama oferta z dwóch gazetek – karta aktualnej
+            .map { w.product(it) }
+        val candidates = d.userPrices.map { it.toProduct() } + webProducts + d.compare.map { it.product } + d.recent
         return candidates.filter { p ->
             val text = (p.name + " " + (p.brand ?: "")).normalized()
             words.all { text.contains(it) }
@@ -183,19 +193,24 @@ class Repository(
      */
     fun localObservations(key: String, d: AppData = data.value, w: WebOffers = web.value): List<PriceObservation> {
         val own = d.userPrices.filter { it.productKey == key }.map { it.toObservation() } +
-            w.forKey(key).map { it.toObservation(key, w.fetchedDate(it.storeId)) }
-        val amount = own.firstNotNullOfOrNull { it.amount } ?: productCache[key]?.baseAmount ?: return own
+            w.forKey(key).map { it.toObservation(key, w.fetchedDate(it.storeId), w.amountOf(it)) }
+        val amount = own.firstNotNullOfOrNull { it.amount } ?: productCache[key]?.baseAmount
+            ?: (1.0 to "kg").takeIf { key.startsWith(ProduceItem.KEY_PREFIX) }
         val baseName = w.forKey(key).firstOrNull()?.name ?: productCache[key]?.name
             ?: d.userPrices.firstOrNull { it.productKey == key }?.productName
-        val related = w.related(key).filter { it.amount?.second == amount.second }
+        // owoce i warzywa: nazwa oferty jest pod ceną, a odmiana – w grupie, więc różnic nie wypisujemy
+        val produce = w.isProduce(key)
+        val related = w.related(key).filter { it.amount?.second == amount?.second }
             .map { o ->
-                val a = o.amount
-                o.toObservation(key, w.fetchedDate(o.storeId)).copy(
-                    variant = baseName?.let { SameProduct.variant(it, o.name) },
-                    otherPack = o.packaging?.takeIf { !o.perKg && a != null && abs(a.first - amount.first) > 0.01 * amount.first },
+                val a = w.amountOf(o)
+                o.toObservation(key, w.fetchedDate(o.storeId), a).copy(
+                    variant = baseName?.takeIf { !produce }?.let { SameProduct.variant(it, o.name) },
+                    otherPack = o.packaging?.takeIf {
+                        !o.perKg && a != null && amount != null && abs(a.first - amount.first) > 0.01 * amount.first
+                    },
                 )
             }
-        return own.map { if (it.amount == null && !it.perKg) it.copy(amount = amount) else it } + related
+        return own.map { if (amount != null && it.amount == null && !it.perKg) it.copy(amount = amount) else it } + related
     }
 
     fun offers(

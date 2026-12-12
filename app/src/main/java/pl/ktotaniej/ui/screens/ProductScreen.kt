@@ -236,7 +236,7 @@ fun ProductScreen(
                     val colors = LocalPriceColors.current
                     Text(
                         stringResource(
-                            when (offers.unit) {
+                            when (offers.basis) {
                                 "l" -> R.string.savings_per_l
                                 "kg" -> R.string.savings_per_kg
                                 else -> R.string.savings
@@ -255,7 +255,13 @@ fun ProductScreen(
             offers.unit?.let { unit ->
                 item {
                     Text(
-                        stringResource(if (unit == "l") R.string.compare_per_l else R.string.compare_per_kg),
+                        stringResource(
+                            when (unit) {
+                                "l" -> R.string.compare_per_l
+                                "szt" -> R.string.compare_per_szt
+                                else -> R.string.compare_per_kg
+                            },
+                        ),
                         fontSize = 13.sp,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

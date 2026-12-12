@@ -92,6 +92,13 @@ class DinoTest(unittest.TestCase):
 
     def test_midnight_end_is_previous_day(self):
         self.assertEqual(dino._day("2026-12-16 00:00:00", end=True), "2026-12-15")
+
+    def test_sold_by_kg_name(self):
+        self.assertTrue(dino.sold_by_kg("Pomarańcza kg"))
+        self.assertTrue(dino.sold_by_kg("Ser Włoszczowski OSM Włoszczowa kg"))
+        self.assertFalse(dino.sold_by_kg("Jabłko 1 kg"))
+        self.assertFalse(dino.sold_by_kg("Cebula 1kg szt"))
+        self.assertFalse(dino.sold_by_kg("Ziemniaki jadalne 4kg"))
         self.assertEqual(dino._day("2026-12-15 22:30:00", end=True), "2026-12-15")
 
 

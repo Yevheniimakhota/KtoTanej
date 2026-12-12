@@ -14,6 +14,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -77,7 +78,15 @@ private fun hasGlyph(text: String): Boolean = glyphCache.getOrPut(text) { runCat
 /** Obrazek zastępczy: emoji owocu/warzywa albo ikona. */
 @Composable
 fun ProductPlaceholder(product: Product, size: Dp, modifier: Modifier = Modifier) {
-    val emoji = if (product.isCategory) Produce.byKey(product.key)?.emoji?.takeIf(::hasGlyph) else null
+    // oferta sieci z owocem lub warzywem („Awokado zielone”) – emoji tego owocu, jak na karcie „Awokado”
+    val item = remember(product.key, product.name) {
+        when {
+            product.isCategory -> Produce.byKey(product.key)
+            product.isWebOffer -> Produce.classify(product.name)?.item
+            else -> null
+        }
+    }
+    val emoji = item?.emoji?.takeIf(::hasGlyph)
     Box(
         modifier.size(size).clip(RoundedCornerShape(10.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh),
         contentAlignment = Alignment.Center,
@@ -167,7 +176,7 @@ fun unitPriceText(obs: PriceObservation, offer: StoreOffer): String? {
     val (amount, unit) = obs.amount ?: return null
     val v = offer.perUnit ?: return null
     if (obs.perKg || amount == 1.0) return null
-    return "${Fmt.price(v)}/$unit"
+    return "${Fmt.price(v)}/${Fmt.unit(unit)}"
 }
 
 /** Cena za kg / l z gramatury produktu, np. „24,95 zł/kg”. */

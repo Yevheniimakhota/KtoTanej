@@ -42,6 +42,7 @@
     <string name="savings_per_kg">В %1$s экономия до %2$s на килограмме</string>
     <string name="compare_per_l">Объём упаковок в магазинах разный — сравниваем цену за литр.</string>
     <string name="compare_per_kg">Вес упаковок в магазинах разный — сравниваем цену за килограмм.</string>
+    <string name="compare_per_szt">Количество штук в предложениях разное — сравниваем цену за штуку.</string>
     <string name="observations">%1$d цен</string>
     <string name="refresh">Обновить</string>
 

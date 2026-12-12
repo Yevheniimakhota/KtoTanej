@@ -80,9 +80,16 @@ class FeedOfferProvider(override val storeId: String, private val feed: OfferFee
         return store.offers.map(::withProduce)
     }
 
-    /** Owoce i warzywa na wagę łączymy z ogólną kartą („Jabłka”), tak jak oferty Lidla. */
-    private fun withProduce(o: WebOffer): WebOffer =
-        if (o.perKg && o.produceKey == null) Produce.matchTitle(o.name)?.let { o.copy(produceKey = it.key) } ?: o else o
+    companion object {
+        /**
+         * Owoce i warzywa na wagę łączymy z ogólną kartą („Jabłka”), tak jak oferty Lidla. „Pomarańcza kg”
+         * (Dino) to cena za kilogram, choć plik tego nie zaznacza.
+         */
+        internal fun withProduce(offer: WebOffer): WebOffer {
+            val o = if (!offer.perKg && offer.packaging == null && WebOffer.soldByKg(offer.name)) offer.copy(perKg = true) else offer
+            return if (o.perKg && o.produceKey == null) Produce.matchTitle(o.name)?.let { o.copy(produceKey = it.key) } ?: o else o
+        }
+    }
 }
 
 /**

@@ -23,7 +23,7 @@ data class ProductOffers(
     val history: List<PriceObservation>,
     /** Promocje, które dopiero się zaczną – pokazywane osobno, nie liczone w porównaniu. */
     val upcoming: List<PriceObservation> = emptyList(),
-    /** „l” albo „kg”: opakowania w sieciach są różne, więc porównujemy cenę za litr / kg. */
+    /** „l”, „kg” albo „szt”: opakowania w sieciach są różne, więc porównujemy cenę za litr / kg / sztukę. */
     val unit: String? = null,
 ) {
     val cheapest: StoreOffer? get() = cheapestStoreId?.let { byStore[it] }
@@ -33,6 +33,14 @@ data class ProductOffers(
 
     /** Najwyższa aktualna cena – do policzenia oszczędności. */
     val maxFresh: Double? get() = byStore.values.filter { !it.stale }.mapNotNull { value(it) }.maxOrNull()
+
+    /**
+     * Za co liczona jest oszczędność: „kg” / „l”, gdy porównujemy cenę za kg / litr (różne opakowania albo
+     * wszędzie cena za 1 kg / 1 l, np. pomarańcze na wagę), inaczej – za sztukę (null).
+     */
+    val basis: String?
+        get() = unit?.takeIf { it != "szt" } ?: byStore.values.filter { !it.stale }.map { it.obs.amount }.distinct()
+            .singleOrNull()?.takeIf { it.first == 1.0 && it.second != "szt" }?.second
 
     /** Ile najwięcej oszczędzasz w najtańszej sieci (na sztuce albo na litrze / kg). */
     val saving: Double?

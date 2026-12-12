@@ -15,6 +15,9 @@ object Fmt {
     /** 4.99 → „4,99” */
     fun amount(v: Double): String = String.format(pl, "%.2f", v)
 
+    /** Jednostka ceny: „kg”, „l”, „szt.”. */
+    fun unit(u: String): String = if (u == "szt") "szt." else u
+
     fun date(d: LocalDate?, today: LocalDate = LocalDate.now()): String {
         if (d == null) return ""
         return if (d.year == today.year) d.format(shortDate) else d.format(fullDate)

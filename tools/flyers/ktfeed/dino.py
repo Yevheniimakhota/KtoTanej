@@ -101,6 +101,14 @@ def price_terms(hotspot_price, product):
     return price, price, promo("NONE"), per_kg
 
 
+_BY_KG = re.compile(r"(?:^|[^\d\s.,])\s+kg\.?\s*$", re.I)
+
+
+def sold_by_kg(name):
+    """„Pomarańcza kg”, „Jabłko kg” – cena za kilogram (gdy dane produktu nie podają jednostki)."""
+    return bool(_BY_KG.search(name or "")) and packaging_from_name(name) is None
+
+
 def _f(v):
     try:
         return float(v) if v not in (None, "") else None
@@ -149,6 +157,7 @@ def build(leaflet_list, details, today):
                 continue
             price, regular, pr, per_kg = price_terms(p["price"], prod)
             name = ((prod or {}).get("details") or {}).get("name") or p["name"]
+            per_kg = per_kg or sold_by_kg(name)
             image = None
             for ph in (prod or {}).get("photos") or []:
                 url = (ph.get("file") or {}).get("url")

@@ -85,7 +85,7 @@ fun PriceCell(
     cheapest: Boolean,
     loading: Boolean,
     modifier: Modifier = Modifier,
-    /** „l” / „kg” – opakowania są różne, pod ceną pokazujemy cenę za litr / kg (po niej wybieramy najtańszą). */
+    /** „l” / „kg” / „szt” – opakowania są różne, pod ceną pokazujemy cenę za litr / kg / sztukę (po niej wybieramy najtańszą). */
     unit: String? = null,
 ) {
     val colors = LocalPriceColors.current
@@ -132,7 +132,7 @@ fun PriceCell(
         val perUnit = offer?.perUnit?.takeIf { unit != null && !offer.obs.perKg }
         if (perUnit != null) {
             Text(
-                "${Fmt.amount(perUnit)}/$unit",
+                "${Fmt.amount(perUnit)}/${Fmt.unit(unit.orEmpty())}",
                 fontSize = 10.sp,
                 fontWeight = if (cheapest) FontWeight.Bold else FontWeight.Normal,
                 color = if (cheapest) colors.cheapFg else MaterialTheme.colorScheme.onSurfaceVariant,

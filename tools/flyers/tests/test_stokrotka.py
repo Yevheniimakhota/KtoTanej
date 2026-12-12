@@ -232,6 +232,24 @@ class PhotosTest(unittest.TestCase):
         st.add_photos(offers, finder)
         self.assertFalse(any(o.get("imageUrl") for o in offers))
 
+    def test_missing_photos_in_all_chains(self):
+        hits = [{"product_name": "Margaryna Kasia", "brands": ["Kasia"], "image_front_url": "https://img/kasia.jpg"}]
+        finder = offphoto.PhotoFinder(search=lambda q, poland: hits, pause=0)
+        offers = [{"id": "a", "name": "Margaryna Kasia"}, {"id": "b", "name": "·Margaryna Kasia, 250 g"},
+                  {"id": "c", "name": "Margaryna Kasia", "imageUrl": "https://lidl/kasia.jpg"}]
+        self.assertEqual(2, offphoto.add_missing(offers, finder))
+        self.assertEqual(["https://img/kasia.jpg"] * 2 + ["https://lidl/kasia.jpg"], [o["imageUrl"] for o in offers])
+        # to samo zdjęcie dla różnych produktów – żadnej nie dajemy
+        other = [{"id": "d", "name": "Margaryna Kasia Klasyczna"}, {"id": "e", "name": "Margaryna Kasia"}]
+        offphoto.add_missing(other, finder)
+        self.assertFalse(any(o.get("imageUrl") for o in other))
+
+    def test_photo_search_stops_at_deadline(self):
+        finder = offphoto.PhotoFinder(search=lambda q, poland: [], pause=0, deadline=1)
+        self.assertIsNone(finder.find("Margaryna Kasia Klasyczna"))
+        self.assertEqual(0, finder.requests)
+        self.assertEqual({}, finder.cache)  # spróbujemy następnym razem
+
 
 if __name__ == "__main__":
     unittest.main()

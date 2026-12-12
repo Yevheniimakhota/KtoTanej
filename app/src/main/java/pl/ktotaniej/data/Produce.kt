@@ -36,12 +36,12 @@ object Produce {
         p("Pomarańcze", "🍊", "Апельсины", listOf("en:oranges"), "pomarancz", "апельсин"),
         p("Pomidory", "🍅", "Помидоры", listOf("en:tomatoes", "en:cherry-tomatoes"), "pomidor", "помидор", "томат"),
         p("Papryka", "🫑", "Перец сладкий", listOf("en:red-bell-peppers", "en:bell-peppers", "en:paprika"), "papryk", "перец"),
-        p("Pory", null, "Лук-порей", listOf("en:leeks"), "pory ", "порей"),
+        p("Pory", null, "Лук-порей", listOf("en:leeks"), "pory ", "por", "порей"),
         p("Arbuz", "🍉", "Арбуз", listOf("en:watermelons"), "arbuz", "арбуз"),
         p("Awokado", "🥑", "Авокадо", listOf("en:avocados"), "awokado", "авокадо"),
         p("Sałata", "🥬", "Салат", listOf("en:lettuces", "en:iceberg-lettuce"), "salat", "салат"),
         p("Pieczarki", "🍄", "Шампиньоны", listOf("en:champignon-mushrooms", "en:mushrooms"), "pieczark", "шампиньон", "грибы"),
-        p("Ogórki", "🥒", "Огурцы", listOf("en:cucumbers"), "ogork", "огурц", "огурец"),
+        p("Ogórki", "🥒", "Огурцы", listOf("en:cucumbers"), "ogork", "ogorek", "огурц", "огурец"),
         p("Czosnek", "🧄", "Чеснок", listOf("en:garlic"), "czosn", "чеснок"),
         p("Gruszki", "🍐", "Груши", listOf("en:pears"), "grusz", "груш"),
         p("Seler", null, "Сельдерей", listOf("en:celeriac", "en:celery", "en:celery-stalk"), "seler", "сельдер"),
@@ -64,30 +64,107 @@ object Produce {
         p("Maliny", null, "Малина", listOf("en:raspberries"), "malin", "малин"),
         p("Czereśnie", "🍒", "Черешня", listOf("en:cherries"), "czeresn", "черешн"),
         p("Kaki", null, "Хурма", listOf("en:kakis"), "kaki", "хурм"),
+        p("Granaty", null, "Гранат", listOf("en:pomegranates"), "granat", "гранат"),
+        p("Pomelo", null, "Помело", listOf("en:pomelos"), "pomelo", "помело"),
+        p("Klementynki", "🍊", "Клементины", listOf("en:clementines"), "klementyn", "клементин"),
+        p("Marakuja", null, "Маракуйя", listOf("en:passion-fruits"), "marakuj", "маракуй"),
+        p("Brukselka", null, "Брюссельская капуста", listOf("en:brussels-sprouts"), "brukselk", "брюссельск"),
+        p("Pietruszka", null, "Петрушка (корень)", listOf("en:parsley-roots"), "pietruszk", "петрушк"),
+        p("Melon", "🍈", "Дыня", listOf("en:melons"), "melon", "дын"),
     )
 
     private val byKey = items.associateBy { it.key }
 
     fun byKey(key: String): ProduceItem? = byKey[key]
 
-    /** Odmiany, których nie porównujemy ze zwykłymi (szalotka ≠ cebula, pomidory czekoladowe ≠ pomidory). */
-    private val OTHER_VARIETY = listOf(
-        "szalotk", "dymk", "czekoladow", "koktajl", "malinow", "suszon", "mrozon", "kandyz", "nashi", "bio", "eko",
+    /**
+     * Przetwory, nie świeże owoce i warzywa: kiszone, z puszki, mrożone, suszone („Ogórki kiszone”,
+     * „Pomidory krojone”, „Mandarynki ALL Seasons” w syropie) – to inne produkty niż te z warzywniaka.
+     */
+    private val PROCESSED = listOf(
+        "kiszon", "kwaszon", "gotowan", "tart", "puszk", "puszc", "zasmaz", "liofiliz", "konserw", "marynow",
+        "pieczon", "smazon", "krojon", "grzyb", "drylowan", "syrop", "zalew", "suszon", "susz", "mrozon", "mrozn",
+        "kandyz", "kalifornijsk", "seasons", "plastr", "kawalk", "mielon", "granulow", "soft", "nalecz",
+        "czekoladzi",
+    )
+
+    /** Pierwsze słowo, które nie jest owocem ani warzywem, tylko daniem lub przetworem („Sałatka”, „Sok”). */
+    private val NOT_HEAD = listOf(
+        "salatk", "surowk", "lazank", "farsz", "pasztecik", "zapiekank", "konfitur", "kwasek", "skork", "pulp",
+        "produkt", "sok", "napoj", "mix", "miks", "polksiezyc", "szarlotk", "rolki", "fit", "chips", "dzem", "mus",
+        "pure", "warzywa", "owoce", "wloszczyzn", "zupa", "sol", "przecier", "koncentrat", "nektar",
+    )
+
+    /** Słowa przed nazwą owocu: „Polskie jabłka”, „Ryneczek Lidla”, „Świeże pieczarki”. */
+    private val PREFIX = setOf(
+        "polska", "polskie", "polski", "swieze", "swiezy", "swieza", "ryneczek", "lidla", "nasze", "nasz", "nasza",
     )
 
     /**
-     * Owoc lub warzywo z nazwy oferty sklepu, np. „Ryneczek Lidla Polskie jabłka Szampion, luzem” → Jabłka.
-     * Tylko jednoznaczne dopasowania – lepiej nie porównać niż porównać różne produkty.
+     * Odmiany porównywane tylko między sobą (szalotka ≠ cebula, pomidory malinowe ≠ pomidory, BIO ≠ zwykłe,
+     * sałata rzymska ≠ lodowa) – w nazwie grupy jest słowo odmiany.
      */
-    fun matchTitle(title: String): ProduceItem? {
-        val words = title.normalized().split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }
-        if (words.any { w -> OTHER_VARIETY.any { w.startsWith(it) || w == it } }) return null
-        return items.filter { item ->
-            val names = (listOf(item.namePl) + item.aliases).map { it.normalized().trim() }
-                .filter { a -> a.length >= 4 && a.all { it in 'a'..'z' } }
-            words.any { w -> names.any { a -> w.startsWith(a) || a.startsWith(w) && w.length >= 5 } }
-        }.singleOrNull()
+    private val VARIETY = listOf(
+        "szalotk", "dymk", "czekoladow", "koktajl", "malinow", "daktylow", "truskawkow", "cherry", "rzymsk",
+        "lodow", "maslow", "rukol", "gold", "bio", "eko", "pekinsk", "wlosk", "nashi", "mini", "baby",
+        "czerwon", "zolt", "zielon", "bial", "golabk", "gruntow", "mlod", "naciow", "jasn", "ciemn", "rozow",
+        "papryczkow", "szpiczast", "lisc",
+    )
+
+    /** Krótkie słowa odmian – tylko całe („Mini”, ale nie „Minipasztecik”). */
+    private val EXACT_VARIETY = setOf("mini", "baby", "bio", "eko", "gold")
+
+    /** Słowo odmiany, które dla danego owocu lub warzywa jest zwykłe („Awokado zielone”, „Kapusta biała”). */
+    private val PLAIN_COLOR = mapOf(
+        "cat:en:avocados" to setOf("zielon"),
+        "cat:en:cucumbers" to setOf("zielon"),
+        "cat:en:white-cabbage" to setOf("bial"),
+        "cat:en:onions" to setOf("zolt"),
+        "cat:en:red-bell-peppers" to setOf("czerwon"),
+        "cat:en:kiwis" to setOf("zielon"),
+        "cat:en:apples" to setOf("gold"),
+        "cat:en:beetroot" to setOf("czerwon"),
+    )
+
+    /** Polskie nazwy i rdzenie („jablk”) każdej pozycji – do dopasowania nazw ofert. */
+    private val titleNames: List<Pair<ProduceItem, List<String>>> by lazy {
+        items.map { item ->
+            item to (listOf(item.namePl) + item.aliases).map { it.normalized().trim() }
+                .filter { a -> a.length >= 3 && a.all { it in 'a'..'z' } }
+        }
     }
+
+    /** Słoik: „850 g/450 g” (waga z zalewą / po odsączeniu) – przetwór. */
+    private val JAR = Regex("""\d+\s*g\s*/\s*\d+\s*g""")
+
+    /** Owoc lub warzywo z nazwy oferty i odmiana ([variety], np. „malinow”, „bio”) albo null. */
+    data class Match(val item: ProduceItem, val variety: String?)
+
+    /**
+     * Owoc lub warzywo z nazwy oferty sklepu, np. „Ryneczek Lidla Polskie jabłka Szampion, luzem” → Jabłka.
+     * Liczy się pierwsze słowo nazwy (bez „Polskie”, „Ryneczek Lidla”): „Sałatka z pomidorami” to nie pomidory,
+     * a „Sok pomarańczowy” – nie pomarańcze. Tylko jednoznaczne dopasowania – lepiej nie porównać niż
+     * porównać różne produkty.
+     */
+    fun classify(title: String): Match? {
+        val text = title.normalized()
+        val words = text.split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }
+        if (words.any { w -> PROCESSED.any { w.startsWith(it) } } || JAR.containsMatchIn(text)) return null
+        val varietyOf = { w: String -> VARIETY.firstOrNull { if (it in EXACT_VARIETY) w == it else w.startsWith(it) } }
+        val head = words.firstOrNull { w -> w !in PREFIX && w.all { it in 'a'..'z' } && varietyOf(w) == null }
+            ?: return null
+        if (NOT_HEAD.any { head.startsWith(it) }) return null
+        val item = titleNames.filter { (_, names) ->
+            names.any { a -> head == a || a.length >= 4 && (head.startsWith(a) || a.startsWith(head) && head.length >= 5) }
+        }.singleOrNull()?.first ?: return null
+        val plain = PLAIN_COLOR[item.key].orEmpty()
+        val variety = words.mapNotNull(varietyOf).firstOrNull { it !in plain }
+            ?.let { if (it == "eko") "bio" else it }
+        return Match(item, variety)
+    }
+
+    /** Ogólna karta owocu lub warzywa (bez odmiany), np. „Polskie jabłka, luzem” → Jabłka. */
+    fun matchTitle(title: String): ProduceItem? = classify(title)?.takeIf { it.variety == null }?.item
 
     /** Dopasowanie po początku słowa, np. „bana” → Banany, „яблоки” → Jabłka. */
     fun search(query: String): List<ProduceItem> {

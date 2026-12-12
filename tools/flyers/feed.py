@@ -54,7 +54,10 @@ def main(argv=None):
     ap.add_argument("--only", default="", help="np. dino,aldi,stokrotka,biedronka")
     ap.add_argument("--gazetki-repo", default=os.environ.get("GAZETKI_REPO") or "Yevheniimakhota/Gazetki")
     ap.add_argument("--ocr-minutes", type=float, default=45, help="ile najwyżej czytać nowe gazetki (OCR)")
+    ap.add_argument("--photo-minutes", type=float, default=15, help="ile najwyżej szukać zdjęć w Open Food Facts")
+    ap.add_argument("--total-minutes", type=float, default=75, help="po tylu minutach od startu – bez nowych zdjęć")
     args = ap.parse_args(argv)
+    started_at = time.time()
 
     previous = load(args.previous) if args.previous else {}
     cache = load(args.cache) if args.cache else {}
@@ -63,7 +66,7 @@ def main(argv=None):
     stores = {}
     new_cache = {}
     only = set(filter(None, args.only.split(",")))
-    photos = None if args.no_photos else offphoto.PhotoFinder(cache.get("photos"), budget=800)
+    photos = None if args.no_photos else offphoto.PhotoFinder(cache.get("photos"), budget=1500)
 
     def run(store_id, fn):
         if only and store_id not in only:
@@ -141,6 +144,14 @@ def main(argv=None):
                 stores[shop] = previous["stores"][shop]
     if gz_cache:
         new_cache["gazetki"] = gz_cache
+
+    if photos:
+        # gazetki w PDF nie mają zdjęć – szukamy ich po nazwie (Dino ma zdjęcia ze strony, Stokrotka – wyżej)
+        started = time.time()
+        photos.deadline = min(started + args.photo_minutes * 60, started_at + args.total_minutes * 60)
+        added = offphoto.add_missing(
+            [o for k, s in stores.items() if k not in ("dino", "stokrotka") for o in s.get("offers") or []], photos)
+        print(f"zdjęcia: {added} nowych z Open Food Facts w {time.time() - started:.0f} s ({photos.requests} zapytań)")
 
     for key in ("dino", "stokrotka"):
         if key not in new_cache and cache.get(key):

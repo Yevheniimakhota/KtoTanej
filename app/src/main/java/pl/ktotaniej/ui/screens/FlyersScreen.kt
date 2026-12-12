@@ -76,6 +76,7 @@ import pl.ktotaniej.data.StoreFeed
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.data.UserPrice
 import pl.ktotaniej.data.WebOffer
+import pl.ktotaniej.data.WebOffers
 import pl.ktotaniej.ui.LocalAppScope
 import pl.ktotaniej.ui.LocalRepo
 import pl.ktotaniej.ui.LocalSnackbar
@@ -240,10 +241,10 @@ fun FlyersScreen(
                                     SectionTitle(categoryName(o.category), Modifier.padding(top = 4.dp))
                                 }
                             }
-                            item(key = o.id) { WebOfferRow(o, today, onOpen = { onOpen(o.productKey) }, onOpenFlyer = onOpenFlyer) }
+                            item(key = o.id) { WebOfferRow(o, web, today, onOpen = { onOpen(o.productKey) }, onOpenFlyer = onOpenFlyer) }
                         }
                     } else {
-                        items(list, key = { it.id }) { o -> WebOfferRow(o, today, onOpen = { onOpen(o.productKey) }, onOpenFlyer = onOpenFlyer) }
+                        items(list, key = { it.id }) { o -> WebOfferRow(o, web, today, onOpen = { onOpen(o.productKey) }, onOpenFlyer = onOpenFlyer) }
                     }
                     item { InfoCard(stringResource(R.string.web_info), Modifier.padding(top = 8.dp)) }
                 }
@@ -434,6 +435,7 @@ private fun FlyerCard(f: StoreFlyer, today: LocalDate, modifier: Modifier, onCli
 @Composable
 private fun WebOfferRow(
     o: WebOffer,
+    web: WebOffers,
     today: LocalDate,
     onOpen: () -> Unit,
     onOpenFlyer: (url: String, title: String, storeId: String?, from: String?) -> Unit,
@@ -451,7 +453,8 @@ private fun WebOfferRow(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            ProductImage(o.toProduct(), 56.dp)
+            // gazetki w PDF nie mają zdjęć – zdjęcie tego samego produktu z innej oferty, jeśli jest
+            ProductImage(web.product(o), 56.dp)
             Spacer(Modifier.width(10.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {

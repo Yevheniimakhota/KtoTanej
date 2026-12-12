@@ -27,6 +27,7 @@ import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Rule
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -243,6 +244,39 @@ class ScreenshotTest {
         }
     }
 
+    /** Awokado na sztuki w sześciu sieciach i pomarańcze na kg (z siatką z Dino) – gazetki z 7–13.12.2026. */
+    private fun produceOffers(): List<OfferProvider> {
+        fun o(store: String, id: String, name: String, price: Double, pack: String? = null, promo: Promo = Promo(), perKg: Boolean = false, regular: Double? = null) =
+            FeedOfferProvider.withProduce(
+                WebOffer(
+                    id = WebOffer.key(store, id), storeId = store, name = name, packaging = pack, price = price,
+                    regularPrice = regular, promo = promo, perKg = perKg, category = WebOffer.PRODUCE_CATEGORY,
+                    validFrom = today.minusDays(1).toString(), validTo = today.plusDays(1).toString(),
+                ),
+            )
+        val offers = listOf(
+            o("aldi", "a1", "Awokado", 3.49, promo = Promo(PromoType.MULTI_BUY, qty = 2), regular = 6.99),
+            o("kaufland", "a1", "Awokado zielone", 3.99, "1 szt.", Promo(PromoType.DISCOUNT, percent = 33), regular = 5.99),
+            o("lidl", "a1", "Awokado zielone", 6.99, "1 szt.", Promo(PromoType.BUY_GET, qty = 1, free = 1, loyalty = true)),
+            o("biedronka", "a1", "Awokado, szt", 3.49, promo = Promo(PromoType.MULTI_BUY, qty = 2), regular = 6.99),
+            o("auchan", "a1", "Awokado RTE", 4.99, "2 szt.", Promo(PromoType.MULTI_BUY, qty = 2), regular = 5.99),
+            o("carrefour", "a1", "Awokado zielone", 3.99, promo = Promo(PromoType.DISCOUNT, percent = 33), regular = 5.99),
+            o("dino", "p1", "Pomarańcza kg", 4.99, regular = 5.99),
+            o("dino", "p2", "Pomarańcza siatka 1kg szt", 1.99, "1 kg", regular = 4.99),
+            o("dino", "p3", "Pomarańcza siatka 1kg szt", 1.99, "1 kg", regular = 4.99),
+            o("aldi", "p1", "Pomarańcze", 4.99, perKg = true, regular = 6.99),
+            o("lidl", "p1", "Pomarańcze, XXL, luzem", 6.99, perKg = true, regular = 9.99),
+            o("biedronka", "p1", "Pomarańcze deserowe na wagę", 2.99, perKg = true, regular = 6.99),
+            o("carrefour", "p1", "Pomarańcze Carrefour", 3.49, perKg = true, regular = 6.99),
+        )
+        return offers.groupBy { it.storeId }.map { (store, list) ->
+            object : OfferProvider {
+                override val storeId = store
+                override suspend fun fetch() = list
+            }
+        }
+    }
+
     private fun start(providers: List<OfferProvider>? = null) {
         val dir = File(System.getProperty("java.io.tmpdir"), "ktotaniej-" + System.nanoTime()).apply { mkdirs() }
         val file = File(dir, "data.json")
@@ -292,6 +326,31 @@ class ScreenshotTest {
         compose.onNodeWithText("Gazetki").performClick()
         waitText("Porównaj ceny")
         shot("25_flyers_offer_page_pl")
+    }
+
+    @Test
+    fun produceGroupedAcrossStores() {
+        start(produceOffers())
+        compose.onNodeWithText("Szukaj").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("awokado")
+        waitText("Awokado", substring = true)
+        waitText("3,49")
+        // jedna karta z cenami wszystkich sieci, nie osobna karta w każdej sieci
+        assertEquals(1, compose.onAllNodesWithText("Awokado", substring = true).fetchSemanticsNodes().size)
+        shot("26_avocado_search_pl")
+        compose.onAllNodesWithText("Awokado", substring = true).onFirst().performClick()
+        waitText("Ceny w sklepach")
+        waitText("na sztuce", substring = true)
+        shot("27_avocado_product_pl")
+        compose.onNodeWithContentDescription("Wstecz").performClick()
+        compose.onNode(hasSetTextAction()).performTextClearance()
+        compose.onNode(hasSetTextAction()).performTextInput("pomarańcza")
+        waitText("Pomarańcze")
+        assertEquals(0, compose.onAllNodesWithText("Pomarańcza siatka", substring = true).fetchSemanticsNodes().size)
+        compose.onNodeWithText("Pomarańcze").performClick()
+        waitText("Ceny w sklepach")
+        waitText("na kilogramie", substring = true)
+        shot("28_oranges_product_pl")
     }
 
     @Test
@@ -369,7 +428,8 @@ class ScreenshotTest {
         compose.onNodeWithText("Szukaj").performClick()
         compose.onNode(hasSetTextAction()).performTextClearance()
         compose.onNode(hasSetTextAction()).performTextInput("buraki")
-        waitText("Ryneczek Lidla Buraki czerwone, luzem")
+        // oferta Lidla jest na karcie „Buraki” (ten sam towar na kg) – bez osobnej karty w wynikach
+        waitText("Buraki")
         compose.onNodeWithText("Buraki").performClick()
         waitText("Ceny w sklepach")
         waitText("cena regularna", substring = true)
