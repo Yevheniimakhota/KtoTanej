@@ -218,6 +218,12 @@ class PhotosTest(unittest.TestCase):
         st.add_photos(offers, finder)
         self.assertEqual(n, finder.requests)
 
+    def test_brand_alone_is_not_enough(self):
+        finder = offphoto.PhotoFinder(search=lambda q, poland: [
+            {"product_name": "Pjaustyta šaltai rūkyta lašišų filė", "brands": ["Well Done"],
+             "image_front_url": "https://img/losos.jpg"}], pause=0)
+        self.assertIsNone(finder.find("Ogórki Korniszony Well Done"))
+
     def test_same_photo_for_different_products_is_dropped(self):
         finder = offphoto.PhotoFinder(search=lambda q, poland: [
             {"product_name": "Pomidory suszone Powidła śliwkowe", "brands": ["Home Garden"],

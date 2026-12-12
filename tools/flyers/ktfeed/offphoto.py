@@ -16,7 +16,7 @@ import urllib.request
 SEARCH = "https://search.openfoodfacts.org/search"
 UA = "KtoTaniej-feed/1.0 (github.com/Yevheniimakhota/KtoTanej)"
 RETRY_MISS_DAYS = 7
-MATCH_VERSION = 2  # zmiana zasad dopasowania = nowe wyszukiwanie dla zapamiętanych nazw
+MATCH_VERSION = 3  # zmiana zasad dopasowania = nowe wyszukiwanie dla zapamiętanych nazw
 STOP = {"z", "ze", "w", "we", "i", "na", "do", "od", "dla", "bez", "o", "lub", "a", "la", "x", "g", "kg", "ml", "l",
         "szt", "op", "opak", "oraz", "po", "mix", "różne", "rodzaje", "wybrane"}
 
@@ -52,12 +52,14 @@ def pick(name, hits):
             continue
         title = h.get("product_name_pl") or h.get("product_name") or ""
         brands = {fold(w) for b in (h.get("brands") or []) for w in re.findall(r"[^\W_]+", str(b).split(":")[-1])}
-        have = {fold(w) for w in words(title)} | brands
+        named = {fold(w) for w in words(title)}
+        have = named | brands
         score = len(want & have) / len(want)
         brand_ok = bool(brands & want)
-        # pewne dopasowanie: wszystkie słowa nazwy albo marka i co najmniej połowa słów; jedno słowo („Kasia”)
-        # to za mało
-        if len(want) < 2 or not (score == 1.0 or (brand_ok and score >= 0.5)):
+        # pewne dopasowanie: wszystkie słowa nazwy albo marka i co najmniej połowa słów, w tym choć jedno słowo
+        # spoza marki („Ogórki Well Done” to nie łosoś tej samej marki); jedno słowo („Kasia”) to za mało
+        product_ok = bool((want - brands) & named)
+        if len(want) < 2 or not (score == 1.0 or (brand_ok and product_ok and score >= 0.5)):
             continue
         rank = (score, brand_ok)
         if best is None or rank > best[0]:
