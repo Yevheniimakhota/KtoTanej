@@ -22,13 +22,15 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ktfeed import aldi, aldi_pdf, biedronka, dino, gazetki, kaufland, lidl_pdf, offphoto, stokrotka  # noqa: E402
+from ktfeed import aldi, aldi_pdf, auchan, biedronka, carrefour, dino, gazetki, kaufland, lidl_pdf  # noqa: E402
+from ktfeed import offphoto, stokrotka  # noqa: E402
 from ktfeed import textflyer  # noqa: E402
 from ktfeed.http import Fetcher  # noqa: E402
 
 VERSION = 1
 # sieci czytane z gazetek w PDF (repozytorium Gazetki) i ich parsery; najpierw szybkie (tekst), potem OCR
-GAZETKI_PARSERS = {"kaufland": kaufland, "lidl": lidl_pdf, "aldi": aldi_pdf, "biedronka": biedronka}
+GAZETKI_PARSERS = {"kaufland": kaufland, "lidl": lidl_pdf, "aldi": aldi_pdf, "biedronka": biedronka,
+                   "auchan": auchan, "carrefour": carrefour}
 WEB_AND_FLYERS = ("aldi",)  # oferty ze strony sieci uzupełniane ofertami z gazetek
 TEXT_STORES = ("dino", "aldi", "stokrotka")  # nazwy z tekstu – słownik do poprawiania nazw z OCR
 ZONE = ZoneInfo("Europe/Warsaw")

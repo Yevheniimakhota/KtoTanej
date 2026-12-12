@@ -50,6 +50,8 @@ class App : Application() {
                 FeedOfferProvider("stokrotka", feed),
                 FeedOfferProvider("biedronka", feed),
                 FeedOfferProvider("kaufland", feed),
+                FeedOfferProvider("auchan", feed),
+                FeedOfferProvider("carrefour", feed),
                 MergedOfferProvider(LidlProvider(client), FeedOfferProvider("lidl", feed)),
             ),
             flyerProviders = listOf(

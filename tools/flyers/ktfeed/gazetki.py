@@ -107,7 +107,9 @@ def pdf_pages(pdf, ocr, deadline):
             raise TimeoutError("koniec czasu na OCR")
         image, _dpi = O.render(pdf, no, w)
         lines = ocr.image_lines(image)
-        yield {"page": no, "lines": lines, "reread": (lambda box, _img=image: ocr.tag_reads(_img, box))}
+        # obrazek strony tylko na czas jej czytania (Carrefour czyta z niego jeszcze żółte cenówki)
+        yield {"page": no, "lines": lines, "reread": (lambda box, _img=image: ocr.tag_reads(_img, box)),
+               "image": image, "ocr": ocr}
 
 
 def collect(shop, parser, release, cache, today, *, repo, ocr, deadline, vocab=None, log=print, workdir=None):
@@ -133,7 +135,8 @@ def collect(shop, parser, release, cache, today, *, repo, ocr, deadline, vocab=N
             continue
         fp = f"{meta.get('fingerprint') or a.get('size')}:{a.get('updated_at')}"
         todo.append(dict(asset=a, name=name, meta=meta, title=title, start=start, end=end, fp=fp))
-    todo.sort(key=lambda t: t["start"], reverse=True)
+    # najpierw gazetki ważne dziś (najnowsze), potem przyszłe – gdy zabraknie czasu na OCR, czekają przyszłe
+    todo.sort(key=lambda t: (t["start"] > today, -t["start"].toordinal()))
     new_cache, offers = {}, []
     for t in todo:
         old = (cache or {}).get(t["name"])
@@ -143,7 +146,9 @@ def collect(shop, parser, release, cache, today, *, repo, ocr, deadline, vocab=N
             log(f"{shop}: brak czasu na „{t['title']}” – następnym razem")
             continue
         else:
-            flyer = dict(id=str(t["asset"]["id"]), title=t["title"], url=t["meta"].get("url"), start=t["start"],
+            url = t["meta"].get("url")
+            url = url if isinstance(url, str) and re.match(r"https?://", url) else None  # nie ścieżki z dysku
+            flyer = dict(id=str(t["asset"]["id"]), title=t["title"], url=url, start=t["start"],
                          end=t["end"], vocab=vocab)
             started = time.time()
             fd, pdf = tempfile.mkstemp(suffix=".pdf", dir=workdir)

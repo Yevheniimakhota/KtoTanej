@@ -157,9 +157,9 @@
     <string name="move_up">W górę</string>
     <string name="move_down">W dół</string>
     <string name="about_data_title">Skąd są ceny?</string>
-    <string name="about_data_text">1. Gazetki i promocje sieci, pobierane automatycznie: Dino i Stokrotka – z ich gazetek i stron ofert, Lidl i Aldi – z ich stron i gazetek w PDF, Biedronka i Kaufland – z gazetek w PDF odczytanych automatycznie (zbierane dwa razy dziennie, z warunkami i datami). Liczą się tylko w dniach, w których obowiązują.
+    <string name="about_data_text">1. Gazetki i promocje sieci, pobierane automatycznie: Dino i Stokrotka – z ich gazetek i stron ofert, Lidl i Aldi – z ich stron i gazetek w PDF, Biedronka, Kaufland, Auchan i Carrefour – z gazetek w PDF odczytanych automatycznie (zbierane dwa razy dziennie, z warunkami i datami). Liczą się tylko w dniach, w których obowiązują.
 2. Twoje ceny – z gazetek, cenówek i paragonów (zakładka „Gazetki”), z warunkami typu „przy zakupie 2 szt.”, „2+1”, „z aplikacją”.
-Auchan, Carrefour i inne sieci nie udostępniają ofert jako danych – ich ceny dodajesz z gazetki jednym dotknięciem. Nazwy i zdjęcia produktów pochodzą z Open Food Facts.</string>
+Ceny innych sieci dodajesz z gazetki jednym dotknięciem. Nazwy i zdjęcia produktów pochodzą z Open Food Facts.</string>
 
     <!-- zdjęcia produktów -->
     <string name="close">Zamknij</string>
@@ -198,7 +198,7 @@ Auchan, Carrefour i inne sieci nie udostępniają ofert jako danych – ich ceny
     <string name="web_error_old">Nie udało się odświeżyć (%1$s). Pokazujemy oferty pobrane %2$s.</string>
     <string name="web_error_none">Nie udało się pobrać promocji (%1$s). Sprawdź połączenie z internetem.</string>
     <string name="web_refreshed">Promocje zaktualizowane</string>
-    <string name="web_info">Promocje pobieramy automatycznie: Dino i Stokrotka – z ich gazetek i stron ofert, Lidl i Aldi – z ich stron (ze zdjęciami) i gazetek w PDF, Biedronka i Kaufland – z gazetek w PDF, które program czyta sam (zbierane dwa razy dziennie, razem z warunkami typu „przy zakupie 3 szt.”, „2+1”, „drugi produkt 50% taniej”, „kup 3 i więcej” czy „z kartą”). Ceny z Biedronki publikujemy tylko wtedy, gdy zgadzają się z ceną za kg albo procentem obniżki, więc część produktów z gazetki może nie trafić do aplikacji. Liczymy je tylko w dniach, w których obowiązują w sklepach, a po promocji porównujemy cenę regularną. Zdjęcia produktów Stokrotki pochodzą z Open Food Facts (gdy produkt jest w bazie). Produkty z Dino mają kod kreskowy, więc ich cena pokaże się też po zeskanowaniu. Auchan i inne sieci nie udostępniają ofert jako danych – ich gazetki otworzysz w zakładce „Gazetki” i odczytasz z nich ceny jednym dotknięciem.</string>
+    <string name="web_info">Promocje pobieramy automatycznie: Dino i Stokrotka – z ich gazetek i stron ofert, Lidl i Aldi – z ich stron (ze zdjęciami) i gazetek w PDF, Biedronka, Kaufland, Auchan i Carrefour – z gazetek w PDF, które program czyta sam (zbierane dwa razy dziennie, razem z warunkami typu „przy zakupie 3 szt.”, „2+1”, „drugi produkt 50% taniej”, „kup 3 i więcej”, „z kartą” czy „z aplikacją”). Ceny odczytane z obrazków gazetek (Biedronka, Auchan, Carrefour) publikujemy tylko wtedy, gdy zgadzają się z ceną za kg albo procentem obniżki, więc część produktów z gazetki może nie trafić do aplikacji. Liczymy je tylko w dniach, w których obowiązują w sklepach, a po promocji porównujemy cenę regularną. Zdjęcia produktów Stokrotki pochodzą z Open Food Facts (gdy produkt jest w bazie). Produkty z Dino mają kod kreskowy, więc ich cena pokaże się też po zeskanowaniu. Inne sieci nie udostępniają ofert jako danych – ich gazetki otworzysz w zakładce „Gazetki” i odczytasz z nich ceny jednym dotknięciem.</string>
     <string name="web_empty_today">Brak aktualnych promocji. Odśwież albo zajrzyj później.</string>
     <string name="web_empty_soon">Brak zapowiedzianych promocji.</string>
     <string name="web_other_category">Pozostałe</string>

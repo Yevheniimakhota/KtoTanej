@@ -393,6 +393,8 @@ def fix_words(name, vocab):
         good = vocab.get("folded", {}).get(T.fold(low))
         if not good or good == low:
             return w
+        if good[:-1] == low[:-1] and (low[-1], good[-1]) == ("a", "ą"):
+            return w  # „Rukola” → „rukolą” to tylko inna forma słowa, nie błąd OCR
         if w.isupper() and len(w) > 1:
             return good.upper()
         return good[:1].upper() + good[1:] if w[:1].isupper() else good

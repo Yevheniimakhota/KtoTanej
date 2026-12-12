@@ -28,8 +28,9 @@ SKIP_FLYER = re.compile(r"katalog|zabawk|alkohol|\bwin[oa]?\b|piwn|przemys|non.?
                         r"zabawki|prezenty", re.I)
 
 TAG_MIN = 2.8   # duża cena: co najmniej tyle wysokości drobnego druku
-FOOT = re.compile(r"cena sprzed|zastosow|najnizsz|z 30 dni|30 dni przed|przed obnizk|regulamin|szczegoly limitu|"
-                  r"zdjecie|sztucznej inteligencji")
+# przypisy pod cenówką (OCR myli litery: „Ceno sprzed”, „zostosowonia”)
+FOOT = re.compile(r"cen[aoey] sprzed|sprzed pierwsz|z[ao]st[ao]sow|najni[zs]|z 30 dni|30 dni przed|przed obni|"
+                  r"^obnizk|regulamin|szczegoly limitu|zdjecie|sztucznej inteligencji")
 MULTI_BELOW = re.compile(r"przy\s*zakupie\s*(\d+)")
 UNIT = re.compile(r"^(kg|100\s*g|100\s*ml|szt\.?|opak\.?|op\.?|peczek|pecz\.?|l|kpl\.?|komplet|para|zestaw|"
                   r"1\s*kg|1\s*l|tacka|siatka|doniczka|bukiet)$")
@@ -38,7 +39,7 @@ DETAIL = re.compile(r"^(\(|\d|ok\.?\s*\d|kraj|dzia[lt]|rozne|wybran|luzem|odmian
                     r"w siatce|na wage|limit|\*|[-–−]\s*\d|sr\.|wym|pojemn|smaki|smak\b|rodzaj|wariant|"
                     r"produkt dost|oferta|w plastrach|w kawalku|krojon|mrozon\w* \d)|z[lt]\s*/\s*(kg|l|100|szt)|"
                     r"\d\s*(g|kg|ml|l)\b.*\(")
-BADGE = re.compile(r"taniej|supercena|produkt\s*polski|^polski$|^produkt$|z\s*karta|skarbonk|drugi|zakupie|miksuj|"
+BADGE = re.compile(r"taniej|supercena|produkt\s*polski|^polski$|^produkt$|z\s*karta|skarbonk|drugi|zakup[il]e|miksuj|"
                    r"dowolnie|gratis|nowosc|duze\s*owoce|^hit$|super\s*cen|za\s*grosz|za\s*1\s*z")
 WEIGHT = re.compile(r"(?:ok\.\s*)?(\d+\s*[x×]\s*)?\d+(?:,\d+)?(?:\s*[-–]\s*\d+(?:,\d+)?)?\s*(?:g|kg|ml|l|szt\.?)(?![\w/])")
 VARIOUS = re.compile(r"r[oó][zż]ne\s+(rodzaje|smaki|warianty|gatunki)|wybrane\s+rodzaje", re.I)
@@ -75,9 +76,14 @@ def _tags(lines, u):
     """Duże ceny: „499”, „14 98”, „10” + małe „99”, „6” + „zł/szt.”; „69” (zgubiona cyfra) – cena do ustalenia."""
     tags, taken = [], set()
     for i, ln in enumerate(lines):
-        if id(ln) in taken or ln.h < TAG_MIN * u or "%" in ln.text or "+" in ln.text:
+        if id(ln) in taken or ln.h < TAG_MIN * u or "+" in ln.text:
             continue
         t = re.sub(r"[\s°*'’`]", "", ln.text)
+        if "%" in t:
+            # „1395%”, „499%” – OCR dokleja znak do ceny; prawdziwy procent ma najwyżej 2 cyfry
+            if not re.fullmatch(r"\d{3,5}%", t):
+                continue
+            t = t[:-1]
         if not re.fullmatch(r"\d{1,5}", t) or _is_percent(ln, lines):
             continue
         line, price, whole = ln, None, False
@@ -117,7 +123,7 @@ def _old_price(tag, lines):
         if not m or ln.h > 0.45 * H:
             continue
         if tl.y0 - 0.5 * H <= ln.cy <= tl.y0 + 0.4 * H and tl.x1 - 0.8 * H <= ln.x1 <= tl.x1 + 1.1 * H \
-                and ln.x0 >= tl.x0 + 0.3 * tl.w:
+                and ln.x0 >= tl.x0 + 0.2 * tl.w:
             d = abs(ln.x1 - tl.x1) + abs(ln.cy - tl.y0)
             if best is None or d < best[0]:
                 best = (d, ln)
@@ -288,6 +294,8 @@ def _each_price(text):
 def _single_price(text):
     """„cena przy zakupie 1 szt. – 19,97 zł” → 19.97."""
     m = re.search(r"przy\s*zakupie\s*1\s*(?:szt|opak|op|kg|l)\.?\s*[-–−]?\s*(\d+[,.]\d{2})\s*z", text)
+    # „cena za 1 szt. – 11,95 zł (68,29 zł/kg)” – bez „przy zakupie”
+    m = m or re.search(r"cena\s*za\s*1\s*(?:szt|opak|op)\.?\s*[-–−]\s*(\d+[,.]\d{2})\s*z", text)
     return T.num(m[1].replace(".", ",")) if m else None
 
 
@@ -303,6 +311,8 @@ def _check(price, unit, name, text, c, old):
     ups += [(v * 10, "100g") for v in _range_low(f)]
     k_unit = "100g" if unit == "100ml" else ("kg" if unit == "l" else unit)
     exp = T.expected_prices(k_unit, name + " " + text, ups)
+    extra = _extra_expected(f, T.fold(name) + " " + f) if k_unit not in ("kg", "100g") else set()
+    exp = set(exp) | extra
     checks = []
     if exp:
         checks.append(any(T.close(price, e) for e in exp))
@@ -347,6 +357,22 @@ def _repair(reads, shapes, c, old):
     return ok[0] if len(ok) == 1 else None
 
 
+def _extra_expected(f, pack_text):
+    """Ceny z „cena za 1 kg przy zakupie 2 szt. – 34,17 zł” (przy 175 g: 5,98) i z zakresów gramatur
+    „360-420 g … (2,64-2,26 zł/100 g)” (9,50 albo 9,49)."""
+    exp = set()
+    pk = T.pack_kg(pack_text)
+    for m in re.finditer(r"cena za 1 (?:kg|l) przy zakupie \d+ \S+\s*[-–−]\s*(\d+,\d{2})", f):
+        if pk:
+            exp.add(round(T.num(m[1]) * pk, 2))
+    r = re.search(r"(\d+)\s*[-–]\s*(\d+)\s*(?:g|ml)\b", f)
+    u = re.search(r"(\d+,\d{2})\s*[-–]\s*(\d+,\d{2})\s*z[lt]\s*/\s*100", f)
+    if r and u:
+        exp.add(round(int(r[1]) * T.num(u[1]) / 100, 2))
+        exp.add(round(int(r[2]) * T.num(u[2]) / 100, 2))
+    return exp
+
+
 def _range_low(f):
     """„(5,99-4,99 zł/100 g)” – pierwsza z dwóch cen jednostkowych (dla mniejszego opakowania)."""
     return [T.num(m[1]) for m in re.finditer(r"(\d+,\d{2})\s*[-–]\s*\d+,\d{2}\s*z[lt]\s*/\s*100", f)]
@@ -354,12 +380,30 @@ def _range_low(f):
 
 # ---------------------------------------------------------------- strona ----
 
+def _legend_page(lines, u):
+    """Strona z numerowanymi produktami („Na wagę”: ①–⑥ na zdjęciach, nazwy w legendzie na dole) – nazwy nie stoją
+    przy cenach, więc nie da się ich bezpiecznie połączyć; pomijamy taką stronę."""
+    found = set()
+    for m in lines:
+        t = m.text.strip()
+        if not re.fullmatch(r"[1-9]", t) or not 0.7 * u <= m.h <= 2.5 * u:
+            continue
+        for n in lines:
+            if n is not m and m.x1 <= n.x0 <= m.x1 + 3 * m.h and abs(n.cy - m.cy) <= 0.5 * m.h \
+                    and re.match(r"[A-ZĄĆĘŁŃÓŚŹŻ][a-ząćęłńóśźż]", n.text.strip()):
+                found.add(t)
+                break
+    return len(found) >= 3
+
+
 def parse_page(raw_lines, page_no, flyer, around, reread=None):
     """Odczyty cenówek z jednej strony. [reread](box) → {reads, shapes} drugiego odczytu cenówki."""
     lines = T.lines_of(raw_lines)
     if not lines:
         return []
     u = T.unit_height(lines)
+    if _legend_page(lines, u):
+        return []
     width = max(ln.x1 for ln in lines)
     marks = T.banners(lines, u, width, around)
     tags = sorted(_tags(lines, u), key=lambda t: (t["line"].y0, t["line"].x0))
@@ -382,7 +426,7 @@ def parse_page(raw_lines, page_no, flyer, around, reread=None):
         near_below = [ln for ln in lines if tl.y1 - 0.4 * H <= ln.y0 <= tl.y1 + 1.0 * H
                       and tl.x0 - 0.8 * H <= ln.cx <= tl.x1 + 0.8 * H]
         c = _conds(_above(tag, tags, lines, tag["skip"]), near_below, H)
-        raw_name = " ".join(ln.text for ln in name).strip(" ,.*")
+        raw_name = re.sub(r"(\w)-\s+-?(?=\w)", r"\1-", " ".join(ln.text for ln in name)).strip(" ,.*")
         text = " ".join(ln.text for ln in sorted({id(x): x for x in near_below + details if x not in name}.values(),
                                                   key=lambda x: (x.y0, x.x0)))
         detail = " ".join(ln.text for ln in details)
@@ -468,7 +512,8 @@ def to_offer(r, flyer, local_id, default_days):
             promo("NONE", loyalty=True) if loyalty else None)
     if loyalty:
         nc = _no_card_price(T.fold(text))
-        notes.append("z kartą Skarbonka" + (f"; bez karty {_fmt(nc)} zł" if nc else ""))
+        notes.append("z kartą Skarbonka" + (f"; bez karty {_fmt(nc)} zł" if nc else "")
+                     + (f" za 100 {'ml' if unit == '100ml' else 'g'}" if nc and per100 else ""))
     lim = re.search(r"limit\D{0,30}?(\d+)\s*(szt|opak|kg|op)", T.fold(text))
     if lim:
         notes.append(f"limit {lim[1]} {'kg' if lim[2] == 'kg' else 'opak.' if lim[2].startswith('op') else 'szt.'}")
