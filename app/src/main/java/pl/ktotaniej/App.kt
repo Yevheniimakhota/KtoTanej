@@ -36,7 +36,7 @@ class App : Application() {
             }
             .build()
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        // Dino, Aldi i Stokrotka – z pliku ofert zbieranego z gazetek (jedno pobranie), Lidl – prosto ze strony lidl.pl
+        // Dino, Aldi, Stokrotka, Biedronka i Kaufland – z pliku ofert zbieranego z gazetek (jedno pobranie), Lidl – ze strony lidl.pl
         val feed = OfferFeedClient(client)
         val web = WebOffersStore(
             File(filesDir, "offers.json"),
@@ -45,6 +45,7 @@ class App : Application() {
                 FeedOfferProvider("aldi", feed),
                 FeedOfferProvider("stokrotka", feed),
                 FeedOfferProvider("biedronka", feed),
+                FeedOfferProvider("kaufland", feed),
                 LidlProvider(client),
             ),
             flyerProviders = listOf(

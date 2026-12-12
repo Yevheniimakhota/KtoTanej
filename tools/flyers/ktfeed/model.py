@@ -24,20 +24,23 @@ def fold(text):
 
 # Reguły po nazwie produktu (początki słów, bez polskich znaków), sprawdzane po kolei.
 _NAME_RULES = [
-    (None, r"piw[oa]\b|wodk|whisk|wino\b|wina\b|likier|brandy|gin\b|rum\b|nalewk|szampan|prosecco|cydr"),
+    (None, r"piw[oa]\b|wodk|whisk|wino\b|wina\b|likier|brandy|gin\b|rum\b|nalewk|szampan(?!sk)|prosecco|cydr|alk\."),
     (PETS, r"karm[aey]|dla (psa|kota|psow|kotow)|zwirek"),
     (HOUSEHOLD, r"plyn do|proszek do|zel do (prania|myc)|kapsulk|papier toalet|recznik[i ]*pap|chusteczk|szampon|"
                 r"mydl|pasta do zeb|dezodorant|antyperspir|odswiezacz|tabletki do zmyw|worki na smieci|pieluch|"
                 r"sciereczk|gabk|domestos|ludwik|persil|ariel|lenor|vizir|cillit"),
     (FROZEN, r"mrozon|lody\b|lod[ay]? |frosta|hortex warzywa"),
     (READY, r"pierog|uszk[ai]|golabk|krokiet|zup[ay]|danie|lasagn|nalesnik|kopytk|pyz|kluski slaskie|bigos|flaki|"
-            r"pizz"),
+            r"pizz|barszcz|sushi|hummus|sajgonk"),
     (FISH, r"ryb[ay]?\b|rybn|sledz|losos|makrel|karp|dorsz|tunczyk|krewet|pstrag|mintaj|morszczuk|sardynk|"
-           r"paluszki surimi|owoce morza|szprot|mirun|halibut|tilapi|panga\b"),
+           r"paluszki surimi|owoce morza|szprot|mirun|halibut|tilapi|panga\b|sandacz|leszcz|szczupak|sielaw|turbot|"
+           r"dorad|labraks|okon|amur\b|wegorz|karmazyn|mul[ei]\b|kalmar|osmiornic|przegrzeb|maslan\w* ryb"),
     (SWEETS, r"czekolad|bombonier|lizak|slodycz|baton|chips|chrupk|wafl|wafel|ciast|zelk|galaretk|przekask|"
              r"orzesz|orzech|paluszk|krakers|popcorn|pralin|cukierk|piernik|deser|wafelek|sezamk|herbatnik|"
              r"biszkopt|delicje|pianki|jajko niespodz|goferk|panettone|sekacz|babka|keks|strucl|makowiec|kajmak|"
-             r"marlenk|tort|figurk|masa krowk|krowki|mieszank studenck|bakali"),
+             r"marlenk|tort|figurk|masa krowk|krowki|mieszank studenck|bakali|smiejzelk|kule sniezne|draze|praliny|"
+             r"trufl|opolank|batonik|ptasie mleczko|alpejskie mleczko|slomk|prazynk|migdal|nerkow|rodzyn|"
+             r"pistacj|laskow"),
     (PANTRY, r"konserw|marynow|suszon|w zalewie|koncentrat|przecier|pomidory krojone|groszek|kukurydz|fasol|"
              r"ciecierzyc|soczewic|makaron|spaghetti|tortellini|ryz\b|kasz|maka|olej|oliw|ocet|przypraw|"
              r"sol\b|cukier|sos\b|ketchup|majonez|musztard|chrzan|miod|dzem|powidl|platki|musli|granol|"
@@ -47,17 +50,20 @@ _NAME_RULES = [
     (DRINKS, r"wod[ay]\b|woda|sok\b|soki|napoj|nektar|kawa|kawy|herbat|syrop|kwas chlebowy|lemoniad|cola|"
              r"pepsi|energetyk|izoton|kompot|napar|kakao rozpuszcz"),
     (DAIRY, r"mlek|mleczn|ser\b|sery|serek|twarog|jogurt|kefir|maslan|smietan|smietank|maslo|masla|jaj[ae]|"
-            r"mozzarell|gouda|edamer|parmez|mascarpone|feta|camembert|brie|budyn mleczny|margaryn"),
+            r"mozzarell|gouda|edamer|parmez|mascarpone|feta|camembert|brie|budyn mleczny|margaryn|twarozek|"
+            r"ricott|halloumi|skyr|maslank"),
     (MEAT, r"mies|mieso|wedlin|kurczak|indyk|drob|schab|boczek|szynk|kielbas|parow|salami|mortadel|pasztet|"
            r"polendwic|poledwic|karkowk|lopatk|udk|udzik|skrzyd|filet|stek|gulasz|watrobk|zeberk|golonk|"
            r"kabanos|pierś|piers|rolada|klops|kotlet|mielone|wolow|wieprz|baleron|lardon|kaczk|kacz[ey]|ges\b|gesi|"
+           r"karczek|frankfurt|parowk|serdelk|kiszk|cielec|cieleci|szynecz|poledwiczk|"
            r"krolik|jagniec|cielec|podudz|cwiartk|kaszank|salceson|smalec|tuszk"),
     (BAKERY, r"chleb|bulk|bulecz|bagiet|rogal|rozek|croissant|focaccia|ciabatt|precel|drozdzowk|paczek|"
-             r"chalk|bajgiel|tost"),
+             r"chalk|bajgiel|tost|warkocz|cynamonk|sernik|briosz|panini|drozdzow|pieczyw|bagietk|struclk"),
     (FRUIT_VEG, r"pomidor|jablk|banan|mandaryn|pomarancz|cytryn|limonk|grejpfrut|borowk|malin|truskawk|"
                 r"kaki|ziemniak|marchew|cebul|czosn|papryk|ogor|salat|kapust|winogron|gruszk|awokado|kiwi|"
                 r"brokul|kalafior|pieczark|szpinak|rzodkiew|buraki|seler|por\b|pietruszk|cukini|baklazan|"
-                r"ananas|mango|granat|sliwk|brzoskw|nektaryn|arbuz|melon|figi|daktyl|owoc|warzyw"),
+                r"ananas|mango|granat|sliwk|brzoskw|nektaryn|arbuz|melon|figi|daktyl|owoc|warzyw|pomelo|marakuj|"
+                r"kokos|kiwano|liczi|fenkul|rukol|roszponk|jarmuz|batat"),
 ]
 _NAME_RULES = [(cat, re.compile(r"(?:^|[^a-z])(?:" + rx + ")")) for cat, rx in _NAME_RULES]
 

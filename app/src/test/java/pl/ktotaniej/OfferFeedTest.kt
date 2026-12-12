@@ -36,6 +36,7 @@ class OfferFeedTest {
         providers = listOf(
             FeedOfferProvider("dino", feed), FeedOfferProvider("aldi", feed), FeedOfferProvider("stokrotka", feed),
             FeedOfferProvider("biedronka", feed),
+            FeedOfferProvider("kaufland", feed),
         ),
         flyerProviders = listOf(FeedFlyerProvider("dino", feed), FeedFlyerProvider("stokrotka", feed)),
     )
@@ -50,6 +51,7 @@ class OfferFeedTest {
         assertEquals(4, web.feeds["aldi"]!!.offers.size)
         assertEquals(4, web.feeds["stokrotka"]!!.offers.size)
         assertEquals(3, web.feeds["biedronka"]!!.offers.size)
+        assertEquals(3, web.feeds["kaufland"]!!.offers.size)
         assertEquals(listOf("Weekendowe okazje", "Gazetka 50 / 2026"), web.feeds["dino"]!!.flyers.map { it.title })
     }
 
@@ -75,6 +77,27 @@ class OfferFeedTest {
         val obs = listOf(szynka.toObservation("szynka", friday))
         assertEquals(19.9, OfferLogic.current(obs, LocalDate.of(2026, 12, 13)).single().price, 0.001)
         assertEquals(34.9, OfferLogic.current(obs, LocalDate.of(2026, 12, 14)).single().price, 0.001)
+    }
+
+    @Test
+    fun kauflandFromPdfText() = runBlocking {
+        val s = store()
+        s.refresh(force = true)
+        val o = s.offers.value.feeds["kaufland"]!!.offers.associateBy { it.name }
+        // „DRUGI PRODUKT 60% TANIEJ, przy zakupie 2 opak.” – cena jednej sztuki przy zakupie dwóch
+        val ser = o.getValue("Ser żółty w plastrach Serenada")
+        assertEquals(PromoType.MULTI_BUY, ser.promo.type)
+        assertEquals(2, ser.promo.qty)
+        assertEquals(5.49, ser.regularPrice!!, 0.001)
+        // „TYLKO Z KARTĄ”, cena za kilogram
+        val banany = o.getValue("Banany")
+        assertTrue(banany.promo.loyalty)
+        assertTrue(banany.perKg)
+        assertEquals(50, banany.promo.percent)
+        // schodki „KUP 1 / 3 / 5 i więcej” – cena za 1 szt., wyższe progi w notatce
+        val monte = o.getValue("Deser mleczny Monte")
+        assertEquals(2.99, monte.price, 0.001)
+        assertTrue(monte.note!!.contains("od 5 szt.: 2,39 zł/szt."))
     }
 
     @Test
@@ -170,7 +193,7 @@ class OfferFeedTest {
             assertTrue(e.message!!.contains("403"))
         }
         try {
-            FeedOfferProvider("kaufland", feed).fetch()
+            FeedOfferProvider("carrefour", feed).fetch()
             fail("oczekiwano błędu")
         } catch (e: IOException) {
             // sieci nie ma w pliku

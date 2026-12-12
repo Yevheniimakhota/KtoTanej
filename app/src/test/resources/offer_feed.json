@@ -310,6 +310,61 @@
      "note": "cena za 100 g: 1,99 zł · z kartą lub aplikacją Moja Biedronka · limit 3 kg dziennie · Tani weekend od 11.12, str. 1"
     }
    ]
+  },
+  "kaufland": {
+   "fetchedAt": 1797020342593,
+   "flyers": [],
+   "offers": [
+    {
+     "id": "web:kaufland:2954171-2-2",
+     "storeId": "kaufland",
+     "name": "Ser żółty w plastrach Serenada",
+     "price": 3.79,
+     "packaging": "135 g",
+     "category": "sery-nabial-i-jaja",
+     "regularPrice": 5.49,
+     "promo": {
+      "type": "MULTI_BUY",
+      "qty": 2
+     },
+     "validFrom": "2026-12-10",
+     "validTo": "2026-12-16",
+     "note": "drugi produkt 60% taniej – cena za 1 szt. przy zakupie 2 · różne rodzaje · Gazetka tygodnia, str. 2"
+    },
+    {
+     "id": "web:kaufland:2954171-1-1",
+     "storeId": "kaufland",
+     "name": "Banany",
+     "price": 3.49,
+     "category": "owoce-i-warzywa",
+     "regularPrice": 6.99,
+     "promo": {
+      "type": "DISCOUNT",
+      "percent": 50,
+      "loyalty": true
+     },
+     "perKg": true,
+     "validFrom": "2026-12-10",
+     "validTo": "2026-12-16",
+     "note": "z kartą Kaufland (aplikacja) · cena do 2 kg · Gazetka tygodnia, str. 1"
+    },
+    {
+     "id": "web:kaufland:2954171-16-0",
+     "storeId": "kaufland",
+     "name": "Deser mleczny Monte",
+     "price": 2.99,
+     "packaging": "150 g",
+     "category": "slodycze-i-przekaski",
+     "regularPrice": 4.19,
+     "promo": {
+      "type": "DISCOUNT",
+      "percent": 28
+     },
+     "validFrom": "2026-12-10",
+     "validTo": "2026-12-16",
+     "note": "od 3 szt.: 2,69 zł/szt.; od 5 szt.: 2,39 zł/szt. · różne rodzaje · Gazetka tygodnia, str. 16"
+    }
+   ]
   }
  }
 }

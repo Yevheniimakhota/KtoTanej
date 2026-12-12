@@ -113,9 +113,11 @@ def pdf_pages(pdf, ocr, deadline):
 def collect(shop, parser, release, cache, today, *, repo, ocr, deadline, vocab=None, log=print, workdir=None):
     """Oferty sieci [shop] ze wszystkich jej aktualnych gazetek.
 
-    [parser] – moduł z SKIP_FLYER, PARSER_VERSION, flyer_dates(meta, nazwa, dziś) i flyer_offers(strony, gazetka).
+    [parser] – moduł z SKIP_FLYER, PARSER_VERSION, flyer_dates(meta, nazwa, dziś) i flyer_offers(strony, gazetka)
+    (strony z OCR) albo – gdy TEXT = True – flyer_offers_pdf(plik, gazetka) (warstwa tekstu PDF, bez OCR).
     Zwraca (oferty, nowy cache sieci). Gazetki bez zmian biorą oferty z cache; nowe czytamy od najnowszej,
-    dopóki starczy czasu (reszta w następnym przebiegu)."""
+    dopóki starczy czasu na OCR (reszta w następnym przebiegu)."""
+    text = getattr(parser, "TEXT", False)
     index = release.get("index") or {}
     todo = []
     for a in release.get("assets") or []:
@@ -137,7 +139,7 @@ def collect(shop, parser, release, cache, today, *, repo, ocr, deadline, vocab=N
         old = (cache or {}).get(t["name"])
         if old and old.get("fp") == t["fp"] and old.get("v") == parser.PARSER_VERSION:
             got = old.get("offers") or []
-        elif time.time() > deadline:
+        elif time.time() > deadline and not text:
             log(f"{shop}: brak czasu na „{t['title']}” – następnym razem")
             continue
         else:
@@ -148,7 +150,10 @@ def collect(shop, parser, release, cache, today, *, repo, ocr, deadline, vocab=N
             os.close(fd)
             try:
                 repo.download(t["asset"]["id"], pdf)
-                got = parser.flyer_offers(pdf_pages(pdf, ocr, deadline), flyer)
+                if text:
+                    got = parser.flyer_offers_pdf(pdf, flyer)
+                else:
+                    got = parser.flyer_offers(pdf_pages(pdf, ocr, deadline), flyer)
             except TimeoutError:
                 log(f"{shop}: „{t['title']}” nie zdążyła – następnym razem")
                 continue

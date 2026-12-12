@@ -7,8 +7,9 @@
 Każda sieć osobno: jeśli jej strona nie odpowie, zostają oferty z poprzedniego pliku i opis błędu.
 Stokrotka potrzebuje programów pdftotext i pdftoppm (pakiet poppler-utils).
 
-Biedronka: gazetki w PDF z prywatnego repozytorium Gazetki (zmienna GAZETKI_TOKEN – token tylko do odczytu),
-strony czyta OCR (pakiety rapidocr i onnxruntime). Bez tokenu ta część jest pomijana.
+Biedronka i Kaufland: gazetki w PDF z prywatnego repozytorium Gazetki (zmienna GAZETKI_TOKEN – token tylko
+do odczytu). Kaufland – z warstwy tekstu PDF (pdftotext), Biedronka – OCR stron (pakiety rapidocr i onnxruntime).
+Bez tokenu ta część jest pomijana.
 """
 import argparse
 import json
@@ -20,12 +21,12 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ktfeed import aldi, biedronka, dino, gazetki, offphoto, stokrotka  # noqa: E402
+from ktfeed import aldi, biedronka, dino, gazetki, kaufland, offphoto, stokrotka  # noqa: E402
 from ktfeed.http import Fetcher  # noqa: E402
 
 VERSION = 1
-# sieci czytane z gazetek w PDF (repozytorium Gazetki) i ich parsery
-GAZETKI_PARSERS = {"biedronka": biedronka}
+# sieci czytane z gazetek w PDF (repozytorium Gazetki) i ich parsery; najpierw szybkie (tekst), potem OCR
+GAZETKI_PARSERS = {"kaufland": kaufland, "biedronka": biedronka}
 TEXT_STORES = ("dino", "aldi", "stokrotka")  # nazwy z tekstu – słownik do poprawiania nazw z OCR
 ZONE = ZoneInfo("Europe/Warsaw")
 
