@@ -9,8 +9,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
-import pl.ktotaniej.data.LidlParser
+import pl.ktotaniej.data.FeedOfferProvider
 import pl.ktotaniej.data.FlyerProvider
+import pl.ktotaniej.data.OfferFeedClient
 import pl.ktotaniej.data.OfferLogic
 import pl.ktotaniej.data.OfferProvider
 import pl.ktotaniej.data.OfferSource
@@ -28,13 +29,16 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Promocje z lidl.pl (prawdziwe kafelki z 11.12.2026, piątek) i liczenie cen na dany dzień. */
+/**
+ * Promocje z lidl.pl (prawdziwe kafelki z 11.12.2026, piątek) i liczenie cen na dany dzień. Kafelki czyta zadanie
+ * (tools/flyers/ktfeed/lidl_web.py, tam testy parsera) – lidl_feed.json to jego wynik, tak jak w pliku ofert.
+ */
 class WebOffersTest {
     @get:Rule val tmp = TemporaryFolder()
 
     private val friday = LocalDate.of(2026, 12, 11)
-    private val page by lazy { javaClass.classLoader!!.getResource("lidl_page.html")!!.readText() }
-    private val offers by lazy { LidlParser.parsePage(page, "Test") }
+    private val feed by lazy { javaClass.classLoader!!.getResource("lidl_feed.json")!!.readText() }
+    private val offers by lazy { runBlocking { FeedOfferProvider("lidl", OfferFeedClient(load = { feed })).fetch() } }
     private fun offer(name: String) = offers.first { it.name == name }
 
     @Test
@@ -43,7 +47,6 @@ class WebOffersTest {
         assertEquals(13, offers.size)
         assertTrue(offers.all { it.id.startsWith("web:lidl:") && it.storeId == "lidl" && it.price > 0 })
         assertTrue(offers.all { it.url!!.startsWith("https://www.lidl.pl/p/") && it.imageUrl != null })
-        assertEquals("Test", offers.first().category)
     }
 
     @Test
@@ -147,26 +150,6 @@ class WebOffersTest {
         assertEquals("+ kaucja 1,00 zł", pepsi.note)
         assertEquals(2.0, pepsi.toProduct().quantityValue!!, 1e-9)
         assertEquals("l", pepsi.toProduct().quantityUnit)
-    }
-
-    @Test
-    fun categoryLinksOnlyFood() {
-        val links = LidlParser.categoryLinks(page)
-        assertEquals(listOf("/h/owoce-i-warzywa/h10071012", "/h/napoje/h10071022"), links.map { it.first })
-        assertEquals("owoce-i-warzywa", links.first().second)
-    }
-
-    @Test
-    fun windowAndUnescape() {
-        val d = { s: String -> LocalDate.parse(s) }
-        // sklepy 10–13.12
-        assertEquals(d("2026-12-10") to d("2026-12-13"), LidlParser.window(d("2026-12-10"), d("2026-12-13"), d("2026-12-08"), d("2026-12-13")))
-        // tylko początek w sklepach – do końca publikacji
-        assertEquals(d("2026-12-07") to d("2026-12-23"), LidlParser.window(d("2026-12-07"), null, d("2026-12-03"), d("2026-12-23")))
-        // stary koniec w sklepach (październik) przy nowej publikacji – promocja w sklepach już była
-        assertEquals(null to d("2026-10-21"), LidlParser.window(null, d("2026-10-21"), d("2026-12-03"), d("2026-12-13")))
-        assertEquals("Max's \"World\" & <b>", LidlParser.unescape("Max&#39;s &quot;World&quot; &amp; &lt;b&gt;"))
-        assertEquals("a'b", LidlParser.unescape("a&#x27;b"))
     }
 
     @Test

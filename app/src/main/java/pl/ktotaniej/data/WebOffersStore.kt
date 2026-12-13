@@ -2,7 +2,6 @@ package pl.ktotaniej.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -10,10 +9,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
-import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -30,49 +26,6 @@ interface OfferProvider {
 
     /** Promocje bez ceny jednego produktu (tylko z pliku ofert). */
     suspend fun fetchDeals(): List<Deal> = emptyList()
-}
-
-/**
- * Lidl: strona „Żywność i napoje” i pierwsze strony kategorii spożywczych (ok. 10 zapytań co kilka godzin,
- * po kolei, z przerwami). Zgodnie z robots.txt nie pobieramy kolejnych stron (`?offset=`).
- */
-class LidlProvider(private val client: OkHttpClient, private val pauseMs: Long = 600) : OfferProvider {
-    override val storeId = LidlParser.STORE_ID
-
-    override suspend fun fetch(): List<WebOffer> {
-        val offers = LinkedHashMap<String, WebOffer>()
-        val start = get(LidlParser.BASE + LidlParser.START_PATH)
-        start?.let { html -> LidlParser.parsePage(html, null).forEach { offers.putIfAbsent(it.id, it) } }
-        val categories = start?.let(LidlParser::categoryLinks).orEmpty().ifEmpty { LidlParser.DEFAULT_CATEGORY_PATHS }
-        var failed: IOException? = null
-        for ((path, name) in categories) {
-            delay(pauseMs)
-            val html = try {
-                get(LidlParser.BASE + path)
-            } catch (e: IOException) {
-                failed = e
-                null
-            } ?: continue
-            // ta sama oferta bywa na stronie startowej i w kategorii – zostawiamy wersję z kategorią
-            LidlParser.parsePage(html, name).forEach { offers[it.id] = it }
-        }
-        if (offers.isEmpty()) throw failed ?: IOException("Brak ofert na stronie")
-        return offers.values.toList()
-    }
-
-    private suspend fun get(url: String): String? = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(url)
-            .header("Accept", "text/html")
-            .header("Accept-Language", "pl-PL,pl;q=0.9")
-            .build()
-        client.newCall(request).execute().use { r ->
-            when {
-                r.code == 404 -> null
-                !r.isSuccessful -> throw IOException("HTTP ${r.code}")
-                else -> r.body?.string()
-            }
-        }
-    }
 }
 
 /**

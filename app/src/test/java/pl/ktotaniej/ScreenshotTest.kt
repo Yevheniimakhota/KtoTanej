@@ -55,7 +55,6 @@ import pl.ktotaniej.data.BiedronkaFlyers
 import pl.ktotaniej.data.WebOffersStore
 import pl.ktotaniej.data.WebOffer
 import pl.ktotaniej.data.OfferProvider
-import pl.ktotaniej.data.LidlParser
 import pl.ktotaniej.data.OfferSource
 import pl.ktotaniej.data.OpenPricesApi
 import pl.ktotaniej.data.Product
@@ -146,14 +145,14 @@ class ScreenshotTest {
     }
 
     /**
-     * Promocje Lidla z prawdziwych kafelków lidl.pl (piątek 11.12.2026), z datami przesuniętymi na dziś,
-     * żeby zrzuty wyglądały tak samo każdego dnia. Bez zdjęć – testy nie łączą się z internetem.
+     * Promocje Lidla z prawdziwych kafelków lidl.pl (piątek 11.12.2026) w postaci z pliku ofert (lidl_feed.json –
+     * wynik tools/flyers/ktfeed/lidl_web.py), z datami przesuniętymi na dziś, żeby zrzuty wyglądały tak samo
+     * każdego dnia. Bez zdjęć – testy nie łączą się z internetem.
      */
     private fun fixtureOffers() = object : OfferProvider {
         override val storeId = "lidl"
+        private val lidl = FeedOfferProvider("lidl", shiftedFeed("lidl_feed.json"))
         override suspend fun fetch(): List<WebOffer> {
-            val shift = ChronoUnit.DAYS.between(LocalDate.of(2026, 12, 11), today)
-            fun move(d: String?) = d?.let { LocalDate.parse(it).plusDays(shift).toString() }
             fun category(name: String) = when {
                 listOf("Kiwi", "Kaki", "Borówki", "Buraki", "szalotka", "jabłka").any { it in name } -> "owoce-i-warzywa"
                 listOf("Mleko", "Masło", "SERÓW").any { it in name } -> "sery-nabial-i-jaja"
@@ -161,9 +160,7 @@ class ScreenshotTest {
                 "Pepsi" in name -> "napoje"
                 else -> "slodycze-i-przekaski"
             }
-            return LidlParser.parsePage(res("lidl_page.html"), null).map {
-                it.copy(validFrom = move(it.validFrom), validTo = move(it.validTo), imageUrl = null, category = category(it.name))
-            }
+            return lidl.fetch().map { it.copy(category = category(it.name)) }
         }
     }
 
@@ -188,14 +185,17 @@ class ScreenshotTest {
         }
     }
 
-    /** Plik ofert Dino i Aldi (fragment prawdziwego z 11.12.2026), daty przesunięte na dziś, bez zdjęć. */
-    private val fixtureFeed by lazy {
+    /** Plik ofert z 11.12.2026 z datami przesuniętymi na dziś, bez zdjęć. */
+    private fun shiftedFeed(name: String): OfferFeedClient {
         val shift = ChronoUnit.DAYS.between(LocalDate.of(2026, 12, 11), today)
-        val text = Regex(""""(validFrom|validTo)":\s*"(\d{4}-\d{2}-\d{2})"""").replace(res("offer_feed.json")) { m ->
+        val text = Regex(""""(validFrom|validTo)":\s*"(\d{4}-\d{2}-\d{2})"""").replace(res(name)) { m ->
             "\"${m.groupValues[1]}\": \"${LocalDate.parse(m.groupValues[2]).plusDays(shift)}\""
         }.replace(Regex(""""(imageUrl|coverUrl)":\s*"[^"]*""""), "\"$1\": null")
-        OfferFeedClient(load = { text })
+        return OfferFeedClient(load = { text })
     }
+
+    /** Plik ofert Dino i Aldi (fragment prawdziwego z 11.12.2026). */
+    private val fixtureFeed by lazy { shiftedFeed("offer_feed.json") }
 
     /** Przykładowe „zdjęcie” zrobione przez użytkownika: kostka masła. */
     private fun butterPhoto(): Bitmap {
