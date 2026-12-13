@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Kopia zapasowa na Androidzie 6–11 (android:fullBackupContent). Tylko dane użytkownika: data.json (ceny,
+  koszyk, ustawienia), zdjęcia produktów (images/) i wybrany język. Wszystko inne jest pominięte, m.in. pliki
+  ofert offers.json i cache/offer-feed/ oraz pobrane aktualizacje cache/updates/ – po przywróceniu aplikacja
+  pobierze je od nowa. Te same reguły: data_extraction_rules.xml (Android 12+).
+-->
+<full-backup-content>
+    <include domain="file" path="data.json" />
+    <include domain="file" path="images/" />
+    <include domain="sharedpref" path="app_language.xml" />
+</full-backup-content>
