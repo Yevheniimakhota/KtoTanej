@@ -157,6 +157,14 @@ data class Settings(
     val basketOtherPacks: Boolean = false,
     /** Alkohol z gazetek – dopiero po potwierdzeniu „mam ukończone 18 lat” ([Alcohol]). */
     val showAlcohol: Boolean = false,
+    /** Sprawdzanie nowej wersji aplikacji przy starcie i raz na dobę w tle (pl.ktotaniej.update). */
+    val autoUpdateCheck: Boolean = true,
+    /** Aktualizację pobieramy tylko przez sieć bez limitu (Wi-Fi). */
+    val updateWifiOnly: Boolean = false,
+    /** Powiadomienie o nowej wersji (Android 13+ pyta o zgodę dopiero przy włączeniu). */
+    val updateNotifications: Boolean = false,
+    /** Wersja (versionCode) pominięta przyciskiem „Pomiń tę wersję”. */
+    val skippedUpdate: Int = 0,
 )
 
 @Serializable

@@ -298,4 +298,39 @@
     <string name="deal_nth_up_to">%1$d-я шт. до −%2$d%%</string>
     <string name="deal_each">каждый по %1$s</string>
     <string name="deal_open_flyer">газетка ›</string>
+
+    <!-- обновления приложения (pl.ktotaniej.update) -->
+    <string name="update_available">Доступна новая версия %1$s</string>
+    <string name="update_notes">Что нового:</string>
+    <string name="update_now">Обновить</string>
+    <string name="update_later">Позже</string>
+    <string name="update_skip">Пропустить эту версию</string>
+    <string name="update_downloading">Загрузка… %1$d%%</string>
+    <string name="update_cancel">Отмена</string>
+    <string name="update_install">Установить</string>
+    <string name="update_installing">Установка…</string>
+    <string name="update_retry">Повторить</string>
+    <string name="update_failed_network">Не удалось скачать обновление. Проверьте подключение к интернету.</string>
+    <string name="update_failed_wifi">Обновления скачиваются только по Wi-Fi – подключитесь к Wi-Fi или измените настройку на вкладке «Магазины».</string>
+    <string name="update_failed_file">Скачанный файл повреждён или это не то приложение – мы его удалили. Попробуйте ещё раз.</string>
+    <string name="update_failed_install">Установка не удалась: %1$s</string>
+    <string name="update_wrong_key_title">Другой ключ подписи</string>
+    <string name="update_wrong_key">Эта версия подписана другим ключом. Удалите приложение и установите новую версию со страницы Releases. Данные приложения (корзина, ваши цены, фото) будут удалены.</string>
+    <string name="update_open_page">Открыть страницу</string>
+    <string name="update_close">Закрыть</string>
+    <string name="update_permission_title">Разрешение на установку</string>
+    <string name="update_permission_text">Чтобы установить обновление, Android должен разрешить KtoTaniej устанавливать приложения. Откроются настройки – включите «Разрешить установку из этого источника» и вернитесь в приложение, установка продолжится сама.</string>
+    <string name="update_permission_open">Открыть настройки</string>
+    <string name="updated_to">Обновлено до %1$s</string>
+    <string name="update_ok">OK</string>
+    <string name="update_section">Обновления</string>
+    <string name="update_version">Версия приложения: %1$s</string>
+    <string name="update_auto">Автоматически проверять обновления</string>
+    <string name="update_wifi">Скачивать только по Wi-Fi</string>
+    <string name="update_notify">Уведомления о новых версиях</string>
+    <string name="update_check_now">Проверить сейчас</string>
+    <string name="update_latest">У вас последняя версия</string>
+    <string name="update_check_failed">Не удалось проверить обновления</string>
+    <string name="update_channel">Обновления</string>
+    <string name="update_notification_text">Нажмите, чтобы открыть KtoTaniej и обновить.</string>
 </resources>

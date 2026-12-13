@@ -353,6 +353,8 @@ class Repository(
 
     fun setBasketOtherPacks(on: Boolean) = local.update { d -> d.copy(settings = d.settings.copy(basketOtherPacks = on)) }
 
+    fun updateSettings(transform: (Settings) -> Settings) = local.update { d -> d.copy(settings = transform(d.settings)) }
+
     fun setShowAlcohol(on: Boolean) = local.update { d -> d.copy(settings = d.settings.copy(showAlcohol = on)) }
 
     /** Ile ukrytych ofert i promocji z alkoholem pasuje do zapytania (0, gdy alkohol jest widoczny). */

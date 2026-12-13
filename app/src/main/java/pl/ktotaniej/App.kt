@@ -17,11 +17,16 @@ import pl.ktotaniej.data.MergedOfferProvider
 import pl.ktotaniej.data.OpenPricesApi
 import pl.ktotaniej.data.Repository
 import pl.ktotaniej.data.WebOffersStore
+import pl.ktotaniej.update.UpdateController
 import java.io.File
 import java.util.concurrent.TimeUnit
 
 class App : Application() {
     lateinit var repo: Repository
+        private set
+
+    /** Aktualizacje z GitHub Releases; null w wersji debug (BuildConfig.SELF_UPDATE). */
+    var updates: UpdateController? = null
         private set
 
     override fun onCreate() {
@@ -61,6 +66,9 @@ class App : Application() {
             ),
         )
         repo = Repository(OpenPricesApi(client), LocalStore(File(filesDir, "data.json"), scope), web)
+        if (BuildConfig.SELF_UPDATE) {
+            updates = UpdateController(this, client, repo).also { it.schedule(repo.data.value.settings.autoUpdateCheck) }
+        }
         scope.launch(Dispatchers.IO) { runCatching { repo.cleanupImages() } }
         // promocje odświeżamy też przy każdym powrocie do aplikacji (AppRoot)
         scope.launch { runCatching { repo.refreshWebOffers() } }

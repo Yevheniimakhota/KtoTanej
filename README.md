@@ -46,6 +46,10 @@ Android-приложение: сканируете штрих-код или ищ
 |---|---|---|---|
 | ![](docs/screenshots/35_alcohol_hidden_pl.png) | ![](docs/screenshots/36_alcohol_dialog_pl.png) | ![](docs/screenshots/37_alcohol_search_pl.png) | ![](docs/screenshots/38_alcohol_switch_pl.png) |
 
+| Обновление: баннер, загрузка, другой ключ |
+|---|
+| ![](docs/screenshots/39_update_banner_pl.png) |
+
 Интерфейс на польском и русском. По умолчанию — как язык телефона (польский для всех языков, кроме русского);
 переключить можно во вкладке «Sklepy / Магазины» → «Język aplikacji» (Jak w telefonie / Polski / Русский).
 На Android 13+ тот же выбор есть в настройках системы: Приложения → KtoTaniej → Язык.
@@ -53,11 +57,23 @@ Android-приложение: сканируете штрих-код или ищ
 ## Установка
 
 1. Откройте **[Releases → latest](../../releases/latest)** и скачайте `KtoTaniej.apk`.
-   APK собирается автоматически (GitHub Actions) после каждого изменения в ветке `main`.
+   APK собирается автоматически (GitHub Actions) после каждого изменения в ветке `main`: каждая сборка —
+   отдельный релиз `v1.0.N` со списком изменений, `KtoTaniej.apk` и `version.json` (по нему приложение узнаёт
+   о новой версии). Хранятся 15 последних релизов, к предыдущей версии можно вернуться.
 2. Откройте файл на телефоне и разрешите установку из этого источника.
 3. Требуется Android 8.0 или новее. Сервисы Google не нужны: распознавание кодов и текста работает офлайн.
 
 Новые версии ставятся поверх старых, данные сохраняются.
+
+**Обновления внутри приложения.** Приложение само проверяет, есть ли новая версия: при запуске и при возврате
+(не чаще раза в 6 часов) и раз в сутки в фоне. Над поиском появляется баннер «Dostępna nowa wersja 1.0.N» со
+списком изменений и кнопками «Aktualizuj», «Później», «Pomiń tę wersję». После нажатия «Aktualizuj» APK
+скачивается (полоска прогресса, можно отменить) и перед установкой проверяется: размер и SHA-256 совпадают с
+`version.json`, это тот же пакет `pl.ktotaniej`, версия выше установленной и **подпись та же**, что у
+установленного приложения. Если что-то не сходится, файл удаляется. Устанавливает система (PackageInstaller): при
+первом обновлении Android попросит разрешить KtoTaniej устанавливать приложения. Настройки во вкладке «Sklepy»:
+«Automatycznie sprawdzaj aktualizacje», «Pobieraj tylko przez Wi-Fi», «Powiadomienia o nowych wersjach»
+(разрешение на уведомления спрашивается только при включении), «Sprawdź teraz».
 
 > **Один раз нужно переустановить (декабрь 2026).** Старый ключ подписи лежал в открытом репозитории, поэтому
 > его заменили новым. Версия с новым ключом не встанет поверх старой: удалите старое приложение KtoTaniej и
@@ -320,7 +336,7 @@ Run workflow.
 ## Сборка
 
 ```bash
-./gradlew :app:assembleRelease        # APK: app/build/outputs/apk/release/app-release.apk
+./gradlew :app:assembleRelease -PversionCode=500   # APK: app/build/outputs/apk/release/app-release.apk
 ./gradlew :app:testDebugUnitTest      # все тесты, кроме скриншотных: парсеры, файл акций, логика сравнения, акции без цены, алкоголь, API, фото
 ./gradlew :app:testDebugUnitTest -Pscreenshots   # только скриншотные тесты (ScreenshotTest)
 python3 -m unittest discover -s tools/flyers/tests -t tools/flyers    # тесты сборщика акций Dino, Aldi, Stokrotki и Biedronki
@@ -335,6 +351,10 @@ GAZETKI_TOKEN=… python3 tools/flyers/feed.py --out out/feed.json      # соб
 
 Нужен JDK 17+ и Android SDK (compileSdk 36). Скриншот-тесты (Robolectric + Roborazzi)
 сохраняют экраны в `app/build/screenshots/`.
+
+Номер версии в CI — номер запуска сборки (`versionName = 1.0.N`, `versionCode = N + 1`, тег `v1.0.N`).
+Локальная release-сборка требует `-PversionCode=…` (больше установленного), иначе Gradle останавливается с
+объяснением; debug без номера получает `versionCode = 1`.
 
 Без ключа подписи `assembleRelease` собирает неподписанный `app-release-unsigned.apk` и пишет об этом
 предупреждение. Отладочная сборка (`assembleDebug`) подписывается стандартным debug-ключом и ставится

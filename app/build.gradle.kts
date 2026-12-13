@@ -33,6 +33,12 @@ val releaseKey: ReleaseKey? = run {
     } else null
 }
 
+// w CI versionCode = numer uruchomienia + 1, versionName = 1.0.<numer uruchomienia> (tag v1.0.<numer>)
+val appVersionCode: Int? = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.let { it + 1 }
+    ?: providers.gradleProperty("versionCode").orNull?.toIntOrNull()
+
+val repoUrl = "https://github.com/Yevheniimakhota/KtoTanej"
+
 android {
     namespace = "pl.ktotaniej"
     compileSdk = 36
@@ -41,10 +47,12 @@ android {
         applicationId = "pl.ktotaniej"
         minSdk = 26
         targetSdk = 36
-        // w GitHub Actions numer kompilacji rośnie z każdym pushem – aktualizacja „na wierzch”
-        val build = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0
-        versionCode = 1 + build
-        versionName = "1.0.$build"
+        // numer wersji: w CI numer uruchomienia (rośnie z każdym pushem), lokalnie -PversionCode=…;
+        // bez żadnego z nich – 1 (tylko debug, release przerywa budowę, patrz niżej)
+        versionCode = appVersionCode ?: 1
+        versionName = "1.0.${(appVersionCode ?: 1) - 1}"
+        buildConfigField("String", "UPDATE_URL", "\"$repoUrl/releases/latest/download/version.json\"")
+        buildConfigField("String", "RELEASES_URL", "\"$repoUrl/releases/latest\"")
 
         // tylko procesory ARM (praktycznie wszystkie telefony) – APK 3× mniejszy
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
@@ -68,11 +76,15 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (releaseKey != null) signingConfigs.getByName("release") else null
+            // aktualizacja z GitHub Releases (przy publikacji w Google Play – wyłączyć w osobnym flavorze)
+            buildConfigField("boolean", "SELF_UPDATE", "true")
         }
         debug {
             // standardowy klucz debug; osobny identyfikator – instaluje się obok wersji z Releases
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
+            // wersja z Releases to inny pakiet i inny klucz – debug jej nie instaluje
+            buildConfigField("boolean", "SELF_UPDATE", "false")
         }
     }
 
@@ -133,6 +145,8 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.8.1")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
     implementation("io.coil-kt:coil-compose:2.7.0")
+    // sprawdzanie aktualizacji w tle raz na dobę
+    implementation("androidx.work:work-runtime-ktx:2.12.0")
 
     testImplementation("junit:junit:4.13.2")
     // zrzuty ekranu w testach (Robolectric + Roborazzi) – bez emulatora
@@ -142,6 +156,16 @@ dependencies {
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+gradle.taskGraph.whenReady {
+    val release = allTasks.any { it.project == project && Regex("(assemble|bundle|package|install)Release").matches(it.name) }
+    if (release && appVersionCode == null) {
+        throw GradleException(
+            "KtoTaniej: wersja release potrzebuje numeru wersji – w CI to GITHUB_RUN_NUMBER, lokalnie podaj " +
+                "-PversionCode=<numer większy niż zainstalowany> (np. ./gradlew :app:assembleRelease -PversionCode=500).",
+        )
+    }
 }
 
 if (releaseKey == null) {

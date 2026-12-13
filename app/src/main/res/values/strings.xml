@@ -306,4 +306,39 @@
     <string name="deal_nth_up_to">%1$d. szt. do −%2$d%%</string>
     <string name="deal_each">każdy po %1$s</string>
     <string name="deal_open_flyer">gazetka ›</string>
+
+    <!-- aktualizacje aplikacji (pl.ktotaniej.update) -->
+    <string name="update_available">Dostępna nowa wersja %1$s</string>
+    <string name="update_notes">Co nowego:</string>
+    <string name="update_now">Aktualizuj</string>
+    <string name="update_later">Później</string>
+    <string name="update_skip">Pomiń tę wersję</string>
+    <string name="update_downloading">Pobieranie… %1$d%%</string>
+    <string name="update_cancel">Anuluj</string>
+    <string name="update_install">Zainstaluj</string>
+    <string name="update_installing">Instalowanie…</string>
+    <string name="update_retry">Spróbuj ponownie</string>
+    <string name="update_failed_network">Nie udało się pobrać aktualizacji. Sprawdź połączenie z internetem.</string>
+    <string name="update_failed_wifi">Aktualizacje pobieramy tylko przez Wi-Fi – połącz się z Wi-Fi albo zmień ustawienie w zakładce Sklepy.</string>
+    <string name="update_failed_file">Pobrany plik jest uszkodzony albo to nie ta aplikacja – usunęliśmy go. Spróbuj ponownie.</string>
+    <string name="update_failed_install">Instalacja nie powiodła się: %1$s</string>
+    <string name="update_wrong_key_title">Inny klucz podpisu</string>
+    <string name="update_wrong_key">Ta wersja jest podpisana innym kluczem. Odinstaluj aplikację i zainstaluj nową wersję ze strony Releases. Dane aplikacji (koszyk, Twoje ceny, zdjęcia) zostaną usunięte.</string>
+    <string name="update_open_page">Otwórz stronę</string>
+    <string name="update_close">Zamknij</string>
+    <string name="update_permission_title">Zgoda na instalację</string>
+    <string name="update_permission_text">Aby zainstalować aktualizację, Android musi pozwolić KtoTaniej instalować aplikacje. Otworzą się ustawienia – włącz „Zezwalaj z tego źródła” i wróć do aplikacji, instalacja ruszy sama.</string>
+    <string name="update_permission_open">Otwórz ustawienia</string>
+    <string name="updated_to">Zaktualizowano do %1$s</string>
+    <string name="update_ok">OK</string>
+    <string name="update_section">Aktualizacje</string>
+    <string name="update_version">Wersja aplikacji: %1$s</string>
+    <string name="update_auto">Automatycznie sprawdzaj aktualizacje</string>
+    <string name="update_wifi">Pobieraj tylko przez Wi-Fi</string>
+    <string name="update_notify">Powiadomienia o nowych wersjach</string>
+    <string name="update_check_now">Sprawdź teraz</string>
+    <string name="update_latest">Masz najnowszą wersję</string>
+    <string name="update_check_failed">Nie udało się sprawdzić aktualizacji</string>
+    <string name="update_channel">Aktualizacje</string>
+    <string name="update_notification_text">Dotknij, aby otworzyć KtoTaniej i zaktualizować.</string>
 </resources>

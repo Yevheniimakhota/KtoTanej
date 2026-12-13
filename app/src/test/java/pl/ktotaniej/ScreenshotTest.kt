@@ -64,6 +64,9 @@ import pl.ktotaniej.data.UserPrice
 import pl.ktotaniej.ui.AppRoot
 import pl.ktotaniej.ui.LocalRepo
 import pl.ktotaniej.ui.theme.KtoTaniejTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
 import java.io.File
 import java.time.temporal.ChronoUnit
 import java.time.LocalDate
@@ -589,5 +592,38 @@ class ScreenshotTest {
         compose.waitForIdle()
         compose.onNode(isToggleable() and hasText("Pokazuj oferty z alkoholem")).assertIsOn()
         shot("38_alcohol_switch_pl")
+    }
+
+    /** Baner aktualizacji nad wyszukiwarką: nowa wersja z listą zmian i pobieranie z paskiem postępu. */
+    @Test
+    fun updateBanner() {
+        val info = pl.ktotaniej.update.UpdateInfo(
+            versionCode = 124, versionName = "1.0.123",
+            apkUrl = "https://github.com/Yevheniimakhota/KtoTanej/releases/download/v1.0.123/KtoTaniej.apk",
+            sha256 = "0".repeat(64), size = 12_000_000,
+            notes = "- Alkohol z powrotem: kategoria „alkohol” i potwierdzenie 18+\n- Aldi: cena za kg nie udaje już starej ceny\n- Szybsze odświeżanie ofert",
+        )
+        compose.setContent {
+            KtoTaniejTheme {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.padding(12.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                ) {
+                    pl.ktotaniej.ui.components.UpdateBanner(
+                        info, pl.ktotaniej.update.DownloadState.Idle, false, {}, {}, {}, {}, {}, {}, {},
+                    )
+                    pl.ktotaniej.ui.components.UpdateBanner(
+                        info, pl.ktotaniej.update.DownloadState.Running(info, 0.42f), false, {}, {}, {}, {}, {}, {}, {},
+                    )
+                    pl.ktotaniej.ui.components.UpdateBanner(
+                        info, pl.ktotaniej.update.DownloadState.Failed(info, pl.ktotaniej.update.UpdateProblem.WRONG_SIGNATURE),
+                        false, {}, {}, {}, {}, {}, {}, {},
+                    )
+                }
+            }
+        }
+        waitText("Dostępna nowa wersja 1.0.123")
+        waitText("Pobieranie… 42%")
+        shot("39_update_banner_pl")
     }
 }

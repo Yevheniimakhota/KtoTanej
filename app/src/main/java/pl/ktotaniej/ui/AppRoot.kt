@@ -1,5 +1,6 @@
 package pl.ktotaniej.ui
 
+import pl.ktotaniej.update.LocalUpdates
 import android.net.Uri
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -121,12 +122,15 @@ fun AppRoot() {
 
     val userImages = remember(data.productImages) { UserImages(data.productImages, repo.images.dir) }
     val appScope = rememberCoroutineScope()
+    val updates = LocalUpdates.current
 
     var today by remember { mutableStateOf(LocalDate.now()) }
     LifecycleResumeEffect(Unit) {
         today = LocalDate.now()
         // promocje ze stron sklepów: pobieramy, jeśli są z poprzedniego dnia lub sprzed kilku godzin
         appScope.launch { runCatching { repo.refreshWebOffers() } }
+        // nowa wersja aplikacji: po ~3 s, nie częściej niż co 6 godzin
+        updates?.checkInBackground()
         onPauseOrDispose { }
     }
     LaunchedEffect(today) {

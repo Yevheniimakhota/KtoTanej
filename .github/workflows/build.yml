@@ -11,6 +11,11 @@ on:
 permissions:
   contents: write
 
+# dwa wydania naraz pomieszałyby numery wersji i listę zmian
+concurrency:
+  group: build-apk
+  cancel-in-progress: false
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -19,6 +24,9 @@ jobs:
       HAS_KEY: ${{ secrets.KTOTANIEJ_KEYSTORE_BASE64 != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # cała historia i tagi – lista zmian od poprzedniego wydania
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -61,13 +69,58 @@ jobs:
           name: KtoTaniej-apk
           path: KtoTaniej.apk
 
-      - name: Opublikuj w Releases (tag „latest”)
+      - name: Lista zmian i version.json
+        if: env.HAS_KEY == 'true'
+        run: |
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          BADGING=$("$BT/aapt2" dump badging KtoTaniej.apk)
+          VERSION_CODE=$(echo "$BADGING" | sed -n "s/.*versionCode='\([0-9]*\)'.*/\1/p" | head -n 1)
+          VERSION_NAME=$(echo "$BADGING" | sed -n "s/.*versionName='\([^']*\)'.*/\1/p" | head -n 1)
+          MIN_SDK=$(echo "$BADGING" | sed -n "s/^\(min\)\?[sS]dkVersion:'\([0-9]*\)'.*/\2/p" | head -n 1)
+          CERT=$("$BT/apksigner" verify --print-certs KtoTaniej.apk | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n 1)
+          TAG="v$VERSION_NAME"
+          if [ "$VERSION_NAME" != "1.0.$GITHUB_RUN_NUMBER" ]; then
+            echo "::error::Wersja w APK ($VERSION_NAME) nie zgadza się z numerem uruchomienia ($GITHUB_RUN_NUMBER)"
+            exit 1
+          fi
+          # zmiany od poprzedniego wydania v1.0.* (najwyżej 30 wierszy)
+          PREV=$(git tag --list 'v1.0.*' --sort=-v:refname | head -n 1)
+          if [ -n "$PREV" ]; then RANGE="$PREV..HEAD"; else RANGE="HEAD"; fi
+          git log "$RANGE" --no-merges --pretty='- %s' | head -n 30 > notes.md
+          [ -s notes.md ] || echo "- Wersja zbudowana z commita ${GITHUB_SHA::7}" > notes.md
+          export VERSION_CODE VERSION_NAME MIN_SDK CERT TAG
+          python3 - <<'PY'
+          import hashlib, json, os
+          apk = open("KtoTaniej.apk", "rb").read()
+          info = {
+              "versionCode": int(os.environ["VERSION_CODE"]),
+              "versionName": os.environ["VERSION_NAME"],
+              "apkUrl": f"https://github.com/{os.environ['GITHUB_REPOSITORY']}/releases/download/{os.environ['TAG']}/KtoTaniej.apk",
+              "sha256": hashlib.sha256(apk).hexdigest(),
+              "size": len(apk),
+              "minSdk": int(os.environ["MIN_SDK"] or 26),
+              "certSha256": os.environ["CERT"].lower(),
+              "notes": open("notes.md", encoding="utf-8").read().strip(),
+          }
+          json.dump(info, open("version.json", "w", encoding="utf-8"), ensure_ascii=False, indent=2)
+          print(json.dumps({k: v for k, v in info.items() if k != "notes"}, indent=2))
+          PY
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=$VERSION_NAME" >> "$GITHUB_ENV"
+
+      - name: Opublikuj wydanie
         if: env.HAS_KEY == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          # dawny tag „latest” (wydanie nadpisywane przy każdej budowie) – jednorazowo usuwamy
           gh release delete latest --yes --cleanup-tag || true
-          gh release create latest KtoTaniej.apk \
-            --title "KtoTaniej – najnowsza wersja (build ${GITHUB_RUN_NUMBER})" \
-            --notes "APK zbudowany automatycznie z commita ${GITHUB_SHA::7}. Pobierz KtoTaniej.apk i zainstaluj na telefonie." \
+          gh release create "$TAG" KtoTaniej.apk version.json \
+            --target "$GITHUB_SHA" \
+            --title "KtoTaniej $VERSION_NAME" \
+            --notes-file notes.md \
             --latest
+          # zostawiamy 15 najnowszych wydań
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --paginate --jq '.[].tag_name' \
+            | grep -E '^v1\.0\.[0-9]+$' | sort -t. -k3 -n -r | tail -n +16 \
+            | while read -r old; do gh release delete "$old" --yes --cleanup-tag || true; done
