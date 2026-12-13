@@ -6,6 +6,7 @@ Każdy produkt ma okres promocji (validFromLocalDate–validUntilLocalDate), cen
 import json
 import re
 
+from .flyertext import pack_kg
 from .model import category_for, fold, offer, parse_amount, promo
 
 STORE_ID = "aldi"
@@ -41,19 +42,38 @@ def sections(res):
     return out
 
 
-_REGULAR = re.compile(r"CENA\s+REGULARNA:\s*(\d+[.,]\d{2})", re.I)
+# „Cena regularna: 7,99 zł/szt.” albo „… zł/opak.” – za opakowanie; „Cena regularna: 324,75 zł/kg.” – za kg
+# (także „zł/l”, „zł/100 g”): taką cenę przeliczamy z gramatury, bez gramatury jej nie podajemy
+_REGULAR = re.compile(
+    r"CENA\s+REGULARNA:\s*(\d+[.,]\d{2})\s*z[łl]?\s*[./]?\s*(?:(?:1\s*)?(kg|l)\b|100\s*(g|ml)\b)?", re.I)
 _GRATIS = re.compile(r"(\d+)\s*\+\s*(\d+)\s*GRATIS", re.I)
 _PERCENT = re.compile(r"(\d+)\s*%")
 _QTY = re.compile(r"PRZY\s+ZAKUPIE\s+(\d+)", re.I)
 
 
-def price_terms(p):
-    """(cena, cena regularna, promocja) z jednego wpisu promotionPrices."""
+def regular_price(info, pack=None, per_kg=False):
+    """Cena regularna opakowania z opisu ceny; za kg / l / 100 g przeliczona przez gramaturę [pack]."""
+    m = _REGULAR.search(info or "")
+    if not m:
+        return None
+    value = parse_amount(m.group(1))
+    per_100 = m.group(3) is not None
+    if m.group(2) is None and not per_100:
+        return value  # za sztukę / opakowanie
+    if per_kg:
+        return round(value * 10, 2) if per_100 else value
+    kg = pack_kg(pack) if pack else None
+    if not kg:
+        return None
+    return round(value * kg * (10 if per_100 else 1), 2)
+
+
+def price_terms(p, pack=None, per_kg=False):
+    """(cena, cena regularna, promocja) z jednego wpisu promotionPrices; [pack] – gramatura („40 g”)."""
     label = ((p.get("priceTagLabels") or {}).get("promoText1") or "").strip()
     value = float(p["priceValue"])
     info = " ".join(b.get("basePriceAdditionalInformation") or "" for b in p.get("basePrice") or [])
-    m = _REGULAR.search(info)
-    regular = parse_amount(m.group(1)) if m else None
+    regular = regular_price(info, pack, per_kg)
     strike = ((p.get("strikePrice") or {}).get("strikePriceValue"))
     if not label:
         return value, value, promo("NONE")
@@ -126,7 +146,7 @@ def build(res):
         for p in product.get("promotionPrices") or []:
             if p.get("priceValue") is None:
                 continue
-            price, regular, pr = price_terms(p)
+            price, regular, pr = price_terms(p, None if per_kg else packaging(unit), per_kg)
             offers.append(offer(
                 STORE_ID, f"{pid}-{p.get('validFromLocalDate', '')}", _name(product), price,
                 regular=regular, promo_=pr, packaging=None if per_kg else packaging(unit),

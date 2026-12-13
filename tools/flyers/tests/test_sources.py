@@ -137,6 +137,32 @@ class AldiTest(unittest.TestCase):
         self.assertNotIn("promo", focaccia)  # nowość w zwykłej cenie
         self.assertEqual(focaccia["regularPrice"], 2.69)
 
+    def test_regular_price_per_kg_is_not_pack_price(self):
+        """„Cena regularna: 324,75 zł/kg.” (borowiki 40 g, 12,99 zł) to cena za kg – nie −96%."""
+        borowiki = {"objectID": "80170570000", "name": "Borowiki suszone", "brandName": "ALL SEASONS",
+                    "salesUnit": "opak. 40 g", "productSlug": "borowiki-suszone-80170570000",
+                    "hierarchicalCategories": {"lvl0": ["Artykuły spożywcze"]},
+                    "promotionPrices": [{"priceValue": 12.99, "priceTagLabels": {"promoText1": "2+1 GRATIS"},
+                                         "basePrice": [{"basePriceValue": 324.75, "basePriceScale": "1 kg",
+                                                        "basePriceAdditionalInformation": "Cena regularna: 324,75 zł/kg."}],
+                                         "validFromLocalDate": "2026-12-14", "validUntilLocalDate": "2026-12-20"}]}
+        o = aldi.build({"algoliaDataMap": {"80170570000": borowiki}})[0]
+        self.assertEqual((o["price"], o["regularPrice"]), (12.99, 12.99))
+        self.assertEqual(o["promo"], {"type": "BUY_GET", "qty": 2, "free": 1})
+
+        def regular(info, pack, per_kg=False):
+            p = {"priceValue": 1.0, "priceTagLabels": {"promoText1": "AKCJA"},
+                 "basePrice": [{"basePriceAdditionalInformation": info}]}
+            return aldi.price_terms(p, pack, per_kg)[1]
+        self.assertEqual(regular("CENA REGULARNA: 7,99 zł/szt. ( 61,46 zł/kg) ", "130 g"), 7.99)
+        self.assertEqual(regular("CENA REGULARNA: 2,99 zł/opak. (kg =49,83 zł)", "60 g"), 2.99)
+        self.assertEqual(regular("Cena regularna: 6,66 zł/l", "1,5 l"), 9.99)
+        self.assertEqual(regular("Cena regularna: 1,20 zł/100 g", "250 g"), 3.0)
+        # bez gramatury ceny za kg nie da się przeliczyć – lepiej nie podawać
+        self.assertIsNone(regular("Cena regularna: 324,75 zł/kg.", None))
+        # produkt na wagę: cena za kg to jego cena
+        self.assertEqual(regular("Cena regularna: 39,99 zł/kg", None, per_kg=True), 39.99)
+
     def test_non_food_skipped(self):
         names = " ".join(self.offers())
         self.assertNotIn("Skarpety", names)
