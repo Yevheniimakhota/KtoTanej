@@ -39,6 +39,10 @@ val appVersionCode: Int? = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull()?.le
 
 val repoUrl = "https://github.com/Yevheniimakhota/KtoTanej"
 
+// plik ofert z zadania „Oferty z gazetek” (gałąź data); fork może podać własny: -PfeedUrl=https://…/feed.json
+val feedUrl: String = providers.gradleProperty("feedUrl").orNull
+    ?: "https://raw.githubusercontent.com/Yevheniimakhota/KtoTanej/data/feed.json"
+
 android {
     namespace = "pl.ktotaniej"
     compileSdk = 36
@@ -53,6 +57,7 @@ android {
         versionName = "1.0.${(appVersionCode ?: 1) - 1}"
         buildConfigField("String", "UPDATE_URL", "\"$repoUrl/releases/latest/download/version.json\"")
         buildConfigField("String", "RELEASES_URL", "\"$repoUrl/releases/latest\"")
+        buildConfigField("String", "FEED_URL", "\"$feedUrl\"")
 
         // tylko procesory ARM (praktycznie wszystkie telefony) – APK 3× mniejszy
         ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }

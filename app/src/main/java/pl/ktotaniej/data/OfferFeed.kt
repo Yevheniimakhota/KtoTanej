@@ -8,6 +8,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import pl.ktotaniej.BuildConfig
 import java.io.IOException
 
 /**
@@ -39,7 +40,7 @@ class OfferFeedClient(
     private val load: suspend () -> String,
     private val clock: () -> Long = System::currentTimeMillis,
 ) {
-    constructor(client: OkHttpClient, url: String = FEED_URL) : this(load = { download(client, url) })
+    constructor(client: OkHttpClient, url: String = BuildConfig.FEED_URL) : this(load = { download(client, url) })
 
     private val json = Json { ignoreUnknownKeys = true; coerceInputValues = true }
     private val mutex = Mutex()
@@ -56,7 +57,6 @@ class OfferFeedClient(
     }
 
     companion object {
-        const val FEED_URL = "https://raw.githubusercontent.com/Yevheniimakhota/KtoTanej/data/feed.json"
         const val SUPPORTED_VERSION = 1
         const val FEED_MAX_AGE_MS = 60 * 60 * 1000L
         private const val REUSE_MS = 2 * 60 * 1000L
