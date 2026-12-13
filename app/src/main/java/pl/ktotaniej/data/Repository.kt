@@ -11,6 +11,8 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -43,7 +45,9 @@ class Repository(
 
     /**
      * Promocje pobrane automatycznie ze stron sklepów i z gazetek; alkohol dopiero po potwierdzeniu
-     * „mam ukończone 18 lat” ([Settings.showAlcohol]). Liczone od razu w wątku, który zmienił dane.
+     * „mam ukończone 18 lat” ([Settings.showAlcohol]). Liczone od razu w wątku, który zmienił dane
+     * (Unconfined): nowe oferty publikuje [WebOffersStore.refresh] na [Dispatchers.Default], więc
+     * [Alcohol.hide] liczy się tam; przełącznik alkoholu – w wątku ustawień, z pamięcią [hiddenMemo].
      */
     val web: StateFlow<WebOffers> = combine(
         rawWeb,
@@ -64,6 +68,16 @@ class Repository(
     val images = ImageFiles(File(local.dir, "images"))
 
     private val productCache = ConcurrentHashMap<String, Product>()
+
+    init {
+        // nowe oferty: karty ofert („web:…”) i owoców/warzyw („cat:…”) liczymy od nowa – nazwa, zdjęcie
+        // i gramatura mogły się zmienić (produkty z bazy po kodzie EAN zostają)
+        CoroutineScope(SupervisorJob() + Dispatchers.Unconfined).launch {
+            rawWeb.drop(1).collect {
+                productCache.keys.removeIf { k -> k.startsWith(WebOffer.KEY_PREFIX) || k.startsWith(ProduceItem.KEY_PREFIX) }
+            }
+        }
+    }
 
     // ---------- produkty ----------
 
@@ -149,27 +163,32 @@ class Repository(
         val q = polish ?: original
         if (onlyWithPrices) {
             if (page > 1) return SearchResult(emptyList(), false)
-            val d = data.value
-            val w = web.value
-            val produce = (produceHits(original, d, w) + (polish?.let { produceHits(it, d, w) } ?: emptyList()))
-            val hits = (produce + searchLocal(q))
-                .distinctBy { it.key }
-                .filter { p -> localObservations(p.key, d, w).isNotEmpty() }
-                // „Pomarańcza siatka 1kg” z Dino jest na karcie „Pomarańcze” – nie pokazujemy jej drugi raz
-                .distinctBy { w.groupOf(it.key) ?: it.key }
-            hits.forEach { if (it.name.isNotBlank()) productCache.putIfAbsent(it.key, it) }
-            return SearchResult(hits, false)
+            // przegląd wszystkich ofert i cen – poza wątkiem głównym
+            return withContext(Dispatchers.Default) {
+                val d = data.value
+                val w = web.value
+                val produce = (produceHits(original, d, w) + (polish?.let { produceHits(it, d, w) } ?: emptyList()))
+                val hits = (produce + searchLocal(q))
+                    .distinctBy { it.key }
+                    .filter { p -> localObservations(p.key, d, w).isNotEmpty() }
+                    // „Pomarańcza siatka 1kg” z Dino jest na karcie „Pomarańcze” – nie pokazujemy jej drugi raz
+                    .distinctBy { w.groupOf(it.key) ?: it.key }
+                hits.forEach { if (it.name.isNotBlank()) productCache.putIfAbsent(it.key, it) }
+                SearchResult(hits, false)
+            }
         }
         val remote = searchRemote(q, page)
         if (page > 1) return SearchResult(remote.products, remote.page < remote.pages)
-        val localHits = searchLocal(q)
-        val w = web.value
-        val produce = produceHits(original, data.value, w) + (polish?.let { produceHits(it, data.value, w) } ?: emptyList())
-        val seen = HashSet<String>()
-        val merged = (produce + localHits + remote.products)
-            .filter { seen.add(it.key) && w.groupOf(it.key)?.let { g -> seen.add("group:$g") } != false }
-        merged.forEach { if (it.name.isNotBlank()) productCache.putIfAbsent(it.key, it) }
-        return SearchResult(merged, remote.page < remote.pages)
+        return withContext(Dispatchers.Default) {
+            val localHits = searchLocal(q)
+            val w = web.value
+            val produce = produceHits(original, data.value, w) + (polish?.let { produceHits(it, data.value, w) } ?: emptyList())
+            val seen = HashSet<String>()
+            val merged = (produce + localHits + remote.products)
+                .filter { seen.add(it.key) && w.groupOf(it.key)?.let { g -> seen.add("group:$g") } != false }
+            merged.forEach { if (it.name.isNotBlank()) productCache.putIfAbsent(it.key, it) }
+            SearchResult(merged, remote.page < remote.pages)
+        }
     }
 
     private suspend fun searchRemote(q: String, page: Int): ProductPage {

@@ -1,6 +1,7 @@
 package pl.ktotaniej.data
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -126,16 +127,23 @@ class WebOffersStore(
         feed != null && feed.flyers.isNotEmpty() && now - feed.flyersFetchedAt <= MAX_AGE_MS &&
             date(feed.flyersFetchedAt) == date(now)
 
-    /** Zwraca liczbę sieci, których nie udało się odświeżyć. */
-    suspend fun refresh(force: Boolean): Int = mutex.withLock {
+    /**
+     * Zwraca liczbę sieci, których nie udało się odświeżyć. Całość poza wątkiem głównym ([Dispatchers.Default]:
+     * rozbiór pliku ofert, indeksy [WebOffers]); nowe oferty publikujemy i zapisujemy raz – na końcu.
+     */
+    suspend fun refresh(force: Boolean): Int = withContext(Dispatchers.Default) { mutex.withLock { refreshLocked(force) } }
+
+    private suspend fun refreshLocked(force: Boolean): Int {
         val todo = allStoreIds.filter { force || needsRefresh(it) }
         if (todo.isEmpty()) return 0
         _refreshing.value = true
         var errors = 0
+        val feeds = LinkedHashMap(_offers.value.feeds)
+        var changed = false
         try {
             for (storeId in todo) {
                 val now = clock()
-                val old = _offers.value.feeds[storeId]
+                val old = feeds[storeId]
                 val feed = try {
                     val provider = providers.firstOrNull { it.storeId == storeId }
                     val offers = provider?.fetch().orEmpty()
@@ -172,19 +180,25 @@ class WebOffersStore(
                         lastAttempt = now,
                     )
                 }
-                _offers.value = WebOffers(_offers.value.feeds + (storeId to feed))
-                save()
+                feeds[storeId] = feed
+                changed = true
             }
         } finally {
+            // także po przerwaniu – to, co już pobraliśmy, zostaje (jedno przeliczenie indeksów, jeden zapis)
+            if (changed) {
+                val published = WebOffers(feeds.toMap())
+                _offers.value = published
+                withContext(NonCancellable) { save(published.feeds) }
+            }
             _refreshing.value = false
         }
-        errors
+        return errors
     }
 
-    private suspend fun save() = withContext(Dispatchers.IO) {
+    private suspend fun save(feeds: Map<String, StoreFeed>) = withContext(Dispatchers.IO) {
         runCatching {
             val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(json.encodeToString(WebOffersFile.serializer(), WebOffersFile(_offers.value.feeds)))
+            tmp.writeText(json.encodeToString(WebOffersFile.serializer(), WebOffersFile(feeds)))
             if (!tmp.renameTo(file)) {
                 file.delete()
                 tmp.renameTo(file)

@@ -50,7 +50,9 @@ class OfferFeedClient(
 
     suspend fun feed(): RemoteFeed = mutex.withLock {
         cached?.takeIf { clock() - it.first < REUSE_MS }?.let { return it.second }
-        val feed = json.decodeFromString(RemoteFeed.serializer(), load())
+        val text = load()
+        // ok. 1,2 MB JSON – rozbiór poza wątkiem głównym
+        val feed = withContext(Dispatchers.Default) { json.decodeFromString(RemoteFeed.serializer(), text) }
         if (feed.version > SUPPORTED_VERSION) throw IOException("Nowy format pliku ofert – zaktualizuj aplikację")
         cached = clock() to feed
         feed
