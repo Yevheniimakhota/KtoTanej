@@ -60,7 +60,7 @@ class WebOffersStore(
     private val allStoreIds: List<String> get() = (storeIds + flyerStoreIds).distinct()
 
     private fun load(): WebOffersFile = try {
-        if (file.exists()) json.decodeFromString(WebOffersFile.serializer(), file.readText()) else WebOffersFile()
+        file.readAtomically()?.let { json.decodeFromString(WebOffersFile.serializer(), it) } ?: WebOffersFile()
     } catch (e: Exception) {
         WebOffersFile()
     }
@@ -151,12 +151,7 @@ class WebOffersStore(
 
     private suspend fun save(feeds: Map<String, StoreFeed>) = withContext(Dispatchers.IO) {
         runCatching {
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(json.encodeToString(WebOffersFile.serializer(), WebOffersFile(feeds)))
-            if (!tmp.renameTo(file)) {
-                file.delete()
-                tmp.renameTo(file)
-            }
+            file.writeAtomically(json.encodeToString(WebOffersFile.serializer(), WebOffersFile(feeds)))
         }
     }
 

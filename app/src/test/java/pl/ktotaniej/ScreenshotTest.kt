@@ -298,10 +298,10 @@ class ScreenshotTest {
         }
     }
 
-    private fun start(providers: List<OfferProvider>? = null, data: AppData = demoData()) {
+    private fun start(providers: List<OfferProvider>? = null, data: AppData = demoData(), rawData: String? = null): File {
         val dir = File(System.getProperty("java.io.tmpdir"), "ktotaniej-" + System.nanoTime()).apply { mkdirs() }
         val file = File(dir, "data.json")
-        file.writeText(Json { encodeDefaults = true }.encodeToString(AppData.serializer(), data))
+        file.writeText(rawData ?: Json { encodeDefaults = true }.encodeToString(AppData.serializer(), data))
         File(dir, "images").apply { mkdirs() }.resolve("p_maslo.jpg").outputStream().use {
             butterPhoto().compress(Bitmap.CompressFormat.JPEG, 90, it)
         }
@@ -316,6 +316,7 @@ class ScreenshotTest {
                 CompositionLocalProvider(LocalRepo provides repo) { AppRoot() }
             }
         }
+        return dir
     }
 
     private fun waitText(text: String, substring: Boolean = false) =
@@ -600,6 +601,16 @@ class ScreenshotTest {
      * Karty i aplikacje: jednorazowe pytanie na ekranie głównym; bez Moja Biedronka i Lidl Plus ceny „z kartą”
      * tych sieci (bez ceny bez karty) są pokazywane z dopiskiem i nie wygrywają porównania; zmiana w „Sklepy”.
      */
+    /** Uszkodzony plik danych: komunikat, kopia w data.json.broken, aplikacja działa dalej od zera (jednorazowość: StorageTest). */
+    @Test
+    fun brokenDataMessage() {
+        val dir = start(rawData = """{"prices": [{"id": "1", "productKey": "59005""")
+        val message = "Nie udało się odczytać danych, kopia zapisana jako data.json.broken"
+        waitText(message)
+        shot("43_data_broken_pl")
+        assertEquals("""{"prices": [{"id": "1", "productKey": "59005""", File(dir, "data.json.broken").readText())
+    }
+
     @Test
     fun loyaltyPrograms() {
         start(data = demoData().copy(settings = Settings()))

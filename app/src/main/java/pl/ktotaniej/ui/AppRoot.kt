@@ -18,6 +18,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -131,6 +132,18 @@ fun AppRoot() {
         // nowa wersja aplikacji: po ~3 s, nie częściej niż co 6 godzin
         updates?.checkInBackground()
         onPauseOrDispose { }
+    }
+    // uszkodzony plik danych: jeden komunikat (kopia w data.json.broken); snackbar w appScope, bo zmiana flagi
+    // restartuje ten efekt
+    val dataLoadFailed by repo.dataLoadFailed.collectAsStateWithLifecycle()
+    val brokenDataMessage = stringResource(R.string.data_broken)
+    LaunchedEffect(dataLoadFailed) {
+        if (dataLoadFailed) {
+            repo.dataLoadFailureShown()
+            appScope.launch {
+                snackbar.showSnackbar(brokenDataMessage, withDismissAction = true, duration = SnackbarDuration.Long)
+            }
+        }
     }
     LaunchedEffect(today) {
         val untilMidnight = Duration.between(AppClock.now(), today.plusDays(1).atStartOfDay()).toMillis()

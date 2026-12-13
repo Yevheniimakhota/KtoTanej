@@ -1,5 +1,6 @@
 package pl.ktotaniej.data
 
+import androidx.core.util.AtomicFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -24,15 +25,40 @@ class LocalStore(private val file: File, private val scope: CoroutineScope) {
 
     /** Katalog z plikiem danych – obok trzymamy zdjęcia produktów. */
     val dir: File get() = file.absoluteFile.parentFile!!
+    private val _loadFailed = MutableStateFlow(false)
+
+    /**
+     * Plik danych był uszkodzony: jego kopia leży w `data.json.broken`, a dane zaczynają się od zera.
+     * Ekran główny pokazuje o tym jeden komunikat i woła [loadFailureShown].
+     */
+    val loadFailed: StateFlow<Boolean> = _loadFailed.asStateFlow()
+
     private val _data = MutableStateFlow(load())
     val data: StateFlow<AppData> = _data.asStateFlow()
 
-    private fun load(): AppData = try {
-        if (file.exists()) json.decodeFromString<AppData>(file.readText()) else AppData()
-    } catch (e: Exception) {
-        // uszkodzony plik – zachowujemy kopię i zaczynamy od zera
-        runCatching { file.copyTo(File(file.parentFile, file.name + ".broken"), overwrite = true) }
-        AppData()
+    private fun load(): AppData {
+        val text = try {
+            file.readAtomically() ?: return AppData()
+        } catch (e: Exception) {
+            null
+        }
+        return try {
+            json.decodeFromString<AppData>(text ?: error("nie da się odczytać ${file.name}"))
+        } catch (e: Exception) {
+            // uszkodzony plik – odkładamy go jako data.json.broken (przeniesienie nie potrzebuje miejsca na dysku,
+            // w razie czego kopia) i zaczynamy od zera; przy następnym starcie komunikat już się nie pojawi
+            val broken = File(file.parentFile, file.name + BROKEN_SUFFIX)
+            runCatching {
+                broken.delete()
+                if (!file.renameTo(broken)) file.copyTo(broken, overwrite = true)
+            }
+            _loadFailed.value = true
+            AppData()
+        }
+    }
+
+    fun loadFailureShown() {
+        _loadFailed.value = false
     }
 
     fun update(transform: (AppData) -> AppData) {
@@ -41,11 +67,30 @@ class LocalStore(private val file: File, private val scope: CoroutineScope) {
     }
 
     private suspend fun save() = mutex.withLock {
-        val tmp = File(file.parentFile, file.name + ".tmp")
-        tmp.writeText(json.encodeToString(AppData.serializer(), _data.value))
-        if (!tmp.renameTo(file)) {
-            file.delete()
-            tmp.renameTo(file)
-        }
+        file.writeAtomically(json.encodeToString(AppData.serializer(), _data.value))
+    }
+
+    companion object {
+        const val BROKEN_SUFFIX = ".broken"
     }
 }
+
+/**
+ * Zapis całego pliku przez [AtomicFile]: nowa treść trafia do `<plik>.new` (z fsync), potem jednym `rename`
+ * zastępuje stary plik. Przerwany zapis (brak miejsca, zabicie procesu) zostawia poprzednią wersję w całości.
+ */
+internal fun File.writeAtomically(text: String) {
+    parentFile?.mkdirs()
+    val atomic = AtomicFile(this)
+    val out = atomic.startWrite()
+    try {
+        out.write(text.toByteArray(Charsets.UTF_8))
+        atomic.finishWrite(out)
+    } catch (e: Throwable) {
+        atomic.failWrite(out)
+        throw e
+    }
+}
+
+/** Odczyt pliku zapisanego przez [writeAtomically] (porzuca niedokończony zapis); null, gdy pliku nie ma. */
+internal fun File.readAtomically(): String? = if (exists()) AtomicFile(this).readFully().toString(Charsets.UTF_8) else null

@@ -72,6 +72,7 @@
     <string name="regular_price">reg. %1$s</string>
 
     <string name="data_attribution">Ceny z gazetek i stron sklepów oraz Twoje · dane produktów: Open Food Facts (ODbL)</string>
+    <string name="data_broken">Nie udało się odczytać danych, kopia zapisana jako data.json.broken</string>
 
     <string name="compare_title">Koszyk – porównanie</string>
     <string name="compare_empty">Dodaj produkty z wyszukiwarki lub skanera (przycisk „Do koszyka”), a zobaczysz, w którym sklepie cały koszyk wyjdzie najtaniej.</string>

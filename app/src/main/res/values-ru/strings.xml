@@ -68,6 +68,7 @@
     <string name="regular_price">обычн. %1$s</string>
 
     <string name="data_attribution">Цены из газеток и сайтов магазинов, а также ваши · данные о товарах: Open Food Facts (ODbL)</string>
+    <string name="data_broken">Не удалось прочитать данные, копия сохранена как data.json.broken</string>
 
     <string name="compare_title">Корзина — сравнение</string>
     <string name="compare_empty">Добавляйте товары из поиска или сканера (кнопка «В корзину») — будет видно, в каком магазине вся корзина обойдётся дешевле.</string>

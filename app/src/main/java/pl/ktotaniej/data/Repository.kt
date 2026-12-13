@@ -29,6 +29,11 @@ class Repository(
 
     val data: StateFlow<AppData> get() = local.data
 
+    /** Plik danych był uszkodzony (kopia w data.json.broken) – do jednorazowego komunikatu. */
+    val dataLoadFailed: StateFlow<Boolean> get() = local.loadFailed
+
+    fun dataLoadFailureShown() = local.loadFailureShown()
+
     /** Wszystkie pobrane promocje, także z alkoholem. */
     private val rawWeb: StateFlow<WebOffers> = webStore?.offers ?: MutableStateFlow(WebOffers.EMPTY)
 
