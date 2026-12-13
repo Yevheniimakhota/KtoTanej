@@ -129,3 +129,34 @@ class AuchanPagesTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AuchanApplianceTest(unittest.TestCase):
+    """„Markowe Święta”, str. 37: AGD. Wypunktowane cechy sprzętu („● Możliwość dostosowania wielkości kawy”,
+    „• Lekki, kompaktowy, z uchwytem”) trafiały do ofert jako napoje i mrożonki."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.page = json.loads((Path(__file__).parent / "fixtures" / "auchan_agd.json").read_text(encoding="utf-8"))[0]
+
+    def test_appliance_page_is_skipped(self):
+        self.assertEqual([], offers_of(self.page))
+
+    def test_bullet_lines_are_never_names(self):
+        # nawet gdyby strona nie została rozpoznana jako AGD – wypunktowania nie są nazwami
+        from unittest import mock
+        with mock.patch.object(A, "_appliance_page", return_value=False):
+            got = offers_of(self.page)
+        names = " | ".join(o["name"] for o in got)
+        self.assertNotRegex(names, r"(^|\| )[•●·▪◦-]")
+        self.assertNotIn("Możliwość", names)
+        self.assertNotIn("Zblenduje", names)
+
+    def test_bullet_name_is_rejected(self):
+        r = dict(status="ok", price=4.99, name="● Możliwość dostosowania wielkości kawy • Obudowa ze stali nierdzewnej")
+        flyer = dict(id="mark", title="Markowe Święta", url=None, vocab=B.build_vocab([]))
+        self.assertIsNone(A.to_offer(r, flyer, "37-1", DAYS["mark"]))
+        self.assertTrue(A.BULLET.match("• Pojemność 20l"))
+        self.assertTrue(A.BULLET.match("- Lekki, kompaktowy"))
+        self.assertFalse(A.BULLET.match("-30% taniej"))
+        self.assertFalse(A.BULLET.match("Masło ekstra"))
