@@ -209,8 +209,11 @@ def promo(type_="NONE", qty=0, free=0, percent=0, loyalty=False, multiples=False
 
 
 def offer(store_id, local_id, name, price, *, regular=None, promo_=None, packaging=None, image=None, url=None,
-          category=None, per_kg=False, valid_from=None, valid_to=None, note=None, ean=None):
-    """Słownik zgodny z WebOffer (puste pola pomijamy – w aplikacji mają wartości domyślne)."""
+          category=None, per_kg=False, valid_from=None, valid_to=None, note=None, ean=None, non_loyalty=None):
+    """Słownik zgodny z WebOffer (puste pola pomijamy – w aplikacji mają wartości domyślne).
+
+    [non_loyalty] – cena bez karty / aplikacji sieci przy ofercie „z kartą” (nonLoyaltyPrice): aplikacja liczy ją
+    użytkownikom, którzy nie mają tej karty."""
     o = {
         "id": f"web:{store_id}:{local_id}",
         "storeId": store_id,
@@ -223,6 +226,8 @@ def offer(store_id, local_id, name, price, *, regular=None, promo_=None, packagi
         "url": url,
         "category": category,
         "regularPrice": round(float(regular), 2) if regular else None,
+        "nonLoyaltyPrice": round(float(non_loyalty), 2)
+        if non_loyalty and promo_ and promo_.get("loyalty") and float(non_loyalty) > float(price) else None,
         "promo": promo_ if promo_ and promo_.get("type") != "NONE" else None,
         "perKg": True if per_kg else None,
         "validFrom": valid_from,

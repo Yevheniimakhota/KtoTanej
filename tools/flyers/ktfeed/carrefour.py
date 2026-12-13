@@ -29,7 +29,7 @@ from .model import category_for, offer, promo
 from .textflyer import nice_brand_name
 
 STORE_ID = "carrefour"
-PARSER_VERSION = 5  # 5: alkohol; 4: promocje bez ceny
+PARSER_VERSION = 6  # 6: cena bez aplikacji (nonLoyaltyPrice), link do gazetek; 5: alkohol; 4: promocje bez ceny
 # indeks Gazetek nie ma adresów gazetek Carrefour (tylko ścieżki z dysku) – „Gazetka, str. N” otwiera ogólną
 # stronę gazetek sieci
 FLYERS_URL = "https://www.carrefour.pl/gazetka-handlowa"
@@ -657,10 +657,10 @@ def to_offer(r, flyer, local_id, default_days):
         pct = int(100 * (1 - price / old) + 1e-6) if old else c["pct"]
         pr = promo("DISCOUNT", percent=pct or 0, loyalty=loyalty) if (old or pct) else (
             promo("NONE", loyalty=True) if loyalty else None)
+    nc = fx["nocard"] if loyalty and fx["nocard"] and fx["nocard"] > price + 0.004 else None
     if loyalty:
-        nc = fx["nocard"]
         notes.append("z aplikacją Mój Carrefour, Kartą Seniora lub PAYBACK"
-                     + (f"; bez nich {_fmt(nc)} zł" if nc and nc > price + 0.004 else ""))
+                     + (f"; bez nich {_fmt(nc)} zł" if nc else ""))
     lim = re.search(r"limit\D{0,30}?(\d+)\s*(szt|opak|kg|op)", T.fold(r["detail"]))
     if lim:
         notes.append(f"limit {lim[1]} {'kg' if lim[2] == 'kg' else 'opak.' if lim[2].startswith('op') else 'szt.'}")
@@ -680,7 +680,8 @@ def to_offer(r, flyer, local_id, default_days):
     days = r["days"] or default_days
     return offer(STORE_ID, local_id, name, round(price * k, 2), regular=round(regular * k, 2) if regular else None,
                  promo_=pr, packaging=pack, url=flyer.get("url"), category=cat, per_kg=per_kg,
-                 valid_from=days[0].isoformat(), valid_to=days[1].isoformat(), note=" · ".join(notes))
+                 valid_from=days[0].isoformat(), valid_to=days[1].isoformat(), note=" · ".join(notes),
+                 non_loyalty=round(nc * k, 2) if nc else None)
 
 
 # ---------------------------------------------------------------- gazetka ----

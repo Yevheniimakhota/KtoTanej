@@ -1,4 +1,4 @@
-"""Wspólne porządki nazw ofert (szum OCR) – ktfeed.model.clean_name."""
+"""Wspólne pola ofert: porządki nazw (szum OCR) – ktfeed.model.clean_name, cena bez karty – nonLoyaltyPrice."""
 import unittest
 
 from ktfeed import model
@@ -34,6 +34,13 @@ class CleanNameTest(unittest.TestCase):
                      "Woda w butelce 1,5 l", "Pomidory (luz)"):
             with self.subTest(name=name):
                 self.assertEqual(name, clean_name(name))
+
+    def test_non_loyalty_price_only_for_loyalty_offers(self):
+        app = model.promo("DISCOUNT", loyalty=True)
+        self.assertEqual(5.99, model.offer("s", "1", "Masło", 4.99, promo_=app, non_loyalty=5.99)["nonLoyaltyPrice"])
+        # bez warunku karty albo nie wyższa od ceny – pole pomijamy (stare wersje aplikacji go nie znają)
+        self.assertNotIn("nonLoyaltyPrice", model.offer("s", "1", "Masło", 4.99, promo_=model.promo("DISCOUNT"), non_loyalty=5.99))
+        self.assertNotIn("nonLoyaltyPrice", model.offer("s", "1", "Masło", 4.99, promo_=app, non_loyalty=4.99))
 
     def test_offer_uses_clean_name(self):
         o = model.offer("biedronka", "1", "·Margaryna Kasia, 250 g", 4.99)

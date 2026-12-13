@@ -90,6 +90,13 @@ class CarrefourPagesTest(unittest.TestCase):
                 self.assertEqual(regular, o.get("regularPrice"), o["name"])
         self.assertGreaterEqual(found / (found + missing), 0.85, f"znaleziono {found} z {found + missing}")
 
+    def test_price_without_app(self):
+        # „cena bez apki/Kart – 8,99 zł” różni się od najniższej ceny z 30 dni (10,99 zł)
+        o = self.offer(("weekend", 4), "Krewetki tapas Norso")
+        self.assertEqual((7.69, 10.99, 8.99), (o["price"], o["regularPrice"], o["nonLoyaltyPrice"]))
+        self.assertEqual(15.95, self.offer(("weekend", 1), "Schab wieprzowy bez kości")["nonLoyaltyPrice"])
+        self.assertNotIn("nonLoyaltyPrice", self.offer(("weekend", 6), "Cukier drobny Diamant"))
+
     def test_app_price_and_percent_rounded_down(self):
         krewetki = self.offer(("weekend", 4), "Krewetki")
         self.assertTrue(krewetki["promo"]["loyalty"])

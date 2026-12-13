@@ -24,7 +24,7 @@ from .biedronka import _clean_name
 from .model import category_for, offer, promo
 
 STORE_ID = "auchan"
-PARSER_VERSION = 4  # 4: wypunktowania i strony z AGD; 3: alkohol; 2: promocje bez ceny
+PARSER_VERSION = 5  # 5: cena bez karty (nonLoyaltyPrice); 4: wypunktowania i strony z AGD; 3: alkohol; 2: promocje bez ceny
 SKIP_FLYER = re.compile(r"^(?!.*alkohol).*katalog|zabawk|przemys|non.?food|ogr[oó]d|elektro|"
                         r"zabawki|prezenty", re.I)
 
@@ -527,8 +527,8 @@ def to_offer(r, flyer, local_id, default_days):
                 pct = int(calc + 0.5)
         pr = promo("DISCOUNT", percent=pct or 0, loyalty=loyalty) if (old or pct) else (
             promo("NONE", loyalty=True) if loyalty else None)
+    nc = _no_card_price(T.fold(text)) if loyalty else None
     if loyalty:
-        nc = _no_card_price(T.fold(text))
         notes.append("z kartą Skarbonka" + (f"; bez karty {_fmt(nc)} zł" if nc else "")
                      + (f" za 100 {'ml' if unit == '100ml' else 'g'}" if nc and per100 else ""))
     lim = re.search(r"limit\D{0,30}?(\d+)\s*(szt|opak|kg|op)", T.fold(text))
@@ -546,7 +546,8 @@ def to_offer(r, flyer, local_id, default_days):
     days = r["days"] or default_days
     return offer(STORE_ID, local_id, name, round(price * k, 2), regular=round(regular * k, 2) if regular else None,
                  promo_=pr, packaging=pack, url=flyer.get("url"), category=cat, per_kg=per_kg,
-                 valid_from=days[0].isoformat(), valid_to=days[1].isoformat(), note=" · ".join(notes))
+                 valid_from=days[0].isoformat(), valid_to=days[1].isoformat(), note=" · ".join(notes),
+                 non_loyalty=round(nc * k, 2) if nc else None)
 
 
 def flyer_dates(meta, slug, today):
