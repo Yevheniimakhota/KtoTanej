@@ -1,18 +1,15 @@
 package pl.ktotaniej.ui.screens
 
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -46,59 +42,27 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.ui.layout.ContentScale
-import coil.compose.AsyncImage
-import androidx.compose.material.icons.outlined.CompareArrows
-import androidx.compose.ui.graphics.vector.ImageVector
 import pl.ktotaniej.data.Alcohol
 import pl.ktotaniej.data.FlyerLinks
 import pl.ktotaniej.data.FlyerPages
-import pl.ktotaniej.data.StoreFlyer
 import pl.ktotaniej.R
-import pl.ktotaniej.ui.components.DealRow
 import pl.ktotaniej.data.Deal
-import pl.ktotaniej.data.PromoType
-import pl.ktotaniej.data.StoreFeed
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.data.UserPrice
-import pl.ktotaniej.data.WebOffer
-import pl.ktotaniej.data.WebOffers
 import pl.ktotaniej.ui.LocalAppScope
 import pl.ktotaniej.ui.LocalRepo
 import pl.ktotaniej.ui.LocalSnackbar
 import pl.ktotaniej.ui.LocalToday
 import pl.ktotaniej.ui.components.InfoCard
-import pl.ktotaniej.ui.components.ProductImage
 import pl.ktotaniej.ui.components.SectionTitle
 import pl.ktotaniej.ui.components.StoreBadge
-import pl.ktotaniej.ui.components.effectiveText
-import pl.ktotaniej.ui.components.noteConditions
-import pl.ktotaniej.ui.components.promoText
-import pl.ktotaniej.ui.components.sourceText
-import pl.ktotaniej.ui.components.validityText
-import pl.ktotaniej.ui.theme.LocalPriceColors
-import pl.ktotaniej.util.Fmt
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneId
-import java.time.format.DateTimeFormatter
 
 private enum class FlyerTab { TODAY, SOON, FLYERS, MINE }
 
@@ -404,320 +368,6 @@ fun FlyersScreen(
                     }
                 }
             }
-        }
-    }
-}
-
-private fun countSuffix(n: Int) = if (n > 0) " ($n)" else ""
-
-/** Wybór sieci: „Wszystkie (408)”, „Dino (322)”… */
-@Composable
-private fun StoreFilterRow(counts: Map<String, Int>, total: Int, selected: String?, onSelect: (String?) -> Unit) {
-    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        FilterChip(
-            selected = selected == null,
-            onClick = { onSelect(null) },
-            label = { Text(stringResource(R.string.filter_all_stores) + countSuffix(total)) },
-        )
-        counts.entries.sortedByDescending { it.value }.forEach { (id, n) ->
-            val store = Stores.byId(id) ?: return@forEach
-            FilterChip(
-                selected = selected == id,
-                onClick = { onSelect(if (selected == id) null else id) },
-                leadingIcon = { StoreBadge(store, small = true) },
-                label = { Text(n.toString()) },
-                modifier = Modifier.testTag("store-chip-$id"),
-            )
-        }
-        if (selected != null && selected !in counts) {
-            Stores.byId(selected)?.let { store ->
-                FilterChip(selected = true, onClick = { onSelect(null) }, leadingIcon = { StoreBadge(store, small = true) }, label = { Text("0") })
-            }
-        }
-    }
-}
-
-/** Promocja bez ceny na liście promocji – w karcie jak oferta. */
-@Composable
-private fun DealCard(deal: Deal, today: LocalDate, onOpenFlyer: (Deal, FlyerLinks.Link) -> Unit) {
-    Card(
-        Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-    ) {
-        DealRow(deal, today, onOpenFlyer, Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
-    }
-}
-
-private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
-
-@Composable
-private fun FeedStatus(storeId: String, feed: StoreFeed?, refreshing: Boolean, compact: Boolean = false) {
-    val store = Stores.byId(storeId) ?: return
-    val today = LocalToday.current
-    // w szczegółach pod liczbą promocji – tylko błąd (czas pobrania jest w linii „Zaktualizowano”)
-    if (compact && feed?.error == null) return
-    val text = when {
-        feed == null || feed.fetchedAt <= 0 && feed.error == null ->
-            if (refreshing) stringResource(R.string.web_loading) else null
-        feed.fetchedAt <= 0 -> stringResource(R.string.web_error_none, feed.error.orEmpty())
-        else -> {
-            val at = Instant.ofEpochMilli(feed.fetchedAt).atZone(ZoneId.systemDefault())
-            val whenText = Fmt.date(at.toLocalDate(), today) + " " + at.format(timeFormat)
-            if (feed.error != null) stringResource(R.string.web_error_old, feed.error, whenText)
-            else stringResource(R.string.web_status, store.name, feed.offers.size, whenText)
-        }
-    } ?: return
-    val isError = feed?.error != null
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        StoreBadge(store, small = true)
-        Spacer(Modifier.width(8.dp))
-        Text(
-            text,
-            style = MaterialTheme.typography.labelMedium,
-            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-/**
- * Stan pobrania promocji w jednej linii („Zaktualizowano 12.12 20:24”, błędy na czerwono), a po naciśnięciu –
- * każda sieć z liczbą promocji na dziś i wkrótce (te same liczby co na przyciskach sieci).
- */
-@Composable
-private fun FeedSummary(
-    ids: List<String>,
-    feeds: Map<String, StoreFeed>,
-    todayCounts: Map<String, Int>,
-    soonCounts: Map<String, Int>,
-    refreshing: Boolean,
-    open: Boolean,
-    onToggle: () -> Unit,
-) {
-    val today = LocalToday.current
-    val shown = ids.mapNotNull { id -> Stores.byId(id)?.let { it to feeds[id] } }
-    val latest = shown.mapNotNull { it.second?.fetchedAt?.takeIf { t -> t > 0 } }.maxOrNull()
-    val errors = shown.filter { it.second?.error != null }
-    val whenText = latest?.let {
-        val at = Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
-        Fmt.date(at.toLocalDate(), today) + " " + at.format(timeFormat)
-    }
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onToggle).padding(vertical = 2.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                when {
-                    whenText != null -> stringResource(R.string.web_updated, whenText)
-                    refreshing -> stringResource(R.string.web_loading)
-                    else -> ""
-                } + if (errors.isNotEmpty()) " · " + errors.joinToString(", ") { it.first.name } + " ⚠" else "",
-                style = MaterialTheme.typography.labelMedium,
-                color = if (errors.isNotEmpty()) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                stringResource(R.string.web_details) + if (open) " ▴" else " ▾",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.primary,
-            )
-        }
-        if (open) {
-            shown.forEach { (store, _) ->
-                Row(Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    StoreBadge(store, small = true)
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        stringResource(R.string.web_status_store, store.name, todayCounts[store.id] ?: 0, soonCounts[store.id] ?: 0),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                FeedStatus(store.id, feeds[store.id], refreshing, compact = true)
-            }
-        }
-    }
-}
-
-/** Okładka gazetki: obrazek ze strony sklepu, tytuł i data początku. */
-@Composable
-private fun FlyerCard(f: StoreFlyer, today: LocalDate, modifier: Modifier, onClick: () -> Unit) {
-    val colors = LocalPriceColors.current
-    Card(
-        modifier.clickable(onClick = onClick),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-    ) {
-        Box(Modifier.fillMaxWidth().aspectRatio(1f).background(MaterialTheme.colorScheme.surfaceContainerHigh), contentAlignment = Alignment.Center) {
-            Icon(Icons.AutoMirrored.Outlined.MenuBook, null, Modifier.size(40.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (f.coverUrl != null) {
-                AsyncImage(model = f.coverUrl, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-            }
-        }
-        Column(Modifier.padding(8.dp)) {
-            Text(f.title, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
-            f.validFromDate()?.let { from ->
-                val upcoming = from.isAfter(today)
-                Text(
-                    stringResource(R.string.valid_from, Fmt.date(from, today)),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = if (upcoming) FontWeight.Bold else FontWeight.Normal,
-                    color = if (upcoming) colors.promoFg else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun WebOfferRow(
-    o: WebOffer,
-    web: WebOffers,
-    today: LocalDate,
-    onOpen: () -> Unit,
-    onOpenFlyer: (url: String, title: String, storeId: String?, from: String?) -> Unit,
-) {
-    val store = Stores.byId(o.storeId)
-    val colors = LocalPriceColors.current
-    // naciśnięcie promocji otwiera gazetkę na jej stronie; bez gazetki (Dino, Carrefour) – porównanie cen
-    val flyer = FlyerLinks.of(o.storeId, o.url, o.note)
-    val context = LocalContext.current
-    val flyerTitle = flyer?.let { flyerTitle(context, store?.name ?: o.storeId, it) }
-    val openFlyer = flyer?.let { { onOpenFlyer(it.url, flyerTitle.orEmpty(), o.storeId, null) } }
-    Card(
-        Modifier.fillMaxWidth().clickable(onClick = openFlyer ?: onOpen),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-    ) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
-            // gazetki w PDF nie mają zdjęć – zdjęcie tego samego produktu z innej oferty, jeśli jest
-            ProductImage(web.product(o), 56.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (store != null) StoreBadge(store, small = true)
-                    validityText(o.validFromDate(), o.validToDate(), today)?.let {
-                        Spacer(Modifier.width(6.dp))
-                        val urgent = o.validToDate()?.let { !it.isAfter(today.plusDays(1)) } == true
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = if (urgent) FontWeight.Bold else FontWeight.Normal,
-                            color = if (urgent) colors.promoFg else MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-                Spacer(Modifier.height(3.dp))
-                Text(o.name, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis, lineHeight = 18.sp)
-                val pack = if (o.perKg) null else o.packaging
-                pack?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                promoText(o.promo)?.let {
-                    Text(it, color = colors.promoFg, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-                }
-                noteConditions(o.note)?.let {
-                    Text(it, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                }
-                if (flyer != null) {
-                    Row(Modifier.padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        RowAction(
-                            Icons.AutoMirrored.Outlined.MenuBook,
-                            flyer.page?.let { stringResource(R.string.open_flyer_page, it) } ?: stringResource(R.string.open_flyer),
-                            openFlyer!!,
-                        )
-                        RowAction(Icons.Outlined.CompareArrows, stringResource(R.string.compare_prices), onOpen)
-                    }
-                }
-            }
-            Spacer(Modifier.width(6.dp))
-            Column(horizontalAlignment = Alignment.End) {
-                FlyerLists.discountPercent(o)?.let {
-                    Text(
-                        stringResource(R.string.discount_percent, it),
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = colors.promoFg,
-                        modifier = Modifier.clip(RoundedCornerShape(4.dp)).background(colors.promoBg).padding(horizontal = 5.dp, vertical = 1.dp),
-                    )
-                }
-                Text(
-                    Fmt.price(o.price) + if (o.perKg) "/kg" else "",
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = if (o.promo.type != PromoType.NONE) colors.promoFg else MaterialTheme.colorScheme.onSurface,
-                )
-                effectiveText(o.price, o.promo)?.let {
-                    Text(stringResource(R.string.promo_effective, it), style = MaterialTheme.typography.labelSmall, color = colors.promoFg)
-                }
-                o.regularPrice?.takeIf { it > o.price + 0.004 }?.let {
-                    Text(Fmt.price(it), style = MaterialTheme.typography.labelSmall, textDecoration = TextDecoration.LineThrough, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-        }
-    }
-}
-
-/** Mały przycisk w wierszu promocji: „Gazetka, str. 76”, „Porównaj ceny”. */
-@Composable
-private fun RowAction(icon: ImageVector, label: String, onClick: () -> Unit) {
-    Row(
-        Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.secondaryContainer)
-            .clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Icon(icon, null, Modifier.size(14.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
-        Spacer(Modifier.width(3.dp))
-        Text(label, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Medium, color = MaterialTheme.colorScheme.onSecondaryContainer)
-    }
-}
-
-@Composable
-private fun UserPriceRow(p: UserPrice, today: LocalDate, onClick: () -> Unit, onDelete: () -> Unit) {
-    val store = Stores.byId(p.storeId)
-    val expired = p.isExpired(today)
-    val colors = LocalPriceColors.current
-    Card(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).then(if (expired) Modifier.alpha(0.55f) else Modifier),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-    ) {
-        Row(Modifier.padding(start = 10.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            ProductImage(p.toProduct(), 48.dp)
-            Spacer(Modifier.width(10.dp))
-            Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (store != null) StoreBadge(store, small = true)
-                    Spacer(Modifier.width(6.dp))
-                    val from = p.validFromDate()
-                    val to = p.validToDate()
-                    val validity = when {
-                        expired -> stringResource(R.string.expired)
-                        from != null && from.isAfter(today) -> validityText(from, to, today)
-                        to != null && from != null -> stringResource(R.string.valid_range, Fmt.date(from), Fmt.date(to))
-                        to != null -> validityText(null, to, today)
-                        else -> stringResource(R.string.no_expiry)
-                    }
-                    Text(
-                        sourceText(p.source) + " · " + validity,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = if (expired) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(p.productName, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                promoText(p.promo)?.let { Text(it, color = colors.promoFg, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold) }
-            }
-            Column(horizontalAlignment = Alignment.End) {
-                Text(
-                    Fmt.price(p.price) + if (p.perKg) "/kg" else "",
-                    fontWeight = FontWeight.Bold,
-                    style = MaterialTheme.typography.titleMedium,
-                    textDecoration = if (expired) TextDecoration.LineThrough else null,
-                )
-                effectiveText(p.price, p.promo)?.let {
-                    Text(stringResource(R.string.promo_effective, it), style = MaterialTheme.typography.labelSmall, color = colors.promoFg)
-                }
-                p.regularPrice?.let {
-                    Text(Fmt.price(it), style = MaterialTheme.typography.labelSmall, textDecoration = TextDecoration.LineThrough, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            }
-            IconButton(onClick = onDelete) { Icon(Icons.Outlined.Delete, stringResource(R.string.delete)) }
         }
     }
 }
