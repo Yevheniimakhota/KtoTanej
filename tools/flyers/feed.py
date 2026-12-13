@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ktfeed import aldi, aldi_pdf, auchan, biedronka, carrefour, deals, dino, gazetki, kaufland, lidl_pdf  # noqa: E402
 from ktfeed import model, offphoto, stokrotka  # noqa: E402
-from ktfeed import textflyer  # noqa: E402
+from ktfeed import textflyer, validate  # noqa: E402
 from ktfeed.http import Fetcher  # noqa: E402
 
 VERSION = 1
@@ -56,6 +56,8 @@ def main(argv=None):
     ap.add_argument("--ocr-minutes", type=float, default=45, help="ile najwyżej czytać nowe gazetki (OCR)")
     ap.add_argument("--photo-minutes", type=float, default=15, help="ile najwyżej szukać zdjęć w Open Food Facts")
     ap.add_argument("--total-minutes", type=float, default=75, help="po tylu minutach od startu – bez nowych zdjęć")
+    ap.add_argument("--summary", default=os.environ.get("GITHUB_STEP_SUMMARY", ""),
+                    help="plik, do którego dopisać raport sprawdzenia (w GitHub Actions: $GITHUB_STEP_SUMMARY)")
     args = ap.parse_args(argv)
     started_at = time.time()
 
@@ -170,6 +172,12 @@ def main(argv=None):
     elif cache.get("photos"):
         new_cache["photos"] = cache["photos"]
     model.fill_categories(item for s in stores.values() for key in ("offers", "deals") for item in s.get(key) or [])
+    # oferty bez sensu odpadają, a sieć, która nagle straciła ponad połowę ofert, zostaje z poprzednimi danymi
+    report = validate.check(stores, previous.get("stores"), today)
+    print(f"sprawdzenie: {report.summary()}")
+    if args.summary:
+        with open(args.summary, "a", encoding="utf-8") as f:
+            f.write(report.markdown())
     feed = {"version": VERSION, "generatedAt": int(time.time() * 1000), "stores": stores}
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:

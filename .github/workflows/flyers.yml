@@ -54,6 +54,7 @@ jobs:
 
       # Gazetki z prywatnego repozytorium (sekret GAZETKI_TOKEN: token tylko do odczytu zawartości repozytorium
       # Gazetki). Bez sekretu ta część jest pomijana, reszta sieci działa jak wcześniej.
+      # Raport sprawdzenia ofert (ktfeed/validate.py) trafia do podsumowania przebiegu.
       - name: Pobierz oferty sieci
         env:
           GAZETKI_TOKEN: ${{ secrets.GAZETKI_TOKEN }}
@@ -62,6 +63,7 @@ jobs:
           --previous previous.json --cache cache.json
           --out out/feed.json --cache-out out/cache.json
           --ocr-minutes 50
+          --summary "$GITHUB_STEP_SUMMARY"
 
       - name: Opublikuj na gałęzi data
         run: |
