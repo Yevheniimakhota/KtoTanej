@@ -371,7 +371,8 @@ private fun CellLine(item: CompareItem, cell: BasketCell?, cheapest: Boolean, on
                     if (cell.needQty != null && cell.promoPrice != null) {
                         add(stringResource(R.string.compare_need_qty, Fmt.price(cell.promoPrice), cell.needQty))
                     }
-                    if (cell.loyalty) add(stringResource(R.string.compare_loyalty))
+                    if (cell.loyaltyOnly) add(stringResource(R.string.loyalty_only))
+                    else if (cell.loyalty) add(stringResource(R.string.compare_loyalty))
                     if (cell.promoApplied) validityText(null, cell.validTo, today)?.let(::add)
                     if (cell.stale) add(stringResource(R.string.old_price))
                 }

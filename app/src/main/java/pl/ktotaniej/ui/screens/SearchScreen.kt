@@ -68,6 +68,7 @@ import pl.ktotaniej.ui.components.AdultConfirmDialog
 import pl.ktotaniej.ui.components.DealsCard
 import pl.ktotaniej.ui.components.HiddenAlcoholCard
 import pl.ktotaniej.ui.components.UpdateBannerHost
+import pl.ktotaniej.ui.components.LoyaltyQuestionHost
 import pl.ktotaniej.data.FlyerLinks
 import pl.ktotaniej.data.Deal
 import androidx.compose.ui.platform.LocalContext
@@ -203,6 +204,8 @@ fun SearchScreen(
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
         // „Dostępna nowa wersja” – tylko w wersji z Releases
         UpdateBannerHost(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp))
+        // jednorazowo: „Które karty lub aplikacje masz?” (gdy w ofertach są ceny „z kartą”)
+        LoyaltyQuestionHost()
         OutlinedTextField(
             value = state.query,
             onValueChange = vm::setQuery,

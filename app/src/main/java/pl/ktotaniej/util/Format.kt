@@ -15,6 +15,12 @@ object Fmt {
     /** 4.99 → „4,99” */
     fun amount(v: Double): String = String.format(pl, "%.2f", v)
 
+    /** Cena przybliżona (sprzed promocji, która się skończyła): „~4,99 zł”. */
+    fun price(v: Double, approximate: Boolean): String = (if (approximate) "~" else "") + price(v)
+
+    /** „~4,99” – jak [price] bez „zł”. */
+    fun amount(v: Double, approximate: Boolean): String = (if (approximate) "~" else "") + amount(v)
+
     /** Jednostka ceny: „kg”, „l”, „szt.”. */
     fun unit(u: String): String = if (u == "szt") "szt." else u
 

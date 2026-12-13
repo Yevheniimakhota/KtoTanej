@@ -193,17 +193,17 @@ class WebOffersTest {
         )
         val obs = web(o).forKey("web:lidl:1").map { it.toObservation("web:lidl:1", tuesday) }
         // we wtorek – cena promocyjna
-        val onTuesday = OfferLogic.build(obs, listOf("lidl"), 180, tuesday).byStore["lidl"]!!
+        val onTuesday = OfferLogic.build(obs, listOf("lidl"), tuesday).byStore["lidl"]!!
         assertEquals(4.49, onTuesday.unitPrice, 1e-9)
         assertEquals(PromoType.DISCOUNT, onTuesday.obs.promo.type)
         // w piątek – zwykła cena, z informacją, że promocja była do wtorku
-        val onFriday = OfferLogic.build(obs, listOf("lidl"), 180, friday).byStore["lidl"]!!
+        val onFriday = OfferLogic.build(obs, listOf("lidl"), friday).byStore["lidl"]!!
         assertEquals(6.99, onFriday.unitPrice, 1e-9)
         assertEquals(PromoType.NONE, onFriday.obs.promo.type)
         assertEquals(tuesday, onFriday.obs.regularOf!!.validTo)
         assertFalse(onFriday.stale)
         // w poniedziałek przed promocją – też zwykła cena, a promocja widoczna jako nadchodząca
-        val monday = OfferLogic.build(obs, listOf("lidl"), 180, tuesday.minusDays(1))
+        val monday = OfferLogic.build(obs, listOf("lidl"), tuesday.minusDays(1))
         assertEquals(6.99, monday.byStore["lidl"]!!.unitPrice, 1e-9)
         assertEquals(listOf(4.49), monday.upcoming.map { it.price })
     }
@@ -215,7 +215,7 @@ class WebOffersTest {
             validFrom = friday.minusDays(5), validTo = friday.minusDays(3), source = OfferSource.FLYER,
         )
         val open = PriceObservation("biedronka", "Biedronka", 4.5, null, Promo(), false, friday.minusDays(20), source = OfferSource.OPEN_PRICES)
-        val offers = OfferLogic.build(listOf(user, open), listOf("biedronka"), 180, friday)
+        val offers = OfferLogic.build(listOf(user, open), listOf("biedronka"), friday)
         // wygasła promocja bez ceny regularnej znika, zostaje zwykła cena z Open Prices
         assertEquals(4.5, offers.byStore["biedronka"]!!.unitPrice, 1e-9)
         assertEquals(2, offers.history.size)
@@ -229,10 +229,10 @@ class WebOffersTest {
         assertEquals(1, obs.size)
         assertEquals("Ryneczek Lidla Polskie jabłka Szampion, luzem", obs.single().offerName)
         assertNull(w.forKey(apples.id).single().toObservation(apples.id, friday).offerName)
-        val best = OfferLogic.build(obs, listOf("lidl"), 180, friday).byStore["lidl"]!!
+        val best = OfferLogic.build(obs, listOf("lidl"), friday).byStore["lidl"]!!
         assertEquals(2.99, best.unitPrice, 1e-9)
         // po 13.12 – cena regularna 4,99 zł/kg
-        assertEquals(4.99, OfferLogic.build(obs, listOf("lidl"), 180, LocalDate.of(2026, 12, 14)).byStore["lidl"]!!.unitPrice, 1e-9)
+        assertEquals(4.99, OfferLogic.build(obs, listOf("lidl"), LocalDate.of(2026, 12, 14)).byStore["lidl"]!!.unitPrice, 1e-9)
     }
 
     // ---------- pamięć podręczna i odświeżanie ----------

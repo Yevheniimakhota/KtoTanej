@@ -10,14 +10,23 @@ data class StoreOffer(
     val obs: PriceObservation,
     /** Cena za sztukę po spełnieniu warunku promocji – do porównań. */
     val unitPrice: Double,
-    /** Cena starsza niż limit z ustawień – pokazywana, ale nie porównywana. */
+    /** Cena starsza niż [OfferLogic.MAX_AGE_DAYS] dni – pokazywana, ale nie porównywana. */
     val stale: Boolean,
     val count: Int,
     /** Cena za kg / litr po spełnieniu warunku promocji (gdy znamy gramaturę). */
     val perUnit: Double? = null,
     /** Inne aktualne oferty tej sieci (inne opakowanie, inna gazetka) – pokazywane pod najlepszą. */
     val others: List<PriceObservation> = emptyList(),
-)
+) {
+    /** Cena tylko z kartą / aplikacją, której użytkownik nie ma (i nie znamy ceny bez niej). */
+    val loyaltyOnly: Boolean get() = obs.loyaltyOnly
+
+    /** Bierze udział w porównaniu: aktualna i dostępna dla użytkownika. */
+    val comparable: Boolean get() = !stale && !loyaltyOnly
+
+    /** Cena przybliżona: cena sprzed promocji, która się skończyła – w sklepie może być inna („~4,99 zł”). */
+    val approximate: Boolean get() = obs.regularOf != null
+}
 
 data class ProductOffers(
     val byStore: Map<String, StoreOffer>,
@@ -34,14 +43,14 @@ data class ProductOffers(
     fun value(offer: StoreOffer): Double? = if (unit != null) offer.perUnit else offer.unitPrice
 
     /** Najwyższa aktualna cena – do policzenia oszczędności. */
-    val maxFresh: Double? get() = byStore.values.filter { !it.stale }.mapNotNull { value(it) }.maxOrNull()
+    val maxFresh: Double? get() = byStore.values.filter { it.comparable }.mapNotNull { value(it) }.maxOrNull()
 
     /**
      * Za co liczona jest oszczędność: „kg” / „l”, gdy porównujemy cenę za kg / litr (różne opakowania albo
      * wszędzie cena za 1 kg / 1 l, np. pomarańcze na wagę), inaczej – za sztukę (null).
      */
     val basis: String?
-        get() = unit?.takeIf { it != "szt" } ?: byStore.values.filter { !it.stale }.map { it.obs.amount }.distinct()
+        get() = unit?.takeIf { it != "szt" } ?: byStore.values.filter { it.comparable }.map { it.obs.amount }.distinct()
             .singleOrNull()?.takeIf { it.first == 1.0 && it.second != "szt" }?.second
 
     /** Ile najwięcej oszczędzasz w najtańszej sieci (na sztuce albo na litrze / kg). */
@@ -66,7 +75,7 @@ data class BasketCell(
     val promoApplied: Boolean,
     val approximate: Boolean,
     val stale: Boolean,
-    /** Wchodzi do sumy sieci (nie: inne opakowanie bez zgody na zamianę, stara cena). */
+    /** Wchodzi do sumy sieci (nie: inne opakowanie bez zgody na zamianę, stara cena, cena tylko z cudzą kartą). */
     val counted: Boolean = !stale,
     /** Inne opakowanie w tej sieci (5 l zamiast 1,75 l) i jego prawdziwa cena. */
     val otherPack: Pair<Double, String>? = null,
@@ -78,6 +87,8 @@ data class BasketCell(
     /** Cena tylko z kartą lub aplikacją sieci. */
     val loyalty: Boolean = false,
     val validTo: LocalDate? = null,
+    /** Cena tylko z kartą / aplikacją, której użytkownik nie ma – pokazywana, ale nie liczona. */
+    val loyaltyOnly: Boolean = false,
 )
 
 data class BasketResult(
@@ -117,14 +128,27 @@ data class BasketResult(
 }
 
 object OfferLogic {
+    /** Ceny bez terminu (Open Prices, dodane ręcznie) starsze niż tyle dni są pokazywane, ale nie porównywane. */
+    const val MAX_AGE_DAYS = 30L
 
+    /**
+     * Cenę sprzed promocji (regularPrice) z promocji, która się skończyła, liczymy najwyżej tyle dni po jej końcu:
+     * na cenówce to zwykle najniższa cena z 30 dni przed promocją, a nie dzisiejsza cena regularna.
+     */
+    const val REGULAR_AFTER_PROMO_DAYS = 30L
+
+    /**
+     * Najlepsza aktualna oferta każdej z wybranych sieci. [loyalty] – karty i aplikacje użytkownika
+     * (null – nie pytaliśmy): ceny „z kartą” innych sieci liczymy bez karty ([Loyalty.adjust]).
+     */
     fun build(
         observations: List<PriceObservation>,
         selected: List<String>,
-        maxAgeDays: Int,
         today: LocalDate,
+        loyalty: Set<String>? = null,
     ): ProductOffers {
-        val active = current(observations, today)
+        val adjusted = Loyalty.adjust(observations, loyalty)
+        val active = current(adjusted, today)
         // różne opakowania tego samego produktu (1,5 l i 1,75 l) – porównujemy cenę za litr / kg
         val amounts = active.filter { it.storeId in selected }.mapNotNull { it.amount }
         val unit = amounts.map { it.second }.distinct().singleOrNull()
@@ -132,7 +156,7 @@ object OfferLogic {
         val perUnit = { o: PriceObservation ->
             o.amount?.takeIf { it.first > 0 }?.let { PromoMath.bestUnitPrice(o.price, o.promo) / it.first }
         }
-        val upcoming = observations.filter { it.validFrom?.isAfter(today) == true && it.storeId in selected }
+        val upcoming = adjusted.filter { it.validFrom?.isAfter(today) == true && it.storeId in selected }
             .sortedWith(compareBy<PriceObservation> { it.validFrom }.thenBy { it.price })
         val byStore = LinkedHashMap<String, StoreOffer>()
         for (id in selected) {
@@ -141,8 +165,10 @@ object OfferLogic {
             if (list.isEmpty()) continue
             // aktualne promocje z gazetek obowiązują naraz – wybieramy najtańszą (1,5 kg po 1,99 zł/kg, a nie
             // późniejszą gazetkę po 2,99 zł/kg); ceny bez terminu – najnowszą
+            // cena „tylko z kartą”, której użytkownik nie ma – dopiero gdy sieć nie ma innej
             val sorted = list.sortedWith(
-                compareByDescending<PriceObservation> { it.validTo != null }
+                compareBy<PriceObservation> { it.loyaltyOnly }
+                    .thenByDescending { it.validTo != null }
                     .thenByDescending { if (it.validTo != null) LocalDate.MIN else it.date ?: LocalDate.MIN }
                     .thenBy { (if (unit != null) perUnit(it) else null) ?: PromoMath.bestUnitPrice(it.price, it.promo) },
             )
@@ -152,8 +178,8 @@ object OfferLogic {
                 val regular = list.filter { !it.promo.isPromo }.maxByOrNull { it.date ?: LocalDate.MIN }?.price
                 best.copy(regularPrice = regular)
             } else best
-            val stale = maxAgeDays > 0 && best.validTo == null &&
-                (best.date?.let { ChronoUnit.DAYS.between(it, today) > maxAgeDays } ?: true)
+            val stale = best.validTo == null &&
+                (best.date?.let { ChronoUnit.DAYS.between(it, today) > MAX_AGE_DAYS } ?: true)
             val others = sorted.drop(1)
                 .filter { it.validTo != null && (it.price != best.price || it.amount != best.amount) }
                 .distinctBy { it.price to it.amount }
@@ -161,10 +187,10 @@ object OfferLogic {
                 store, withRegular, PromoMath.bestUnitPrice(best.price, best.promo), stale, list.size, perUnit(best), others,
             )
         }
-        val cheapest = byStore.values.filter { !it.stale }
+        val cheapest = byStore.values.filter { it.comparable }
             .mapNotNull { o -> (if (unit != null) o.perUnit else o.unitPrice)?.let { o to it } }
             .minByOrNull { it.second }?.first?.store?.id
-        val history = observations.sortedByDescending { it.date ?: LocalDate.MIN }
+        val history = adjusted.sortedByDescending { it.date ?: LocalDate.MIN }
         return ProductOffers(byStore, cheapest, history, upcoming, unit)
     }
 
@@ -193,6 +219,7 @@ object OfferLogic {
             }
             val regular = o.regularPrice ?: continue
             if (regular <= 0) continue
+            if (ended && ChronoUnit.DAYS.between(o.validTo, today) > REGULAR_AFTER_PROMO_DAYS) continue
             out += o.copy(
                 price = regular,
                 regularPrice = null,
@@ -243,15 +270,16 @@ object OfferLogic {
                     // inne opakowanie: koszt tej samej ilości (zamiana) albo prawdziwa cena tych opakowań (poza sumą)
                     total = if (other && otherPacks) t.total * want!!.first / has!!.first else t.total,
                     promoApplied = t.promoApplied,
-                    approximate = t.approximate || other && otherPacks,
+                    approximate = t.approximate || other && otherPacks || offer.approximate,
                     stale = offer.stale,
-                    counted = !offer.stale && (!other || otherPacks),
+                    counted = offer.comparable && (!other || otherPacks),
                     otherPack = has.takeIf { other },
                     packPrice = obs.price.takeIf { other },
                     needQty = need,
                     promoPrice = obs.price.takeIf { need != null },
                     loyalty = obs.promo.loyalty && t.promoApplied,
                     validTo = obs.validTo,
+                    loyaltyOnly = offer.loyaltyOnly,
                 )
             }
             cells[key] = row

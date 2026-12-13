@@ -296,7 +296,7 @@ class Repository(
         today: LocalDate = LocalDate.now(),
         filter: OfferFilter = OfferFilter(),
     ): ProductOffers =
-        OfferLogic.build(filter.apply(localObservations(key, d, w)), d.settings.selectedStores, d.settings.maxAgeDays, today)
+        OfferLogic.build(filter.apply(observations(key, d, w)), d.settings.selectedStores, today, d.settings.loyaltyPrograms)
 
     // ---------- dane użytkownika ----------
 
@@ -365,7 +365,17 @@ class Repository(
         return Alcohol.matching(listOfNotNull(q, QueryTranslate.toPolish(q)), rawWeb.value, d.settings.selectedStores, today)
     }
 
-    fun setMaxAge(days: Int) = local.update { d -> d.copy(settings = d.settings.copy(maxAgeDays = days)) }
+    /** Karty i aplikacje sieci, które użytkownik ma (odpowiedź na pytanie albo zmiana w „Sklepy”). */
+    fun setLoyaltyPrograms(owned: Set<String>) = local.update { d ->
+        d.copy(settings = d.settings.copy(loyaltyPrograms = owned, loyaltyAsked = true))
+    }
+
+    /** „Pomiń”: więcej nie pytamy, ceny „z kartą” liczymy jak dotąd. */
+    fun skipLoyaltyQuestion() = local.update { d -> d.copy(settings = d.settings.copy(loyaltyAsked = true)) }
+
+    /** Ceny produktu z uwzględnieniem kart użytkownika (cena bez karty zamiast ceny „z kartą” innej sieci). */
+    fun observations(key: String, d: AppData = data.value, w: WebOffers = web.value): List<PriceObservation> =
+        Loyalty.adjust(localObservations(key, d, w), d.settings.loyaltyPrograms)
 
     fun newId(): String = UUID.randomUUID().toString()
 

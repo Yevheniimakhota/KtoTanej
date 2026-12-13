@@ -9,6 +9,7 @@ import android.graphics.Paint
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -37,6 +38,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import pl.ktotaniej.data.AppData
+import pl.ktotaniej.data.Settings
 import pl.ktotaniej.data.CompareItem
 import pl.ktotaniej.data.LocalStore
 import pl.ktotaniej.data.StoreFlyer
@@ -138,6 +140,8 @@ class ScreenshotTest {
             compare = listOf(CompareItem(mleko, 2), CompareItem(maslo, 1), CompareItem(banany, 1), CompareItem(uht, 3)),
             recent = listOf(mleko, uht, banany),
             productImages = mapOf(maslo.key to "p_maslo.jpg"),
+            // pytanie o karty sieci ma osobny test (loyaltyPrograms) – tu już było
+            settings = Settings(loyaltyAsked = true),
         )
     }
 
@@ -296,10 +300,10 @@ class ScreenshotTest {
         }
     }
 
-    private fun start(providers: List<OfferProvider>? = null) {
+    private fun start(providers: List<OfferProvider>? = null, data: AppData = demoData()) {
         val dir = File(System.getProperty("java.io.tmpdir"), "ktotaniej-" + System.nanoTime()).apply { mkdirs() }
         val file = File(dir, "data.json")
-        file.writeText(Json { encodeDefaults = true }.encodeToString(AppData.serializer(), demoData()))
+        file.writeText(Json { encodeDefaults = true }.encodeToString(AppData.serializer(), data))
         File(dir, "images").apply { mkdirs() }.resolve("p_maslo.jpg").outputStream().use {
             butterPhoto().compress(Bitmap.CompressFormat.JPEG, 90, it)
         }
@@ -592,6 +596,37 @@ class ScreenshotTest {
         compose.waitForIdle()
         compose.onNode(isToggleable() and hasText("Pokazuj oferty z alkoholem")).assertIsOn()
         shot("38_alcohol_switch_pl")
+    }
+
+    /**
+     * Karty i aplikacje: jednorazowe pytanie na ekranie głównym; bez Moja Biedronka i Lidl Plus ceny „z kartą”
+     * tych sieci (bez ceny bez karty) są pokazywane z dopiskiem i nie wygrywają porównania; zmiana w „Sklepy”.
+     */
+    @Test
+    fun loyaltyPrograms() {
+        start(data = demoData().copy(settings = Settings()))
+        waitText("Które karty lub aplikacje masz?")
+        waitText("Moja Biedronka")
+        compose.waitForIdle()
+        compose.onNode(isDialog()).captureRoboImage("build/screenshots/40_loyalty_question_pl.png")
+        compose.onNodeWithText("Zapisz").performClick()
+        waitNoText("Które karty lub aplikacje masz?")
+
+        compose.onNode(hasSetTextAction()).performTextInput("masło")
+        waitText("Masło Extra Łaciate 200 g")
+        waitNoText("…")
+        compose.onAllNodesWithText("Masło Extra Łaciate 200 g", useUnmergedTree = true)[0].performClick()
+        waitText("Ceny w sklepach")
+        waitText("tylko z kartą/aplikacją")
+        shot("41_loyalty_product_pl")
+        compose.onNodeWithContentDescription("Wstecz").performClick()
+
+        compose.onNodeWithText("Sklepy").performClick()
+        waitText("Porównywane sklepy (kolejność kolumn)")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Karty i aplikacje"))
+        compose.waitForIdle()
+        compose.onNode(hasText("Lidl Plus") and isToggleable()).assertIsOff()
+        shot("42_loyalty_stores_pl")
     }
 
     /** Baner aktualizacji nad wyszukiwarką: nowa wersja z listą zmian i pobieranie z paskiem postępu. */

@@ -21,6 +21,8 @@ data class WebOffer(
     val category: String? = null,
     val price: Double,
     val regularPrice: Double? = null,
+    /** Cena bez karty / aplikacji przy ofercie „z kartą” (opcjonalne pole feed.json). */
+    val nonLoyaltyPrice: Double? = null,
     val promo: Promo = Promo(),
     val perKg: Boolean = false,
     val validFrom: String? = null,
@@ -98,6 +100,7 @@ data class WebOffer(
         offerName = if (forKey != id && forKey != ean) nameWithPackaging() else null,
         url = url,
         amount = amount,
+        nonLoyaltyPrice = nonLoyaltyPrice,
     )
 
     /** „Woda źródlana Żywiec Zdrój niegazowana, 5 l” – przy ofercie innego opakowania widać, które to. */

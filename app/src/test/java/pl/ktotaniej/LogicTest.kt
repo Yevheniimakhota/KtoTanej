@@ -52,7 +52,6 @@ class LogicTest {
                 obs("kaufland", 5.49),
             ),
             listOf("biedronka", "lidl", "kaufland"),
-            maxAgeDays = 180,
             today = today,
         )
         assertEquals("lidl", offers.cheapestStoreId)
@@ -68,7 +67,7 @@ class LogicTest {
                 obs("lidl", 6.49, daysAgo = 3),
                 obs("lidl", 4.99, daysAgo = 5, promo = Promo(PromoType.MULTI_BUY, qty = 2), validTo = today.plusDays(2)),
             ),
-            listOf("lidl"), 180, today,
+            listOf("lidl"), today,
         )
         val o = offers.byStore.getValue("lidl")
         assertEquals(4.99, o.obs.price, 1e-9)
@@ -80,8 +79,8 @@ class LogicTest {
         val a = Product("1", "A")
         val b = Product("2", "B")
         val offers = mapOf(
-            "1" to OfferLogic.build(listOf(obs("lidl", 2.0), obs("biedronka", 3.0)), listOf("lidl", "biedronka"), 180, today),
-            "2" to OfferLogic.build(listOf(obs("biedronka", 5.0)), listOf("lidl", "biedronka"), 180, today),
+            "1" to OfferLogic.build(listOf(obs("lidl", 2.0), obs("biedronka", 3.0)), listOf("lidl", "biedronka"), today),
+            "2" to OfferLogic.build(listOf(obs("biedronka", 5.0)), listOf("lidl", "biedronka"), today),
         )
         val r = OfferLogic.basket(listOf(CompareItem(a, 2), CompareItem(b, 1)), offers, listOf("lidl", "biedronka"))
         assertEquals(11.0, r.storeTotals.getValue("biedronka"), 1e-9)

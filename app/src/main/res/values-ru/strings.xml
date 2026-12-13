@@ -150,9 +150,14 @@
     <string name="stores_title">Магазины</string>
     <string name="stores_selected">Сравниваемые магазины (порядок колонок)</string>
     <string name="stores_available">Добавить магазин</string>
-    <string name="max_age">Сравнивать цены не старше</string>
-    <string name="days">%1$d дн.</string>
-    <string name="no_limit">без ограничения</string>
+    <string name="loyalty_title">Карты и приложения</string>
+    <string name="loyalty_hint">Отметьте программы, которые у вас есть. Цены «с картой» остальных сетей считаются без карты (или как обычная цена) и не показываются как самые дешёвые.</string>
+    <string name="loyalty_question_title">Какие карты или приложения у вас есть?</string>
+    <string name="loyalty_question_text">Цены «с картой / приложением» сети, программы которой у вас нет, не будут выбираться как самые дешёвые. Изменить можно во вкладке «Магазины».</string>
+    <string name="loyalty_skip">Пропустить</string>
+    <string name="loyalty_only">только с картой/приложением</string>
+    <string name="loyalty_not_owned">с картой %1$s: %2$s (у вас нет)</string>
+    <string name="price_approx_note">цена до акции, в магазине может отличаться</string>
     <string name="move_up">Выше</string>
     <string name="move_down">Ниже</string>
     <string name="language_title">Язык приложения</string>

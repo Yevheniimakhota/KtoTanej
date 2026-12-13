@@ -48,6 +48,7 @@ import pl.ktotaniej.R
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.ui.LocalRepo
 import pl.ktotaniej.ui.components.AdultConfirmDialog
+import pl.ktotaniej.ui.components.LoyaltySettingsSection
 import pl.ktotaniej.ui.components.SectionTitle
 import pl.ktotaniej.ui.components.SettingSwitch
 import pl.ktotaniej.ui.components.UpdateSettingsSection
@@ -110,18 +111,8 @@ fun StoresScreen() {
                     }
                 }
             }
-            item { SectionTitle(stringResource(R.string.max_age), Modifier.padding(top = 16.dp, bottom = 8.dp)) }
-            item {
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(30, 90, 180, 365, 0).forEach { days ->
-                        FilterChip(
-                            selected = data.settings.maxAgeDays == days,
-                            onClick = { repo.setMaxAge(days) },
-                            label = { Text(if (days == 0) stringResource(R.string.no_limit) else stringResource(R.string.days, days)) },
-                        )
-                    }
-                }
-            }
+            // karty i aplikacje sieci (tylko sieci z cenami „z kartą” w ofertach)
+            item { LoyaltySettingsSection() }
             item { SectionTitle(stringResource(R.string.alcohol_title), Modifier.padding(top = 16.dp, bottom = 4.dp)) }
             item {
                 SettingSwitch(

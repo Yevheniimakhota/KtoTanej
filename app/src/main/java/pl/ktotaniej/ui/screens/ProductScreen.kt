@@ -165,7 +165,7 @@ fun ProductScreen(
     var packIndex by rememberSaveable { mutableStateOf(-1) }
     var sameVariant by rememberSaveable { mutableStateOf(false) }
     val current = remember(data, web, today) {
-        OfferLogic.current(repo.localObservations(productKey, data, web), today).filter { it.storeId in data.settings.selectedStores }
+        OfferLogic.current(repo.observations(productKey, data, web), today).filter { it.storeId in data.settings.selectedStores }
     }
     val packs = remember(current) { current.mapNotNull { o -> o.amount?.takeIf { !o.perKg } }.distinct().sortedBy { it.first } }
     val hasConditions = current.any { PromoMath.requiredQty(it.promo) > 1 && it.promo.type != PromoType.NONE }
@@ -312,10 +312,10 @@ fun ProductScreen(
                     }
                 }
             }
-            // sklepy z ceną – od najtańszego, potem stare ceny; sieci bez ceny – w jednej linii
+            // sklepy z ceną – od najtańszego, potem stare ceny i ceny tylko z cudzą kartą; sieci bez ceny – w jednej linii
             val sorted = stores.filter { offers.byStore[it.id] != null }.sortedWith(
                 compareBy(
-                    { s -> offers.byStore[s.id]?.let { if (it.stale) 1 else 0 } ?: 2 },
+                    { s -> offers.byStore[s.id]?.let { if (it.comparable) 0 else 1 } ?: 2 },
                     { s -> offers.byStore[s.id]?.let { offers.value(it) } ?: Double.MAX_VALUE },
                 ),
             )

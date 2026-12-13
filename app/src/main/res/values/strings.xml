@@ -156,9 +156,14 @@
     <string name="stores_title">Sklepy</string>
     <string name="stores_selected">Porównywane sklepy (kolejność kolumn)</string>
     <string name="stores_available">Dodaj sklep</string>
-    <string name="max_age">Porównuj ceny nie starsze niż</string>
-    <string name="days">%1$d dni</string>
-    <string name="no_limit">bez limitu</string>
+    <string name="loyalty_title">Karty i aplikacje</string>
+    <string name="loyalty_hint">Zaznacz programy, które masz. Ceny „z kartą” pozostałych sieci liczymy bez karty (albo jako cenę regularną) i nie pokazujemy ich jako najtańszych.</string>
+    <string name="loyalty_question_title">Które karty lub aplikacje masz?</string>
+    <string name="loyalty_question_text">Ceny „z kartą / aplikacją” sieci, której programu nie masz, nie będą wybierane jako najtańsze. Zmienisz to w zakładce Sklepy.</string>
+    <string name="loyalty_skip">Pomiń</string>
+    <string name="loyalty_only">tylko z kartą/aplikacją</string>
+    <string name="loyalty_not_owned">z kartą %1$s: %2$s (nie masz)</string>
+    <string name="price_approx_note">cena sprzed promocji, w sklepie może się różnić</string>
     <string name="move_up">W górę</string>
     <string name="move_down">W dół</string>
     <string name="language_title">Język aplikacji</string>
