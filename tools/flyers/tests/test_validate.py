@@ -131,7 +131,9 @@ class SummaryTest(unittest.TestCase):
             prev, out, summary = (os.path.join(tmp, n) for n in ("previous.json", "feed.json", "summary.md"))
             stores = {"lidl": {"fetchedAt": 1, "offers": [offer(1), offer(2, price=0)], "flyers": []}}
             Path(prev).write_text(json.dumps({"version": 1, "stores": stores}), encoding="utf-8")
-            with mock.patch.dict(os.environ, {"GAZETKI_TOKEN": ""}):
+            # lidl.pl „nie odpowiada” – zostają poprzednie oferty (test bez internetu)
+            with mock.patch.dict(os.environ, {"GAZETKI_TOKEN": ""}), \
+                    mock.patch("ktfeed.lidl_web.fetch", side_effect=PermissionError("HTTP 403")):
                 feed.main(["--previous", prev, "--out", out, "--only", "lidl", "--no-photos", "--summary", summary])
             written = json.loads(Path(out).read_text(encoding="utf-8"))
             self.assertEqual(["web:lidl:1"], [o["id"] for o in written["stores"]["lidl"]["offers"]])
