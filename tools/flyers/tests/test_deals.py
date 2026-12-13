@@ -185,6 +185,21 @@ class NamesTest(unittest.TestCase):
                          "Ciastka i wafle paczkowane, Bonitki")
 
 
+class CategoryTest(unittest.TestCase):
+    def test_household_and_pet_deals_get_a_category(self):
+        from ktfeed.model import category_for, fill_categories
+        for name in ("Wszystkie produkty Fairy", "Wszystkie płyny do płukania tkanin marki Coccolino",
+                     "Wszystkie kosmetyki do włosów marki Fructis", "Wszystkie produkty do higieny jamy ustnej",
+                     "Woda lub balsam po goleniu Nivea", "Wszystkie papiery do pieczenia i folie aluminiowe"):
+            self.assertEqual(category_for(None, name)[0], "chemia-i-kosmetyki", name)
+        self.assertEqual(category_for(None, "Wszystkie produkty Pedigree")[0], "dla-zwierzat")
+        self.assertEqual(category_for(None, "Wszystkie herbaty Lipton")[0], "napoje")
+        self.assertEqual(D.tidy_words("WSZYSTKIE PRODUKTY FAIRY"), "Wszystkie produkty Fairy")  # marka, nie rodzaj
+        items = [{"name": "Mleczko Cif"}, {"name": "Masło", "category": "sery-nabial-i-jaja"}, {"name": "Piwo jasne"}]
+        self.assertEqual(fill_categories(items), 1)
+        self.assertEqual([i.get("category") for i in items], ["chemia-i-kosmetyki", "sery-nabial-i-jaja", None])
+
+
 class FeedSplitTest(unittest.TestCase):
     def test_split_and_dedupe(self):
         deal = {"id": "deal:x:1", "name": "Wszystkie jogurty", "promo": {"type": "BUY_GET", "qty": 3, "free": 3},

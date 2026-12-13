@@ -23,7 +23,7 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ktfeed import aldi, aldi_pdf, auchan, biedronka, carrefour, deals, dino, gazetki, kaufland, lidl_pdf  # noqa: E402
-from ktfeed import offphoto, stokrotka  # noqa: E402
+from ktfeed import model, offphoto, stokrotka  # noqa: E402
 from ktfeed import textflyer  # noqa: E402
 from ktfeed.http import Fetcher  # noqa: E402
 
@@ -169,6 +169,7 @@ def main(argv=None):
         new_cache["photos"] = photos.cache
     elif cache.get("photos"):
         new_cache["photos"] = cache["photos"]
+    model.fill_categories(item for s in stores.values() for key in ("offers", "deals") for item in s.get(key) or [])
     feed = {"version": VERSION, "generatedAt": int(time.time() * 1000), "stores": stores}
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:

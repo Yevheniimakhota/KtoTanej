@@ -22,14 +22,24 @@ def fold(text):
     return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c))
 
 
+# Marki chemii i karmy w regułach kategorii – osobno, żeby nazwy promocji pisały je wielką literą
+_PET_BRANDS = r"pedigree|whiskas|sheba\b|kitekat|friskies|dreamies|dolina noteci|purina"
+_HOUSEHOLD_BRANDS = (r"domestos|ludwik|persil|ariel|lenor|vizir|cillit|fairy|bref\b|pronto\b|cif\b|coccolino|"
+                     r"finish\b|nivea|rexona|old spice|elmex|colgate|gliss\b|garnier|fructis|pantene|syoss|"
+                     r"palette\b|head ?& ?shoulders|taft\b")
+BRAND_WORD = re.compile(r"^(?:" + _PET_BRANDS + "|" + _HOUSEHOLD_BRANDS + r")")
+
 # Reguły po nazwie produktu (początki słów, bez polskich znaków), sprawdzane po kolei.
 _NAME_RULES = [
     (None, r"piw[oa]\b|wodk|whisk|wino\b|wina\b|likier|brandy|gin\b|rum\b|nalewk|szampan(?!sk)|prosecco|cydr|alk\."),
-    (PETS, r"karm[aey]|dla (psa|kota|psow|kotow)|zwirek"),
+    (PETS, r"karm[aey]|dla (psa|kota|psow|kotow)|zwirek|" + _PET_BRANDS),
     (HOUSEHOLD, r"plyn do|proszek do|zel do (prania|myc)|kapsulk|papier toalet|recznik[i ]*pap|chusteczk|szampon|"
                 r"mydl|pasta do zeb|dezodorant|antyperspir|odswiezacz|tabletki do zmyw|worki na smieci|pieluch|"
-                r"sciereczk|gabk|domestos|ludwik|persil|ariel|lenor|vizir|cillit|zel pod prysznic|srodek do czyszcz|"
-                r"piana czyszcz|do twarzy|balsam do|krem do (rak|twarzy|ciala)"),
+                r"sciereczk|gabk|zel pod prysznic|srodek do czyszcz|"
+                r"piana czyszcz|do twarzy|balsam do|krem do (rak|twarzy|ciala)|"
+                # promocje na całe marki i działy: „Wszystkie produkty Fairy”, „kosmetyki do włosów”
+                r"kosmety|higien|do wlosow|koloryzacji|do plukania|do prania|do mycia|zmywar|jamy ustnej|"
+                r"szczoteczk|papier\w* do pieczenia|foli\w* alumin|" + _HOUSEHOLD_BRANDS),
     (FROZEN, r"mrozon|lody\b|lod[ay]? |frosta|hortex warzywa"),
     (READY, r"pierog|uszk[ai]|golabk|krokiet|zup[ay]|danie|lasagn|nalesnik|kopytk|pyz|kluski slaskie|bigos|flaki|"
             r"pizz|barszcz|sushi|hummus|sajgonk|pinsa|zupk|posilek|nuggets|chinkali"),
@@ -110,6 +120,19 @@ def category_for(path, name=""):
     if top and _NON_FOOD_TOP.search(top):
         return None, False
     return (by_name, True) if by_name != "?" else (None, not top)
+
+
+def fill_categories(items):
+    """Kategoria z nazwy dla ofert i promocji bez kategorii – też tych z cache, czytanych starszymi regułami
+    (gazetka z OCR jest czytana raz). Zwraca liczbę uzupełnionych."""
+    n = 0
+    for item in items:
+        if not item.get("category"):
+            cat, _food = category_for(None, item.get("name") or "")
+            if cat:
+                item["category"] = cat
+                n += 1
+    return n
 
 
 _AMOUNT = re.compile(r"(?:(\d+)\s*[x×]\s*)?(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l)\b", re.I)

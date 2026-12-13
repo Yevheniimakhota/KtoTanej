@@ -168,11 +168,11 @@ nektary oliwy smietany zmywarki owoce owocowe warzywa grzyby orzechy przekaski m
 def tidy_words(name):
     """Nazwa promocji z wersalików: słowa ogólne i rodzaje produktów małymi literami, marki z wielkiej
     („WSZYSTKIE NAPOJE ENERGETYCZNE RED BULL” → „Wszystkie napoje energetyczne Red Bull”)."""
-    from .model import _NAME_RULES
+    from .model import _NAME_RULES, BRAND_WORD
     out = []
     for i, word in enumerate(name.split()):
         f = T.fold(word).strip(",.:;")
-        generic = f in GENERIC or any(rx.search(f) for _cat, rx in _NAME_RULES)
+        generic = f in GENERIC or (any(rx.search(f) for _cat, rx in _NAME_RULES) and not BRAND_WORD.match(f))
         if word.isupper() or word.istitle():
             w = word.lower() if generic else word[:1].upper() + word[1:].lower()
             if "-" in w and not generic:
