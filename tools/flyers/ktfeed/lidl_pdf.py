@@ -22,9 +22,9 @@ from . import kaufland as K
 from .model import promo
 
 STORE_ID = "lidl"
-PARSER_VERSION = 2  # 2: promocje bez ceny
+PARSER_VERSION = 3  # 3: alkohol; 2: promocje bez ceny
 TEXT = True
-SKIP_FLYER = re.compile(r"alkohol|\bwin[oa]?\b|win-|katalog|non.?food|przemys|ogr[oó]d|odzie|elektro|zabawk", re.I)
+SKIP_FLYER = re.compile(r"^(?!.*alkohol).*katalog|non.?food|przemys|ogr[oó]d|odzie|elektro|zabawk", re.I)
 TAG = re.compile(r"(\d{1,3},\d{2})\s*\*?")
 TAG_MIN = 25.0     # wysokość dużej ceny (pt); cena sprzed obniżki ma ok. 17 pt
 

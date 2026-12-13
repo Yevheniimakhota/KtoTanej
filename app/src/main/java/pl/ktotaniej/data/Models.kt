@@ -155,6 +155,8 @@ data class Settings(
     val maxAgeDays: Int = 180,
     /** Koszyk: inne opakowanie w sieci (5 l zamiast 1,75 l) liczone w sumie, przeliczone na tę samą ilość. */
     val basketOtherPacks: Boolean = false,
+    /** Alkohol z gazetek – dopiero po potwierdzeniu „mam ukończone 18 lat” ([Alcohol]). */
+    val showAlcohol: Boolean = false,
 )
 
 @Serializable

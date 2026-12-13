@@ -15,6 +15,7 @@ FROZEN = "mrozonki-mrozona-zywnosc"
 READY = "dania-gotowe"
 HOUSEHOLD = "chemia-i-kosmetyki"
 PETS = "dla-zwierzat"
+ALCOHOL = "alkohol"  # aplikacja pokazuje dopiero po potwierdzeniu „mam 18 lat”
 
 def fold(text):
     """Małe litery bez polskich znaków: „Śledź” → „sledz”."""
@@ -31,7 +32,16 @@ BRAND_WORD = re.compile(r"^(?:" + _PET_BRANDS + "|" + _HOUSEHOLD_BRANDS + r")")
 
 # Reguły po nazwie produktu (początki słów, bez polskich znaków), sprawdzane po kolei.
 _NAME_RULES = [
-    (None, r"piw[oa]\b|wodk|whisk|wino\b|wina\b|likier|brandy|gin\b|rum\b|nalewk|szampan(?!sk)|prosecco|cydr|alk\."),
+    # bez alkoholu (do 0,5%) to zwykły napój
+    (DRINKS, r"bezalkohol|0[,.]0 ?%|piccolo|szampan\w* dla dzieci"),
+    # słodycze z rumem albo likierem to słodycze
+    (SWEETS, r"czekolad|cukierk|pralin|bombonier|trufl|wafl|baton|ciast|pierniczk"),
+    (ALCOHOL, r"piw[oa]\b|wodk|whisk|wino\b|wina\b|win[oa] (czerwone|biale|rozowe|musujace)|likier|brandy|gin\b|"
+              r"rum\b|nalewk|szampan(?!sk)|prosecco|cydr|alk\.|radler|lager\b|koniak|cognac|tequila|aperitif|"
+              r"vermouth|wermut|bourbon|vodka|spirytus|miod pitny|aperol|martini|"
+              r"tyskie|zubr\b|harnas|warka\b|okocim|ksiazece|heineken|carlsberg|desperados|somersby|kozel\b|"
+              r"pilsner|kasztelan|zoladkowa|soplica|wyborowa|absolwent|finlandia|smirnoff|jagermeister|"
+              r"jack daniel|jameson|ballantine|johnnie walker|metaxa|stock prestige"),
     (PETS, r"karm[aey]|dla (psa|kota|psow|kotow)|zwirek|" + _PET_BRANDS),
     (HOUSEHOLD, r"plyn do|proszek do|zel do (prania|myc)|kapsulk|papier toalet|recznik[i ]*pap|chusteczk|szampon|"
                 r"mydl|pasta do zeb|dezodorant|antyperspir|odswiezacz|tabletki do zmyw|worki na smieci|pieluch|"
@@ -80,9 +90,10 @@ _NAME_RULES = [
 ]
 _NAME_RULES = [(cat, re.compile(r"(?:^|[^a-z])(?:" + rx + ")")) for cat, rx in _NAME_RULES]
 
-# Kategorie sklepu (pierwszy poziom) → kategoria aplikacji; None = nie spożywcze, pomijamy
+# Kategorie sklepu (pierwszy poziom) → kategoria aplikacji
 _TOP_RULES = [
-    (None, r"alkohol|piwo|piwa|wina|wino|zakatek"),
+    (DRINKS, r"bezalkohol"),
+    (ALCOHOL, r"alkohol|piwo|piwa|wina|wino|zakatek"),
     (HOUSEHOLD, r"chemi|kosmety|higien|drogeri"),
     (PETS, r"zwierz"),
     (FRUIT_VEG, r"warzyw|owoc"),
@@ -102,13 +113,12 @@ _NON_FOOD_TOP = re.compile(r"przemysl|kwiat|zabawk|odziez|dom\b|ogrod|elektron|p
 def category_for(path, name=""):
     """Kategoria aplikacji z kategorii sklepu (od ogólnej) i nazwy; None – inne albo nie do porównywania.
 
-    Zwraca krotkę (kategoria, spożywczy?), żeby można było pominąć towary przemysłowe i alkohol.
+    Zwraca krotkę (kategoria, spożywczy?), żeby można było pominąć towary przemysłowe. Alkohol ma własną
+    kategorię (ALCOHOL) – aplikacja pokazuje go dopiero osobom, które potwierdzą, że mają 18 lat.
     """
     top = fold((path or [""])[0])
     text = fold(name)
     by_name = next((cat for cat, rx in _NAME_RULES if rx.search(text)), "?")
-    if by_name is None:
-        return None, False  # alkohol
     for cat, rx in _TOP_RULES:
         if rx.search(top):
             if cat is None:

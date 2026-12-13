@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +31,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -41,12 +43,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import pl.ktotaniej.R
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.ui.LocalRepo
+import pl.ktotaniej.ui.components.AdultConfirmDialog
 import pl.ktotaniej.ui.components.SectionTitle
 import pl.ktotaniej.ui.components.StoreBadge
 import pl.ktotaniej.util.AppLanguage
@@ -60,6 +64,16 @@ fun StoresScreen() {
     val others = Stores.all.filter { it.id !in selected }
     val context = LocalContext.current
     var language by remember { mutableStateOf(AppLanguage.current(context)) }
+    var askAdult by remember { mutableStateOf(false) }
+    if (askAdult) {
+        AdultConfirmDialog(
+            onConfirm = {
+                askAdult = false
+                repo.setShowAlcohol(true)
+            },
+            onDismiss = { askAdult = false },
+        )
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -107,6 +121,25 @@ fun StoresScreen() {
                             label = { Text(if (days == 0) stringResource(R.string.no_limit) else stringResource(R.string.days, days)) },
                         )
                     }
+                }
+            }
+            item { SectionTitle(stringResource(R.string.alcohol_title), Modifier.padding(top = 16.dp, bottom = 4.dp)) }
+            item {
+                val on = data.settings.showAlcohol
+                val toggle = { if (on) repo.setShowAlcohol(false) else askAdult = true }
+                Row(
+                    Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = { toggle() }),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(stringResource(R.string.alcohol_switch), style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            stringResource(R.string.alcohol_switch_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = on, onCheckedChange = null)
                 }
             }
             item { SectionTitle(stringResource(R.string.language_title), Modifier.padding(top = 16.dp, bottom = 8.dp)) }

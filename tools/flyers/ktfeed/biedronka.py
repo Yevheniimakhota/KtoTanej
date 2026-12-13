@@ -25,10 +25,8 @@ from .model import category_for, offer, packaging_from_name, promo
 from .stokrotka import nice_name
 
 STORE_ID = "biedronka"
-PARSER_VERSION = 4  # 4: czystsze nazwy promocji bez ceny; 3: promocje bez ceny (deals)
-SKIP_FLYER = re.compile(r"alkohol|toast|piwn|winn|barek|home|biek|przemys", re.I)
-ALCOHOL = re.compile(r"\b(piwo|piwa|wino|wina|wodka|whisky|likier|brandy|gin|rum|prosecco|szampan|nalewka|cydr|"
-                     r"radler|lager|koniak|cognac|tequila|aperitif|vermouth|wermut)\b")
+PARSER_VERSION = 5  # 5: alkohol (kategoria 18+); 4: czystsze nazwy promocji bez ceny; 3: promocje bez ceny (deals)
+SKIP_FLYER = re.compile(r"home|biek|przemys", re.I)
 
 TAG_MIN = 3.0          # duża cena: co najmniej tyle wysokości drobnego druku
 NAME_GAP = 1.3         # nazwa zaczyna się najdalej tyle wysokości cenówki pod nią
@@ -494,13 +492,13 @@ def to_offer(r, flyer, local_id, default_days):
     if r["kind"] == "price" and r["status"] not in ("ok", "checked", "repaired"):
         return None
     name = _clean_name(r["name"], flyer.get("vocab"))
-    if len(T.letters(name)) < 4 or ALCOHOL.search(T.fold(name)):
+    if len(T.letters(name)) < 4:
         return None
     if re.match(r"wszystki|caly asortyment|cały asortyment|wybrane", T.fold(name)):
         return None  # cała marka / kategoria – nie da się podać ceny jednego produktu
     cat, food = category_for(None, name)
     if not food or cat is None:
-        return None  # alkohol, towar nie spożywczy albo nazwa, której nie rozpoznajemy (lepiej pominąć)
+        return None  # towar nie spożywczy albo nazwa, której nie rozpoznajemy (lepiej pominąć)
     c = r["conds"]
     if c.get("vague"):
         return None

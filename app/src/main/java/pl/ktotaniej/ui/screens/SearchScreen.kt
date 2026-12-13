@@ -64,7 +64,9 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pl.ktotaniej.R
+import pl.ktotaniej.ui.components.AdultConfirmDialog
 import pl.ktotaniej.ui.components.DealsCard
+import pl.ktotaniej.ui.components.HiddenAlcoholCard
 import pl.ktotaniej.data.FlyerLinks
 import pl.ktotaniej.data.Deal
 import androidx.compose.ui.platform.LocalContext
@@ -177,6 +179,21 @@ fun SearchScreen(
     val deals = remember(state.query, data.settings.selectedStores, web, today) {
         if (showRecent) emptyList() else repo.deals(state.query, data, web, today)
     }
+    // alkohol jest ukryty do potwierdzenia wieku – podpowiedź, gdy pasuje do zapytania
+    val hiddenAlcohol = remember(state.query, data.settings, web, today) {
+        if (showRecent) 0 else repo.hiddenAlcohol(state.query, data, today)
+    }
+    var askAdult by remember { mutableStateOf(false) }
+    if (askAdult) {
+        AdultConfirmDialog(
+            onConfirm = {
+                askAdult = false
+                repo.setShowAlcohol(true)
+                vm.submit()
+            },
+            onDismiss = { askAdult = false },
+        )
+    }
     val context = LocalContext.current
     val openDeal: (Deal, FlyerLinks.Link) -> Unit = { d, link ->
         onOpenFlyer(link.url, flyerTitle(context, Stores.byId(d.storeId)?.name ?: d.storeId, link), d.storeId)
@@ -214,7 +231,8 @@ fun SearchScreen(
         when {
             showRecent && data.recent.isEmpty() -> EmptySearch()
             !showRecent && state.error -> Message(stringResource(R.string.error_network), stringResource(R.string.retry)) { vm.submit() }
-            !showRecent && state.searched && !state.loading && state.results.isEmpty() && deals.isEmpty() ->
+            !showRecent && state.searched && !state.loading && state.results.isEmpty() && deals.isEmpty() &&
+                hiddenAlcohol == 0 ->
                 Message(stringResource(R.string.search_no_results), null, stringResource(R.string.search_no_results_try)) {}
             else -> LazyColumn(
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
@@ -227,6 +245,9 @@ fun SearchScreen(
                             TextButton(onClick = { repo.clearRecent() }) { Text(stringResource(R.string.search_clear_recent)) }
                         }
                     }
+                }
+                if (hiddenAlcohol > 0) {
+                    item(key = "alcohol") { HiddenAlcoholCard(onShow = { askAdult = true }) }
                 }
                 if (deals.isNotEmpty()) {
                     item(key = "deals") {

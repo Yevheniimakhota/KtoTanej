@@ -21,7 +21,7 @@ STORE_ID = "stokrotka"
 BASE = "https://stokrotka.pl"
 LIST_URL = BASE + "/oferta/gazetki-promocyjne/"
 # zmiana sposobu odczytu = ponowne przetworzenie gazetek z pamięci podręcznej
-PARSER_VERSION = 2  # 2: promocje bez ceny
+PARSER_VERSION = 3  # 3: alkohol; 2: promocje bez ceny
 
 _LINK = re.compile(r'href="(https://stokrotka\.pl/oferta/gazetki-promocyjne/([a-z0-9-]+)-(\d+)\.html)"\s+title="([^"]*)"')
 _DATES = re.compile(r"OD\s+(\d{2})-(\d{2})-(\d{4})\s+DO\s+(\d{2})-(\d{2})-(\d{4})", re.I)
@@ -205,7 +205,7 @@ def single_price(detail):
 def to_offer(o, flyer, page_no, local_id, days, image=None):
     """Oferta z gazetki → słownik WebOffer; None, gdy bez ceny (np. sama plakietka „2+1”)."""
     price = o["price"]
-    if price is None or not o["name"] or o["alcohol"]:
+    if price is None or not o["name"]:
         return None
     name = nice_name(o["name"])
     cat, food = category_for(None, name)

@@ -24,13 +24,13 @@ from datetime import date, timedelta
 
 from . import deals as D
 from . import tiles as T
-from .biedronka import ALCOHOL, _clean_name
+from .biedronka import _clean_name
 from .model import category_for, offer, promo
 from .textflyer import nice_brand_name
 
 STORE_ID = "carrefour"
-PARSER_VERSION = 4  # 4: promocje bez ceny
-SKIP_FLYER = re.compile(r"katalog|zabawk|alkohol|\bwin[oa]?\b|piwn|przemys|non.?food|ogr[oó]d|elektro", re.I)
+PARSER_VERSION = 5  # 5: alkohol; 4: promocje bez ceny
+SKIP_FLYER = re.compile(r"^(?!.*alkohol).*katalog|zabawk|przemys|non.?food|ogr[oó]d|elektro", re.I)
 
 MIN_NAME_SCORE = 0.9    # pewność OCR każdego wiersza nazwy
 SHEARS = (0.15, 0.25)   # pochylenie cyfr cenówki (prostujemy je przed drugim odczytem)
@@ -614,7 +614,7 @@ def to_offer(r, flyer, local_id, default_days):
     name = _clean_name(re.sub(r"\*+", "", r["name"]), flyer.get("vocab"))
     if r["brand"]:
         name = nice_brand_name(_clean_name(r["brand"]), name)
-    if len(T.letters(name)) < 4 or ALCOHOL.search(T.fold(name)):
+    if len(T.letters(name)) < 4:
         return None
     if re.match(r"wszystki|caly asortyment|wybrane", T.fold(name)):
         return None

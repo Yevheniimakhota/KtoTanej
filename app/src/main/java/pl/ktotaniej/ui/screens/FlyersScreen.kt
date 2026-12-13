@@ -65,6 +65,7 @@ import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 import androidx.compose.material.icons.outlined.CompareArrows
 import androidx.compose.ui.graphics.vector.ImageVector
+import pl.ktotaniej.data.Alcohol
 import pl.ktotaniej.data.FlyerLinks
 import pl.ktotaniej.data.BiedronkaFlyers
 import pl.ktotaniej.data.FlyerPages
@@ -106,7 +107,7 @@ private enum class FlyerTab { TODAY, SOON, FLYERS, MINE }
 private enum class OfferSort { CATEGORY, DISCOUNT, ENDING, PRICE }
 
 /** Kolejność kategorii jak na stronie sklepu; bez kategorii – na końcu. */
-private val categoryOrder = LidlParser.FOOD_CATEGORIES + listOf("dania-gotowe", "chemia-i-kosmetyki", "dla-zwierzat")
+private val categoryOrder = LidlParser.FOOD_CATEGORIES + listOf("dania-gotowe", Alcohol.CATEGORY, "chemia-i-kosmetyki", "dla-zwierzat")
 
 @Composable
 private fun categoryName(slug: String?): String = when (slug) {
@@ -122,6 +123,7 @@ private fun categoryName(slug: String?): String = when (slug) {
     "dania-gotowe" -> stringResource(R.string.cat_ready)
     "chemia-i-kosmetyki" -> stringResource(R.string.cat_household)
     "dla-zwierzat" -> stringResource(R.string.cat_pets)
+    Alcohol.CATEGORY -> stringResource(R.string.cat_alcohol)
     null -> stringResource(R.string.web_other_category)
     else -> slug.replace('-', ' ').replaceFirstChar { it.uppercase() }
 }

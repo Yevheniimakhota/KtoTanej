@@ -18,10 +18,10 @@ LIST_URL = BASE + "/gazetki/lista/standard"
 
 
 def leaflets(html):
-    """Gazetki ze strony listy (bez katalogów alkoholowych)."""
+    """Gazetki ze strony listy (także alkoholowe – aplikacja pokazuje je po potwierdzeniu wieku)."""
     data = nuxt.from_html(html)
     found = nuxt.find_key(data, "leaflets") or []
-    return [lf for lf in found if isinstance(lf, dict) and "alcohol" not in (lf.get("promoNewsType") or "")]
+    return [lf for lf in found if isinstance(lf, dict)]
 
 
 def _day(text, end=False):
@@ -39,11 +39,11 @@ def _day(text, end=False):
 
 
 def hotspots(leaflet):
-    """(strona, hotspot) dla zaznaczonych produktów (bez alkoholu)."""
+    """(strona, hotspot) dla zaznaczonych produktów."""
     for page in leaflet.get("pages") or []:
         for h in page.get("hotspots") or []:
             p = h.get("product") or {}
-            if h.get("isActive") is False or h.get("isAlcohol") or not p.get("slug") or not p.get("price"):
+            if h.get("isActive") is False or not p.get("slug") or not p.get("price"):
                 continue
             yield page, h
 

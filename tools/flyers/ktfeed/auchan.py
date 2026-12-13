@@ -20,12 +20,12 @@ from datetime import date, timedelta
 
 from . import deals as D
 from . import tiles as T
-from .biedronka import ALCOHOL, _clean_name
+from .biedronka import _clean_name
 from .model import category_for, offer, promo
 
 STORE_ID = "auchan"
-PARSER_VERSION = 2  # 2: promocje bez ceny
-SKIP_FLYER = re.compile(r"katalog|zabawk|alkohol|\bwin[oa]?\b|piwn|przemys|non.?food|ogr[oó]d|elektro|"
+PARSER_VERSION = 3  # 3: alkohol; 2: promocje bez ceny
+SKIP_FLYER = re.compile(r"^(?!.*alkohol).*katalog|zabawk|przemys|non.?food|ogr[oó]d|elektro|"
                         r"zabawki|prezenty", re.I)
 
 TAG_MIN = 2.8   # duża cena: co najmniej tyle wysokości drobnego druku
@@ -476,7 +476,7 @@ def to_offer(r, flyer, local_id, default_days):
         return None
     raw, extra = _split_name(r["name"])
     name = _clean_name(raw, flyer.get("vocab"))
-    if len(T.letters(name)) < 4 or ALCOHOL.search(T.fold(name)):
+    if len(T.letters(name)) < 4:
         return None
     if re.match(r"wszystki|caly asortyment|wybrane", T.fold(name)):
         return None

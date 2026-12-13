@@ -123,9 +123,10 @@ class OffersTest(unittest.TestCase):
         self.assertEqual(("2026-12-10", "2026-12-16"),
                          (self.by_name["Cytryny"]["validFrom"], self.by_name["Cytryny"]["validTo"]))
 
-    def test_no_alcohol_and_no_promo_only_tags(self):
-        names = " ".join(self.by_name).lower()
-        self.assertNotIn("piwo", names)
+    def test_alcohol_category_and_no_promo_only_tags(self):
+        beer = [o for n, o in self.by_name.items() if n.lower().startswith("piwo")]
+        self.assertTrue(beer)
+        self.assertEqual({"alkohol"}, {o["category"] for o in beer})  # „Corona Extra, Cero 0%” – też alkohol
         self.assertNotIn("Woda Rodowita", self.by_name)  # „4+2 GRATIS” bez ceny
         self.assertNotIn("Alpejskie Mleczko, Czekolada Milka", self.by_name)  # „drugie tańsze -80%” bez ceny
 

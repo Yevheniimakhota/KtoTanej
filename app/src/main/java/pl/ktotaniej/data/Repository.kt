@@ -1,9 +1,16 @@
 package pl.ktotaniej.data
 
 import android.graphics.Bitmap
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -22,8 +29,31 @@ class Repository(
 
     val data: StateFlow<AppData> get() = local.data
 
-    /** Promocje pobrane automatycznie ze stron sklepów. */
-    val web: StateFlow<WebOffers> = webStore?.offers ?: MutableStateFlow(WebOffers.EMPTY)
+    /** Wszystkie pobrane promocje, także z alkoholem. */
+    private val rawWeb: StateFlow<WebOffers> = webStore?.offers ?: MutableStateFlow(WebOffers.EMPTY)
+
+    /** Ostatnio policzone oferty bez alkoholu – żeby nie liczyć indeksów od nowa przy każdej zmianie ustawień. */
+    @Volatile private var hiddenMemo: Pair<WebOffers, WebOffers>? = null
+
+    private fun visible(w: WebOffers, showAlcohol: Boolean): WebOffers {
+        if (showAlcohol) return w
+        hiddenMemo?.let { (raw, hidden) -> if (raw === w) return hidden }
+        return Alcohol.hide(w).also { hiddenMemo = w to it }
+    }
+
+    /**
+     * Promocje pobrane automatycznie ze stron sklepów i z gazetek; alkohol dopiero po potwierdzeniu
+     * „mam ukończone 18 lat” ([Settings.showAlcohol]). Liczone od razu w wątku, który zmienił dane.
+     */
+    val web: StateFlow<WebOffers> = combine(
+        rawWeb,
+        local.data.map { it.settings.showAlcohol }.distinctUntilChanged(),
+        ::visible,
+    ).stateIn(
+        CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),
+        SharingStarted.Eagerly,
+        visible(rawWeb.value, local.data.value.settings.showAlcohol),
+    )
     val webRefreshing: StateFlow<Boolean> = webStore?.refreshing ?: MutableStateFlow(false)
     val webStoreIds: List<String> get() = webStore?.storeIds.orEmpty()
     val flyerStoreIds: List<String> get() = webStore?.flyerStoreIds.orEmpty()
@@ -322,6 +352,16 @@ class Repository(
     fun setSelectedStores(ids: List<String>) = local.update { d -> d.copy(settings = d.settings.copy(selectedStores = ids)) }
 
     fun setBasketOtherPacks(on: Boolean) = local.update { d -> d.copy(settings = d.settings.copy(basketOtherPacks = on)) }
+
+    fun setShowAlcohol(on: Boolean) = local.update { d -> d.copy(settings = d.settings.copy(showAlcohol = on)) }
+
+    /** Ile ukrytych ofert i promocji z alkoholem pasuje do zapytania (0, gdy alkohol jest widoczny). */
+    fun hiddenAlcohol(query: String, d: AppData = data.value, today: LocalDate = LocalDate.now()): Int {
+        if (d.settings.showAlcohol) return 0
+        val q = query.trim()
+        if (q.length < 2) return 0
+        return Alcohol.matching(listOfNotNull(q, QueryTranslate.toPolish(q)), rawWeb.value, d.settings.selectedStores, today)
+    }
 
     fun setMaxAge(days: Int) = local.update { d -> d.copy(settings = d.settings.copy(maxAgeDays = days)) }
 

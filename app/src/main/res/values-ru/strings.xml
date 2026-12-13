@@ -214,6 +214,16 @@
     <string name="cat_ready">Готовые блюда</string>
     <string name="cat_household">Бытовая химия и косметика</string>
     <string name="cat_pets">Для животных</string>
+    <string name="cat_alcohol">Алкоголь</string>
+    <string name="alcohol_title">Алкоголь (18+)</string>
+    <string name="alcohol_switch">Показывать предложения с алкоголем</string>
+    <string name="alcohol_switch_hint">Пиво, вино и крепкий алкоголь из газеток. Только для совершеннолетних.</string>
+    <string name="alcohol_dialog_title">Вам есть 18 лет?</string>
+    <string name="alcohol_dialog_text">Продажа алкоголя лицам младше 18 лет запрещена. Предложения с алкоголем показываются, только если вы подтвердите, что вам есть 18. Скрыть их можно в любой момент на вкладке «Магазины».</string>
+    <string name="alcohol_dialog_yes">Да, мне есть 18</string>
+    <string name="alcohol_dialog_no">Отмена</string>
+    <string name="alcohol_hidden_search">По запросу есть и предложения с алкоголем – они показываются только совершеннолетним.</string>
+    <string name="alcohol_hidden_show">Мне есть 18 – показать</string>
     <string name="filter_all_stores">Все</string>
     <string name="tab_flyers">Газетки</string>
     <string name="flyers_of_store">Газетки %1$s</string>

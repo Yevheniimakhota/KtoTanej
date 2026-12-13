@@ -35,7 +35,6 @@ NON_FOOD = re.compile(r"gry\b|puzzl|zabawk|klock|robot|telewiz|smartfon|telefon|
                       r"recznik(?!.*papier)|garnk|patelni|naczyni|lamp|dekorac|choink|kwiat|rosli|torb[ya]|"
                       r"do pakowania|ozdob|walizk|zelazk|generator|plecak|odkurzacz|czajnik|suszark|prostownic|"
                       r"lokowk")
-ALCOHOL = re.compile(r"\b(piwo|piwa|wino|wina|wodk|whisk|likier|brandy|gin|rum|prosecco|szampan|nalewk|cydr|alkohol)")
 GRATIS = re.compile(r"^(?:kup\s*)?(\d{1,2})\s*\+\s*(\d{1,2})(?:\s*gratis)?\b")
 PERCENT = re.compile(r"^(?:-|–|az\s*|do\s*|nawet\s*|minimum\s*|min\.?\s*)?\s*(\d{1,2})\s*%")
 SECOND_WORDS = re.compile(r"drugi|tanszy|najtanszy|2\.\s*(szt|produkt)|przy zakupie\s*2\b|co drugi")
@@ -326,12 +325,12 @@ def page_deals(lines, small=None, max_gap=None, brands=None):
 
 
 def to_deal(store_id, local_id, d, *, flyer, page_no, days, note_extra=()):
-    """Promocja z odczytu → słownik feedu; None, gdy to alkohol, towar przemysłowy albo nazwa bez treści."""
+    """Promocja z odczytu → słownik feedu; None, gdy to towar przemysłowy albo nazwa bez treści."""
     name = d["name"]
     f = T.fold(name)
     words = [w for w in re.findall(r"[a-z]{3,}", f) if w not in ("wszystkie", "wszystkich", "produkty", "marki", "marek",
                                                                   "wybrane", "rodzaje", "artykuly")]
-    if not words or ALCOHOL.search(f) or NON_FOOD.search(f):
+    if not words or NON_FOOD.search(f):
         return None
     if re.search(r"mniejszej|opakowanie\s*o|produkt\s*za|za\s*1\s*z|szukaj|standzie", f):
         return None  # „gratis: opakowanie o mniejszej wadze” – to nie nazwa promocji

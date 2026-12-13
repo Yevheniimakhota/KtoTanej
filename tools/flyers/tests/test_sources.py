@@ -36,9 +36,9 @@ class DinoTest(unittest.TestCase):
             out[slug] = dino.details_from_payload(fixture(f"dino_product_{kind}.json"))
         return out
 
-    def test_leaflets_skip_alcohol_catalog(self):
-        lfs = dino.leaflets(fixture("dino_gazetki.html"))
-        self.assertEqual([lf["name"] for lf in lfs], ["Weekendowe okazje", "Gazetka 50 / 2026"])
+    def test_leaflets_include_alcohol_catalog(self):
+        lfs = dino.leaflets(fixture("dino_gazetki.html"))  # aplikacja pokaże go po potwierdzeniu wieku
+        self.assertEqual([lf["name"] for lf in lfs], ["Weekendowe okazje", "Katalog alkoholowy", "Gazetka 50 / 2026"])
 
     def test_payload_details(self):
         d = dino.details_from_payload(fixture("dino_product_multibuy.json"))
@@ -82,12 +82,12 @@ class DinoTest(unittest.TestCase):
         self.assertEqual((weekend["validFrom"], weekend["validTo"]), ("2026-12-11", "2026-12-13"))
         self.assertTrue(weekend["id"].startswith("web:dino:382-"))
 
-        self.assertEqual([f["title"] for f in flyers], ["Weekendowe okazje", "Gazetka 50 / 2026"])
+        self.assertEqual([f["title"] for f in flyers], ["Weekendowe okazje", "Katalog alkoholowy", "Gazetka 50 / 2026"])
         self.assertTrue(flyers[0]["coverUrl"].endswith(".webp"))
 
     def test_ended_leaflets_skipped(self):
         offers, flyers = dino.build(dino.leaflets(fixture("dino_gazetki.html")), {}, date(2026, 12, 14))
-        self.assertEqual([f["title"] for f in flyers], ["Gazetka 50 / 2026"])
+        self.assertEqual([f["title"] for f in flyers], ["Katalog alkoholowy", "Gazetka 50 / 2026"])
         self.assertTrue(all(o["id"].startswith("web:dino:380-") for o in offers))
 
     def test_midnight_end_is_previous_day(self):
@@ -147,7 +147,12 @@ class ModelTest(unittest.TestCase):
     def test_categories(self):
         self.assertEqual(category_for([], "Grzyby marynowane")[0], "spizarnia")  # nie „ryby”
         self.assertEqual(category_for(["Artykuły spożywcze", "WAFLE"], "Chipsy kukurydz. Sonk")[0], "slodycze-i-przekaski")
-        self.assertEqual(category_for(["Zakątek piwosza"], "Piwo jasne"), (None, False))
+        self.assertEqual(category_for(["Zakątek piwosza"], "Piwo jasne"), ("alkohol", True))
+        self.assertEqual(category_for([], "Wódka Wyborowa 0,5 l")[0], "alkohol")
+        self.assertEqual(category_for([], "Piwo bezalkoholowe Lech Free 0,0%")[0], "napoje")
+        self.assertEqual(category_for([], "Jogurt naturalny 0% tłuszczu")[0], "sery-nabial-i-jaja")
+        self.assertEqual(category_for([], "Herbata rumiankowa")[0], "napoje")  # nie „rum”
+        self.assertEqual(category_for([], "Winogrona białe")[0], "owoce-i-warzywa")  # nie „wino”
         self.assertEqual(category_for(["Artykuły przemysłowe"], "Bukiet")[1], False)
 
     def test_packaging(self):

@@ -27,9 +27,9 @@ from .model import category_for, offer, promo
 from .stokrotka import nice_name
 
 STORE_ID = "kaufland"
-PARSER_VERSION = 3  # 2: nowe kategorie (model.py), 3: promocje bez ceny
+PARSER_VERSION = 4  # 4: alkohol; 2: nowe kategorie (model.py), 3: promocje bez ceny
 TEXT = True  # czytamy warstwę tekstu PDF, nie obrazek
-SKIP_FLYER = re.compile(r"barek|alkohol|wino|win\b|piw|przemys|zabawk|non.?food|ogr[oó]d|dom\b|odzie|elektro", re.I)
+SKIP_FLYER = re.compile(r"przemys|zabawk|non.?food|ogr[oó]d|dom\b|odzie|elektro", re.I)
 
 TAG_WORDS = re.compile(
     r"^(drugi|produkt|taniej|tańsz|tansz|najtańsz|supercena|tylko|kup\b|gratis|zapłać|mniej|przy zakupie|"

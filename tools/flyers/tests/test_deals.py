@@ -196,8 +196,8 @@ class CategoryTest(unittest.TestCase):
         self.assertEqual(category_for(None, "Wszystkie herbaty Lipton")[0], "napoje")
         self.assertEqual(D.tidy_words("WSZYSTKIE PRODUKTY FAIRY"), "Wszystkie produkty Fairy")  # marka, nie rodzaj
         items = [{"name": "Mleczko Cif"}, {"name": "Masło", "category": "sery-nabial-i-jaja"}, {"name": "Piwo jasne"}]
-        self.assertEqual(fill_categories(items), 1)
-        self.assertEqual([i.get("category") for i in items], ["chemia-i-kosmetyki", "sery-nabial-i-jaja", None])
+        self.assertEqual(fill_categories(items), 2)
+        self.assertEqual([i.get("category") for i in items], ["chemia-i-kosmetyki", "sery-nabial-i-jaja", "alkohol"])
 
 
 class FeedSplitTest(unittest.TestCase):

@@ -163,8 +163,11 @@ class BiedronkaHelpersTest(unittest.TestCase):
                  conds={"loyalty": True})
         o = B.to_offer(r, flyer, "2", (flyer["start"], flyer["end"]))
         self.assertEqual((12.99, "BUY_GET", 2, 2), (o["price"], o["promo"]["type"], o["promo"]["qty"], o["promo"]["free"]))
-        # „WSZYSTKIE …” bez ceny, alkohol i gratis w mniejszym opakowaniu – pomijamy
-        for name, old, detail in (("WSZYSTKIE PRODUKTY BONDUELLE", 4.0, ""), ("PIWO ŻYWIEC, 500 ML", 4.0, ""),
+        # alkohol – oferta z kategorią „alkohol” (aplikacja pokaże ją po potwierdzeniu wieku)
+        r = dict(base, name="PIWO ŻYWIEC, 500 ML", kind="gratis", qty=1, free=1, price=None, old=4.0, conds={}, detail="")
+        self.assertEqual("alkohol", B.to_offer(r, flyer, "3", (flyer["start"], flyer["end"]))["category"])
+        # „WSZYSTKIE …” bez ceny i gratis w mniejszym opakowaniu – pomijamy
+        for name, old, detail in (("WSZYSTKIE PRODUKTY BONDUELLE", 4.0, ""),
                                   ("KARP PŁAT ZE SKÓRĄ", 6.49, "Limit dzienny 2 opak. o mniejszej wadze")):
             r = dict(base, name=name, kind="gratis", qty=1, free=1, price=None, old=old, conds={}, detail=detail)
             self.assertIsNone(B.to_offer(r, flyer, "3", (flyer["start"], flyer["end"])), name)

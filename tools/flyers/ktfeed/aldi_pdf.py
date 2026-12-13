@@ -16,9 +16,9 @@ from . import textflyer as X
 from .model import promo
 
 STORE_ID = "aldi"
-PARSER_VERSION = 2  # 2: promocje bez ceny
+PARSER_VERSION = 3  # 3: alkohol; 2: promocje bez ceny
 TEXT = True
-SKIP_FLYER = re.compile(r"alkohol|\bwin[oa]?\b|katalog|non.?food|przemys|ogr[oó]d|odzie|elektro|zabawk", re.I)
+SKIP_FLYER = re.compile(r"^(?!.*alkohol).*katalog|non.?food|przemys|ogr[oó]d|odzie|elektro|zabawk", re.I)
 TAG_MIN = 24.0
 REGULAR_MIN = 20.0  # „Cena regularna” na małych kafelkach bywa mniejsza niż cena promocyjna
 

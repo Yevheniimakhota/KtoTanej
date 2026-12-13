@@ -64,6 +64,8 @@ EXPECTED = {
         ("Filety śledziowe Lisner w sosie", 7.49, 10.49, "DISCOUNT/28%"),
     ],
     ("tygodnia", 22): [
+        ("Piwo 5,2% alk. Warka", 2.99, None, "MULTI_BUY6"),  # alkohol – w aplikacji po potwierdzeniu wieku
+        ("Piwo 5,8% alk. Harnaś", 2.89, None, "MULTI_BUY6"),
         ("Napój gazowany Pepsi, Pepsi Zero", 15.96, None, ""),
         ("Napój niegazowany Hortex", 2.99, None, ""),
         ("Sok 100% pomarańczowy Tymbark", 5.99, None, ""),
@@ -166,10 +168,12 @@ class KauflandPagesTest(unittest.TestCase):
         self.assertEqual({("2026-12-10", "2026-12-16")}, days[("tygodnia", 2)])  # „OD CZWARTKU 10.12” + koniec gazetki
         self.assertEqual({("2026-12-10", "2026-12-23")}, days[("leaflet", 10)])
 
-    def test_alcohol_and_non_food_are_skipped(self):
-        names = [o["name"] for key, no in EXPECTED for o in offers_of(self.fx, key, no)]
-        self.assertFalse([n for n in names if re.search(r"piwo|alk\.", n, re.I)])
-        self.assertFalse([n for n in names if n.lower().startswith("wszystkie")])
+    def test_alcohol_has_its_own_category_and_whole_brands_are_not_offers(self):
+        found = [o for key, no in EXPECTED for o in offers_of(self.fx, key, no)]
+        beer = [o for o in found if re.search(r"piwo|alk\.", o["name"], re.I)]
+        self.assertTrue(beer)
+        self.assertEqual({"alkohol"}, {o["category"] for o in beer})  # aplikacja pokaże po potwierdzeniu wieku
+        self.assertFalse([o for o in found if o["name"].lower().startswith("wszystkie")])
 
     def test_text_sizes_from_name_and_description_pairs(self):
         # w pliku z próbkami współrzędne są zaokrąglone, więc wysokości mogą się różnić o ułamek punktu
@@ -229,7 +233,8 @@ class KauflandHelpersTest(unittest.TestCase):
                          K.flyer_dates({"start": "2026-12-14", "end": "2026-12-16"}, "x.pdf", date(2026, 12, 12)))
         self.assertEqual((date(2026, 12, 10), date(2026, 12, 16)),
                          K.flyer_dates({}, "2026-12-10_Gazetka.pdf", date(2026, 12, 12)))
-        self.assertTrue(K.SKIP_FLYER.search("Barek Kauflandu 10.12.2026 - 23.12.2026"))
+        self.assertFalse(K.SKIP_FLYER.search("Barek Kauflandu 10.12.2026 - 23.12.2026"))  # alkohol – czytamy
+        self.assertTrue(K.SKIP_FLYER.search("Artykuły przemysłowe 10.12.2026 - 16.12.2026"))
         self.assertFalse(K.SKIP_FLYER.search("Gazetka tygodnia 10.12.2026 - 16.12.2026"))
 
 
@@ -244,7 +249,7 @@ class CollectTextParserTest(unittest.TestCase):
 
         def offers_pdf(pdf, flyer):
             calls.append(flyer["title"])
-            return [{"name": "Banany", "price": 3.49, "validFrom": "2026-12-10", "validTo": "2026-12-16"}]
+            return [{"name": f"Banany {flyer['title']}", "price": 3.49, "validFrom": "2026-12-10", "validTo": "2026-12-16"}]
 
         parser = types.SimpleNamespace(TEXT=True, PARSER_VERSION=1, SKIP_FLYER=K.SKIP_FLYER,
                                        flyer_dates=K.flyer_dates, flyer_offers_pdf=offers_pdf)
@@ -256,12 +261,12 @@ class CollectTextParserTest(unittest.TestCase):
                                                                  "end": "2026-12-23"}}}
         offers, cache = gazetki.collect("kaufland", parser, release, {}, date(2026, 12, 12), repo=Repo(), ocr=None,
                                         deadline=0, log=lambda *_: None)
-        self.assertEqual(["Gazetka tygodnia"], calls)  # bez OCR czas na OCR nie ma znaczenia; barek pominięty
-        self.assertEqual(1, len(offers))
+        self.assertEqual(["Gazetka tygodnia", "Barek Kauflandu"], calls)  # bez OCR czas na OCR nie ma znaczenia
+        self.assertEqual(2, len(offers))
         offers, _ = gazetki.collect("kaufland", parser, release, cache, date(2026, 12, 12), repo=Repo(), ocr=None,
                                     deadline=0, log=lambda *_: None)
-        self.assertEqual(1, len(calls))  # drugi raz z cache
-        self.assertEqual(1, len(offers))
+        self.assertEqual(2, len(calls))  # drugi raz z cache
+        self.assertEqual(2, len(offers))
 
     def test_new_parser_version_without_ocr_time_keeps_old_offers(self):
         class Repo:

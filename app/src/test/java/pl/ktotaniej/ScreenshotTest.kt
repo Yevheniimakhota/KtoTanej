@@ -8,6 +8,8 @@ import android.graphics.Color
 import android.graphics.Paint
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -541,5 +543,49 @@ class ScreenshotTest {
         waitText("Цен не нашли, но есть акции")
         waitText("3+3 бесплатно", substring = true)
         shot("33_deals_search_ru")
+    }
+
+    /** Alkohol: ukryty w wyszukiwarce do potwierdzenia „mam 18 lat”, potem z cenami i przełącznikiem w Sklepach. */
+    @Test
+    fun alcoholAfterAdultConfirmation() {
+        fun drink(store: String, id: String, name: String, price: Double, pack: String, qty: Int, category: String) = WebOffer(
+            id = WebOffer.key(store, id), storeId = store, name = name, packaging = pack, price = price,
+            regularPrice = price * 1.4, promo = if (qty > 1) Promo(PromoType.MULTI_BUY, qty = qty) else Promo(PromoType.DISCOUNT, percent = 28),
+            validFrom = today.minusDays(1).toString(), validTo = today.plusDays(5).toString(), category = category,
+        )
+        val offers = listOf(
+            drink("kaufland", "22-1", "Piwo 5,2% alk. Warka", 2.99, "0,5 l", 6, "alkohol"),
+            drink("biedronka", "40-2", "Piwo jasne pełne Warka, 0,5 l", 3.29, "0,5 l", 4, "alkohol"),
+            drink("dino", "7", "Piwo Warka jasne pełne puszka 500ml", 3.19, "0,5 l", 1, "alkohol"),
+            drink("lidl", "5-1", "Piwo Warka Radler 0,0%", 2.79, "0,5 l", 1, "napoje"),
+        )
+        start(
+            offers.groupBy { it.storeId }.map { (store, list) ->
+                object : OfferProvider {
+                    override val storeId = store
+                    override suspend fun fetch() = list
+                }
+            },
+        )
+        compose.onNodeWithText("Szukaj").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("piwo warka")
+        waitText("pokazujemy je tylko osobom pełnoletnim", substring = true)
+        waitText("Piwo Warka Radler 0,0%")
+        shot("35_alcohol_hidden_pl")
+
+        compose.onNodeWithText("Mam 18 lat – pokaż").performClick()
+        waitText("Masz ukończone 18 lat?")
+        compose.onNode(isDialog()).captureRoboImage("build/screenshots/36_alcohol_dialog_pl.png")
+        compose.onNodeWithText("Tak, mam 18 lat").performClick()
+        waitText("Piwo 5,2% alk. Warka", substring = true)
+        waitNoText("Mam 18 lat – pokaż")
+        shot("37_alcohol_search_pl")
+
+        compose.onNodeWithText("Sklepy").performClick()
+        waitText("Porównywane sklepy (kolejność kolumn)")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Pokazuj oferty z alkoholem"))
+        compose.waitForIdle()
+        compose.onNode(isToggleable() and hasText("Pokazuj oferty z alkoholem")).assertIsOn()
+        shot("38_alcohol_switch_pl")
     }
 }

@@ -222,6 +222,16 @@
     <string name="cat_ready">Dania gotowe</string>
     <string name="cat_household">Chemia i kosmetyki</string>
     <string name="cat_pets">Dla zwierząt</string>
+    <string name="cat_alcohol">Alkohol</string>
+    <string name="alcohol_title">Alkohol (18+)</string>
+    <string name="alcohol_switch">Pokazuj oferty z alkoholem</string>
+    <string name="alcohol_switch_hint">Piwo, wino i mocne alkohole z gazetek. Tylko dla osób pełnoletnich.</string>
+    <string name="alcohol_dialog_title">Masz ukończone 18 lat?</string>
+    <string name="alcohol_dialog_text">Sprzedaż alkoholu osobom poniżej 18 lat jest zabroniona. Oferty z alkoholem pokażemy tylko, jeśli potwierdzisz, że jesteś pełnoletni(-a). Możesz je w każdej chwili ukryć w zakładce Sklepy.</string>
+    <string name="alcohol_dialog_yes">Tak, mam 18 lat</string>
+    <string name="alcohol_dialog_no">Anuluj</string>
+    <string name="alcohol_hidden_search">Są też oferty z alkoholem pasujące do wyszukiwania – pokazujemy je tylko osobom pełnoletnim.</string>
+    <string name="alcohol_hidden_show">Mam 18 lat – pokaż</string>
     <string name="filter_all_stores">Wszystkie</string>
     <string name="tab_flyers">Gazetki</string>
     <string name="flyers_of_store">Gazetki %1$s</string>
