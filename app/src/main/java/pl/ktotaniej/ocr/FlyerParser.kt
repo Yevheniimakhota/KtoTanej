@@ -5,6 +5,7 @@ import pl.ktotaniej.data.PromoType
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.data.normalized
 import java.time.LocalDate
+import pl.ktotaniej.util.AppClock
 
 /** Wynik rozpoznania fragmentu gazetki / cenówki. */
 data class FlyerParse(
@@ -62,7 +63,7 @@ object FlyerParser {
     private val FROM = Regex("""\bod\s*(?:[a-z]+\s*)?(?:\(?\s*)$D(?![\d,])""")
     private val TO = Regex("""\bdo\s*(?:[a-z]+\s*)?(?:\(?\s*)$D(?![\d,])""")
 
-    fun parse(raw: String, today: LocalDate = LocalDate.now()): FlyerParse {
+    fun parse(raw: String, today: LocalDate = AppClock.today()): FlyerParse {
         val n = raw.normalized().replace('\n', ' ').replace(Regex("[ \t]+"), " ")
 
         // --- ceny ---

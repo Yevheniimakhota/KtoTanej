@@ -2,7 +2,7 @@ package pl.ktotaniej.data
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import java.time.LocalDate
+import pl.ktotaniej.util.AppClock
 
 data class SearchResult(val products: List<Product>, val hasMore: Boolean)
 
@@ -80,7 +80,7 @@ internal class SearchEngine(private val repo: Repository, private val api: OpenP
         val words = q.normalized().split(Regex("\\s+")).filter { it.isNotBlank() }
         if (words.isEmpty()) return emptyList()
         val d = repo.data.value
-        val today = LocalDate.now()
+        val today = AppClock.today()
         // z pobranych promocji te, które obowiązują, zaczną się albo mają znaną cenę regularną
         val w = repo.web.value
         val webProducts = w.all.filter { !it.isEnded(today) || it.regularPrice != null }

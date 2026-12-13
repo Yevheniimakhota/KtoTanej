@@ -3,6 +3,7 @@ package pl.ktotaniej.data
 import kotlinx.serialization.Serializable
 import java.time.LocalDate
 import kotlin.math.abs
+import pl.ktotaniej.util.AppClock
 
 /**
  * Promocja pobrana automatycznie ze strony sklepu (np. lidl.pl) albo z pliku ofert zebranych z gazetek (Dino, Aldi).
@@ -422,7 +423,7 @@ class WebOffers(val feeds: Map<String, StoreFeed>) {
      * Ten sam produkt w aktualnych ofertach, gdy oferty zapisanej w koszyku już nie ma (gazetka się skończyła
      * albo została przeczytana na nowo): po grupie z nazwy i opakowania, najpierw w tej samej sieci.
      */
-    fun sameAs(p: Product, today: LocalDate = LocalDate.now()): String? {
+    fun sameAs(p: Product, today: LocalDate = AppClock.today()): String? {
         if (!p.key.startsWith(WebOffer.KEY_PREFIX) || forKey(p.key).isNotEmpty()) return null
         val storeId = p.key.removePrefix(WebOffer.KEY_PREFIX).substringBefore(':')
         val perKg = p.quantity == "1 kg"
@@ -445,7 +446,7 @@ class WebOffers(val feeds: Map<String, StoreFeed>) {
     fun forKey(key: String): List<WebOffer> = byKey[key].orEmpty()
 
     fun fetchedDate(storeId: String): LocalDate? = feeds[storeId]?.fetchedAt?.takeIf { it > 0 }?.let {
-        java.time.Instant.ofEpochMilli(it).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+        java.time.Instant.ofEpochMilli(it).atZone(AppClock.zone()).toLocalDate()
     }
 
     companion object {

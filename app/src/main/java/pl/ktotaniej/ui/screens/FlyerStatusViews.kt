@@ -48,7 +48,7 @@ import pl.ktotaniej.ui.theme.LocalPriceColors
 import pl.ktotaniej.util.Fmt
 import java.time.Instant
 import java.time.LocalDate
-import java.time.ZoneId
+import pl.ktotaniej.util.AppClock
 import java.time.format.DateTimeFormatter
 
 // Zakładki promocji: wybór sieci, stan pobierania gazetek, karty gazetek i promocji bez ceny.
@@ -106,7 +106,7 @@ internal fun FeedStatus(storeId: String, feed: StoreFeed?, refreshing: Boolean, 
             if (refreshing) stringResource(R.string.web_loading) else null
         feed.fetchedAt <= 0 -> stringResource(R.string.web_error_none, feed.error.orEmpty())
         else -> {
-            val at = Instant.ofEpochMilli(feed.fetchedAt).atZone(ZoneId.systemDefault())
+            val at = Instant.ofEpochMilli(feed.fetchedAt).atZone(AppClock.zone())
             val whenText = Fmt.date(at.toLocalDate(), today) + " " + at.format(timeFormat)
             if (feed.error != null) stringResource(R.string.web_error_old, feed.error, whenText)
             else stringResource(R.string.web_status, store.name, feed.offers.size, whenText)
@@ -143,7 +143,7 @@ internal fun FeedSummary(
     val latest = shown.mapNotNull { it.second?.fetchedAt?.takeIf { t -> t > 0 } }.maxOrNull()
     val errors = shown.filter { it.second?.error != null }
     val whenText = latest?.let {
-        val at = Instant.ofEpochMilli(it).atZone(ZoneId.systemDefault())
+        val at = Instant.ofEpochMilli(it).atZone(AppClock.zone())
         Fmt.date(at.toLocalDate(), today) + " " + at.format(timeFormat)
     }
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onToggle).padding(vertical = 2.dp)) {

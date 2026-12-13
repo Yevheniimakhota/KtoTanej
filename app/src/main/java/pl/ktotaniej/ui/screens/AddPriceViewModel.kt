@@ -24,6 +24,7 @@ import pl.ktotaniej.ocr.OcrBlock
 import pl.ktotaniej.ocr.TextRecognizer
 import pl.ktotaniej.util.Fmt
 import java.time.LocalDate
+import pl.ktotaniej.util.AppClock
 
 class AddPriceViewModel(
     private val repo: Repository,
@@ -219,7 +220,7 @@ class AddPriceViewModel(
 
     /** Koniec promocji z gazetki, gdy nie podano daty: 7 dni od początku (gazetki są tygodniowe). */
     fun defaultValidTo(promo: Promo = buildPromo()): LocalDate? =
-        if (source == OfferSource.FLYER && promo.isPromo && validTo == null) (validFrom ?: LocalDate.now()).plusDays(6) else null
+        if (source == OfferSource.FLYER && promo.isPromo && validTo == null) (validFrom ?: AppClock.today()).plusDays(6) else null
 
     /** Zapisuje cenę i zwraca klucz produktu albo null, gdy formularz ma błędy. */
     fun save(): String? {
@@ -252,7 +253,7 @@ class AddPriceViewModel(
                 validFrom = validFrom?.toString(),
                 validTo = end?.toString(),
                 source = source,
-                createdAt = createdAt ?: LocalDate.now().toString(),
+                createdAt = createdAt ?: AppClock.today().toString(),
             ),
         )
         return key

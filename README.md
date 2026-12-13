@@ -361,7 +361,9 @@ Run workflow.
 ```bash
 ./gradlew :app:assembleRelease -PversionCode=500   # APK: app/build/outputs/apk/release/app-release.apk
 ./gradlew :app:testDebugUnitTest      # все тесты, кроме скриншотных: парсеры, файл акций, логика сравнения, акции без цены, алкоголь, API, фото
-./gradlew :app:testDebugUnitTest -Pscreenshots   # только скриншотные тесты (ScreenshotTest)
+./gradlew :app:testDebugUnitTest -Pscreenshots   # только скриншотные тесты (ScreenshotTest): сравнение с эталонами
+./gradlew :app:testDebugUnitTest -Pscreenshots -Proborazzi.record=true   # перезаписать эталоны после изменения экранов
+./gradlew :app:updateDocsScreenshots              # скопировать эталоны в docs/screenshots (картинки README)
 python3 -m unittest discover -s tools/flyers/tests -t tools/flyers    # тесты сборщика акций Dino, Aldi, Stokrotki и Biedronki
 pip install -r tools/flyers/requirements-ocr.txt                      # OCR для газеток Biedronki
 GAZETKI_TOKEN=… python3 tools/flyers/feed.py --out out/feed.json      # собрать файл акций вручную
@@ -372,8 +374,12 @@ GAZETKI_TOKEN=… python3 tools/flyers/feed.py --out out/feed.json      # соб
 расписание в репозитории, где 60 дней ничего не менялось, поэтому задание при каждом запуске
 включает себя снова.
 
-Нужен JDK 17+ и Android SDK (compileSdk 36). Скриншот-тесты (Robolectric + Roborazzi)
-сохраняют экраны в `app/build/screenshots/`.
+Нужен JDK 17+ и Android SDK (compileSdk 36). Скриншот-тесты (Robolectric + Roborazzi) по умолчанию
+**сравнивают** экраны с эталонами из `app/src/test/screenshots/` (допуск 0,1 % пикселей на сглаживание) и падают
+при отличии; картинки отличий (`…_compare.png`, `…_actual.png`) — в `app/build/outputs/roborazzi/`. Эталоны перезаписывает только запуск с `-Proborazzi.record=true`; после
+осознанного изменения экрана запишите их заново и закоммитьте вместе с кодом. Часы приложения в этих тестах
+стоят на 11.12.2026 12:00 (Варшава) — день тестовых данных, — поэтому снимки не меняются от даты запуска.
+`docs/screenshots/` обновляется отдельной командой `updateDocsScreenshots`.
 
 Номер версии в CI — номер запуска сборки (`versionName = 1.0.N`, `versionCode = N + 1`, тег `v1.0.N`).
 Локальная release-сборка требует `-PversionCode=…` (больше установленного), иначе Gradle останавливается с

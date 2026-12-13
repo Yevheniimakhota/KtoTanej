@@ -19,6 +19,7 @@ import java.time.LocalDate
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.abs
+import pl.ktotaniej.util.AppClock
 
 class Repository(
     private val api: OpenPricesApi,
@@ -217,7 +218,7 @@ class Repository(
         key: String,
         d: AppData,
         w: WebOffers = web.value,
-        today: LocalDate = LocalDate.now(),
+        today: LocalDate = AppClock.today(),
         filter: OfferFilter = OfferFilter(),
     ): ProductOffers =
         OfferLogic.build(filter.apply(observations(key, d, w)), d.settings.selectedStores, today, d.settings.loyaltyPrograms)
@@ -271,7 +272,7 @@ class Repository(
     fun setShowAlcohol(on: Boolean) = local.update { d -> d.copy(settings = d.settings.copy(showAlcohol = on)) }
 
     /** Ile ukrytych ofert i promocji z alkoholem pasuje do zapytania (0, gdy alkohol jest widoczny). */
-    fun hiddenAlcohol(query: String, d: AppData = data.value, today: LocalDate = LocalDate.now()): Int {
+    fun hiddenAlcohol(query: String, d: AppData = data.value, today: LocalDate = AppClock.today()): Int {
         if (d.settings.showAlcohol) return 0
         val q = query.trim()
         if (q.length < 2) return 0

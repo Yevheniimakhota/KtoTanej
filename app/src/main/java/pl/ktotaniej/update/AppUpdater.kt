@@ -13,6 +13,7 @@ import java.io.File
 import java.io.IOException
 import java.security.MessageDigest
 import kotlin.coroutines.coroutineContext
+import pl.ktotaniej.util.AppClock
 
 /** Stan aktualizacji zapisany między uruchomieniami (SharedPreferences, w testach – pamięć). */
 interface UpdateStore {
@@ -67,7 +68,7 @@ class AppUpdater(
     private val packageName: String,
     private val versionCode: Int,
     private val sdk: Int,
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = AppClock::millis,
     /** Czy połączenie jest bez limitu (Wi-Fi) – dla ustawienia „tylko przez Wi-Fi”. */
     private val unmetered: () -> Boolean = { true },
 ) {

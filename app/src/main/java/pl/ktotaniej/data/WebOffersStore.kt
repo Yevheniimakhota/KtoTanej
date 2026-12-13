@@ -14,6 +14,7 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
+import pl.ktotaniej.util.AppClock
 
 /** Źródło promocji jednej sieci. */
 interface OfferProvider {
@@ -37,8 +38,8 @@ interface OfferProvider {
 class WebOffersStore(
     private val file: File,
     private val providers: List<OfferProvider>,
-    private val clock: () -> Long = System::currentTimeMillis,
-    private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val clock: () -> Long = AppClock::millis,
+    private val zone: () -> ZoneId = AppClock::zone,
     private val flyerProviders: List<FlyerProvider> = emptyList(),
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }

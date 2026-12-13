@@ -10,6 +10,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import pl.ktotaniej.BuildConfig
 import java.io.IOException
+import pl.ktotaniej.util.AppClock
 
 /**
  * Plik ofert zbieranych dwa razy dziennie z publicznych stron sieci (tools/flyers w repozytorium,
@@ -38,7 +39,7 @@ data class RemoteStore(
 /** Pobiera plik ofert raz na odświeżenie (wszystkie sieci z pliku korzystają z jednego pobrania). */
 class OfferFeedClient(
     private val load: suspend () -> String,
-    private val clock: () -> Long = System::currentTimeMillis,
+    private val clock: () -> Long = AppClock::millis,
 ) {
     constructor(client: OkHttpClient, url: String = BuildConfig.FEED_URL) : this(load = { download(client, url) })
 

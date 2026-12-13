@@ -191,16 +191,37 @@ val robolectricDir = rootProject.file(".robolectric")
 
 // -Pscreenshots: tylko testy zrzutów ekranu (kategoria ScreenshotTests); bez niego – wszystkie pozostałe
 val screenshotTests = providers.gradleProperty("screenshots").isPresent
+// Zrzuty ekranu: domyślnie porównanie z wzorcami z src/test/screenshots (różnice → build/outputs/roborazzi);
+// -Proborazzi.record=true zapisuje nowe wzorce zamiast porównywać
+val recordScreenshots = providers.gradleProperty("roborazzi.record").orNull == "true"
+val screenshotBaselines = layout.projectDirectory.dir("src/test/screenshots")
 
 tasks.withType<Test>().configureEach {
     useJUnit {
         if (screenshotTests) includeCategories("pl.ktotaniej.ScreenshotTests")
         else excludeCategories("pl.ktotaniej.ScreenshotTests")
     }
-    systemProperty("roborazzi.test.record", "true")
+    if (recordScreenshots) {
+        systemProperty("roborazzi.test.record", "true")
+        outputs.upToDateWhen { false }
+    } else {
+        systemProperty("roborazzi.test.verify", "true")
+    }
+    // ScreenshotModeTest sprawdza, że bez tej flagi Roborazzi porównuje, a nie nadpisuje wzorce
+    systemProperty("ktotaniej.screenshots.record", recordScreenshots.toString())
+    systemProperty("roborazzi.compare.output.dir", layout.buildDirectory.dir("outputs/roborazzi").get().asFile.absolutePath)
+    inputs.files(fileTree(screenshotBaselines)).withPropertyName("screenshotBaselines").withPathSensitivity(PathSensitivity.RELATIVE)
     if (robolectricDir.listFiles()?.any { it.name.endsWith(".jar") } == true) {
         systemProperty("robolectric.offline", "true")
         systemProperty("robolectric.dependency.dir", robolectricDir.absolutePath)
     }
     maxHeapSize = "3g"
+}
+
+// Zrzuty do README: ./gradlew :app:updateDocsScreenshots kopiuje wzorce z src/test/screenshots do docs/screenshots
+tasks.register<Copy>("updateDocsScreenshots") {
+    group = "documentation"
+    description = "Kopiuje wzorcowe zrzuty ekranu do docs/screenshots"
+    from(screenshotBaselines) { include("*.png") }
+    into(rootProject.layout.projectDirectory.dir("docs/screenshots"))
 }

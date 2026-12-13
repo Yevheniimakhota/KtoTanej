@@ -76,6 +76,7 @@ import pl.ktotaniej.util.Fmt
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import pl.ktotaniej.util.AppClock
 
 // Pola i części formularza „Dodaj cenę” (zdjęcie, rozpoznany tekst, sklep, liczby, daty).
 @Composable
@@ -282,7 +283,7 @@ internal fun DateField(label: String, value: LocalDate?, modifier: Modifier, onC
     }
     if (open) {
         val state = rememberDatePickerState(
-            initialSelectedDateMillis = (value ?: LocalDate.now()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
+            initialSelectedDateMillis = (value ?: AppClock.today()).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli(),
         )
         DatePickerDialog(
             onDismissRequest = { open = false },

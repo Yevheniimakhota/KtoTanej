@@ -37,7 +37,7 @@ object Fmt {
     private fun num(v: Double): String = if (kotlin.math.abs(v - Math.round(v)) < 1e-6) Math.round(v).toString()
     else String.format(pl, "%.2f", v).trimEnd('0').trimEnd(',')
 
-    fun date(d: LocalDate?, today: LocalDate = LocalDate.now()): String {
+    fun date(d: LocalDate?, today: LocalDate = AppClock.today()): String {
         if (d == null) return ""
         return if (d.year == today.year) d.format(shortDate) else d.format(fullDate)
     }

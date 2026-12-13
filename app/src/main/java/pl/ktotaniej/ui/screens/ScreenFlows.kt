@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.stateIn
 import pl.ktotaniej.data.AppData
 import pl.ktotaniej.ui.LocalToday
 import java.time.LocalDate
+import pl.ktotaniej.util.AppClock
 
 /**
  * Ciężkie wyliczenie ekranu (ceny w sieciach, koszyk, listy promocji) poza wątkiem głównym.
@@ -37,7 +38,7 @@ internal fun samePriceData(a: AppData, b: AppData): Boolean =
 
 /** ViewModel ekranu z cenami: dzień z [LocalToday] (zmienia się o północy) i wyniki liczone poza wątkiem głównym. */
 abstract class PricesViewModel : ViewModel() {
-    private val _today = MutableStateFlow(LocalDate.now())
+    private val _today = MutableStateFlow(AppClock.today())
     protected val today: StateFlow<LocalDate> = _today.asStateFlow()
 
     fun setToday(day: LocalDate) {

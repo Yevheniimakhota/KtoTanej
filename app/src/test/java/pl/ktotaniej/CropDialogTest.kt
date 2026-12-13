@@ -14,7 +14,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.swipe
-import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -72,7 +71,7 @@ class CropDialogTest {
             swipe(Offset(width * 0.04f, height * 0.04f), Offset(width * 0.5f, height * 0.5f), durationMillis = 400)
         }
         compose.waitForIdle()
-        compose.onNode(isDialog()).captureRoboImage("build/screenshots/15_crop_pl.png")
+        compose.onNode(isDialog()).screenshot("15_crop_pl")
 
         // dotknięcie usuwa zaznaczenie, kolejne przeciągnięcie zaznacza od nowa
         compose.onNodeWithTag(CROP_AREA_TAG).performTouchInput { click(Offset(width * 0.8f, height * 0.8f)) }
