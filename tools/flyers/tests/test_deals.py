@@ -134,6 +134,7 @@ class NamesTest(unittest.TestCase):
         self.assertEqual(D.unglue("WSZYSTKIEKARMY MAXI", set()), "WSZYSTKIE KARMY MAXI")
         self.assertEqual(D.unglue("CIASTKAIWAFLE", set()), "CIASTKA I WAFLE")
         self.assertEqual(D.unglue("PRODUKTYBONDUELLE,", set()), "PRODUKTY BONDUELLE,")
+        self.assertEqual(D.unglue("Wszystkie produktyeden", set()), "Wszystkie produkty eden")  # nie „produkt yeden”
 
     def test_nice_with_brands(self):
         self.assertEqual(D.nice("WSZYSTKIE HERBATY LIPTON", {"lipton"}), "Wszystkie herbaty Lipton")
@@ -154,6 +155,8 @@ class NamesTest(unittest.TestCase):
         v = B.build_vocab(names)
         self.assertIn("persil", v["brands"])  # reguła kategorii „chemia” zna „persil”, ale to marka
         self.assertNotIn("babka", v["brands"])  # rodzaj ciasta zwykle zaczyna nazwę
+        v = B.build_vocab(["Chusteczki Nawilżane dla Dzieci", "Pieluchy dla Dzieci"])  # „Każde Słowo Wielką”
+        self.assertNotIn("dzieci", v["brands"])
 
     def test_ocr_tidy(self):
         vocab = {"folded": {"nivea": "nivea", "top": "top"}}

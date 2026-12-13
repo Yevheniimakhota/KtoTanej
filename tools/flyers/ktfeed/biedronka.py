@@ -25,7 +25,7 @@ from .model import category_for, offer, packaging_from_name, promo
 from .stokrotka import nice_name
 
 STORE_ID = "biedronka"
-PARSER_VERSION = 3  # 3: promocje bez ceny (deals)
+PARSER_VERSION = 4  # 4: czystsze nazwy promocji bez ceny; 3: promocje bez ceny (deals)
 SKIP_FLYER = re.compile(r"alkohol|toast|piwn|winn|barek|home|biek|przemys", re.I)
 ALCOHOL = re.compile(r"\b(piwo|piwa|wino|wina|wodka|whisky|likier|brandy|gin|rum|prosecco|szampan|nalewka|cydr|"
                      r"radler|lager|koniak|cognac|tequila|aperitif|vermouth|wermut)\b")
@@ -450,8 +450,9 @@ def build_vocab(names):
         mid = found[1:]
         if mid and not any(w[:1].isupper() for w in mid):
             continue  # nazwy pisane samymi małymi literami (Dino) nic nie mówią o markach
-        # nazwy pisane zdaniem („Herbata czarna Lipton”), nie „Każde Słowo Wielką”: marka z wielkiej litery w środku
-        if mid and T.upper_ratio(n or "") < 0.6 and any(w[:1].islower() for w in mid):
+        # nazwy pisane zdaniem („Herbata czarna Lipton”), nie „Każde Słowo Wielką” („Pieluchy dla Dzieci” – „dla”
+        # się nie liczy): marka z wielkiej litery w środku
+        if mid and T.upper_ratio(n or "") < 0.6 and any(w[:1].islower() and w not in D.SMALL for w in mid):
             for w in mid:
                 (caps if w[:1].isupper() else low)[T.fold(w)] += 1
         else:

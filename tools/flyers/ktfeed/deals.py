@@ -200,8 +200,12 @@ def unglue(name, words):
                 if T.fold(rest).startswith("i") and T.fold(rest)[1:] in words:
                     return token[:len(w)] + " " + rest[:1] + " " + rest[1:]
                 more = split(rest)
-                if more or T.fold(rest) in words or len(rest) >= 5:  # nie „szampon etki”
+                # po rodzaju produktu („produkty”, „kosmetyki”) może stać nieznana marka; po innym słowie –
+                # tylko znane słowo („szamponetki” to nie „szampon etki”)
+                if more or T.fold(rest) in words or w in HEADS:
                     return token[:len(w)] + " " + (more or rest)
+                if len(w) >= 7:
+                    return None  # krótszy początek („produkt” + „yeden”) byłby gorszy
         if f[:1] in ("i", "z", "w") and (f[1:] in words or (len(f) > 8 and split(token[1:]))):
             return token[:1] + " " + (split(token[1:]) or token[1:])  # „igroszki”, „złososiem”, „iprażynkitop”
         if f[:2] in ("do", "na", "ze") and f[2:] in words:
@@ -231,6 +235,7 @@ def unglue(name, words):
 
 
 SMALL = {"i", "w", "z", "ze", "do", "na", "dla", "od", "oraz", "lub", "o"}
+HEADS = WORDS | GENERIC
 
 
 def _cap(word):
