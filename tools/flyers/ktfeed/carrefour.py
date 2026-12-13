@@ -30,6 +30,9 @@ from .textflyer import nice_brand_name
 
 STORE_ID = "carrefour"
 PARSER_VERSION = 5  # 5: alkohol; 4: promocje bez ceny
+# indeks Gazetek nie ma adresów gazetek Carrefour (tylko ścieżki z dysku) – „Gazetka, str. N” otwiera ogólną
+# stronę gazetek sieci
+FLYERS_URL = "https://www.carrefour.pl/gazetka-handlowa"
 SKIP_FLYER = re.compile(r"^(?!.*alkohol).*katalog|zabawk|przemys|non.?food|ogr[oó]d|elektro", re.I)
 
 MIN_NAME_SCORE = 0.9    # pewność OCR każdego wiersza nazwy

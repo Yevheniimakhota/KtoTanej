@@ -151,6 +151,7 @@ def collect(shop, parser, release, cache, today, *, repo, ocr, deadline, vocab=N
         else:
             url = t["meta"].get("url")
             url = url if isinstance(url, str) and re.match(r"https?://", url) else None  # nie ścieżki z dysku
+            url = url or getattr(parser, "FLYERS_URL", None)
             flyer = dict(id=str(t["asset"]["id"]), title=t["title"], url=url, start=t["start"],
                          end=t["end"], vocab=vocab)
             started = time.time()
@@ -178,9 +179,13 @@ def collect(shop, parser, release, cache, today, *, repo, ocr, deadline, vocab=N
             log(f"{shop}: „{t['title']}” – {len(got)} ofert w {time.time() - started:.0f} s")
         new_cache[t["name"]] = {"fp": t["fp"], "v": parser.PARSER_VERSION, "end": t["end"].isoformat(), "offers": got}
         offers += got
+    # sieć bez adresów gazetek w indeksie (Carrefour) – link do ogólnej strony gazetek, także dla ofert z cache
+    fallback = getattr(parser, "FLYERS_URL", None)
     # ta sama oferta w dwóch gazetkach (np. „Codziennie niskie ceny” i „Tani weekend”) – raz
     seen, out = set(), []
     for o in offers:
+        if fallback and not o.get("url"):
+            o["url"] = fallback
         if (o.get("validTo") or "9999") < today.isoformat():
             continue
         key = (str(o.get("id", "")).startswith("deal:"), o["name"].lower(), o.get("price"), o.get("validFrom"), o.get("validTo"))

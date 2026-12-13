@@ -46,9 +46,13 @@ class FlyerLinksTest {
     fun otherFlyersOpenFromStartAndProductPagesAreNotFlyers() {
         val auchan = "https://www.auchan.pl/pl/gazetka/swieta-hipermarket"
         assertEquals(auchan, FlyerLinks.pageUrl("auchan", auchan, 12))
-        // Dino podaje stronę produktu, Carrefour – nic
+        // Dino podaje stronę produktu – to nie gazetka
         assertNull(FlyerLinks.of("dino", "https://marketdino.pl/produkt/woda-zywiec-1-5l", "Gazetka 50 / 2026, str. 3"))
         assertNull(FlyerLinks.of("carrefour", null, "Carrefour Market: w sumie od poniedziałku, str. 9"))
+        // Carrefour: ogólna strona gazetek sieci (bez przejścia do strony)
+        val carrefour = FlyerLinks.of("carrefour", "https://www.carrefour.pl/gazetka-handlowa", "Carrefour Market: w sumie od poniedziałku, str. 9")!!
+        assertEquals("https://www.carrefour.pl/gazetka-handlowa", carrefour.url)
+        assertEquals(9, carrefour.page)
         val link = FlyerLinks.of("stokrotka", "https://www.stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html", "Gazetka Supermarket, str. 54")!!
         assertEquals(54, link.page)
         assertEquals("Gazetka Supermarket", link.title)
