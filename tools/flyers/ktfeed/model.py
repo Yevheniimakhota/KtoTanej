@@ -158,6 +158,35 @@ def packaging_from_name(name):
     return (f"{count} x " if count else "") + f"{value} {unit}"
 
 
+# Szum OCR w nazwach („·Margaryna Kasia”, „Masło Ekstra zPolskiej. Mleczarni”)
+_L = "a-ząćęłńóśźż"
+_U = "A-ZĄĆĘŁŃÓŚŹŻ"
+_LEAD = re.compile(r"^[\s•●·▪◦‣∙*|,.;:/_~\-–—]+")
+_TRAIL = re.compile(r"[\s•●·▪◦‣∙*|,;:/_~\-–—]+$")
+# urwana gramatura na końcu: „Dezodorant Nivea, 50-” (z „50-150 ml”) – sama liczba bez jednostki nic nie mówi
+_CUT_AMOUNT = re.compile(r"[,\s]+\d+(?:[.,]\d+)?\s*[-–—]$")
+# jednoliterowy przyimek/spójnik sklejony z następnym słowem: „zPolskiej” → „z Polskiej”, „iOchrona” → „i Ochrona”
+# (tylko z, w, i, o, u, a – marki pisane „CamelCase” jak BoboVita czy YoPRO zostają bez zmian)
+_GLUED = re.compile(rf"(?<![\w.'’])([zwioua])(?=[{_U}][{_L}]{{2}})")
+# kropka sklejona ze słowem: „Polskiej.Mleczarni” → „Polskiej Mleczarni” (skróty „Dr.Oetker”, „V.s.o.p.” zostają)
+_DOT_GLUED = re.compile(rf"(?<=[{_L}]{{4}})\.(?=[{_L}{_U}])")
+# kropka po pełnym słowie w środku nazwy: „Jabłko. Hortex” → „Jabłko Hortex”. Polskie skróty kończą się spółgłoską
+# („gaz.”, „energet.”, „but.”), pełne słowa często samogłoską lub „j”, a krótkie („jaj.”) zostawiamy
+_DOT_WORD = re.compile(rf"(?<=[{_L}]{{4}}[aeiouyąęój])\.(?= [{_L}{_U}])")
+
+
+def clean_name(name):
+    """Wspólne porządki nazwy oferty: znaki i wypunktowania na brzegach, sklejone słowa, zbędne kropki, spacje."""
+    text = re.sub(r"\s+", " ", name or "").strip()
+    text = _LEAD.sub("", text)
+    text = _CUT_AMOUNT.sub("", text)
+    text = _TRAIL.sub("", text)
+    text = _GLUED.sub(r"\1 ", text)
+    text = _DOT_GLUED.sub(" ", text)
+    text = _DOT_WORD.sub("", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
 def parse_amount(text):
     """„7,99 zł” → 7.99"""
     m = re.search(r"(\d+(?:[.,]\d{1,2})?)", text or "")
@@ -180,12 +209,15 @@ def promo(type_="NONE", qty=0, free=0, percent=0, loyalty=False, multiples=False
 
 
 def offer(store_id, local_id, name, price, *, regular=None, promo_=None, packaging=None, image=None, url=None,
-          category=None, per_kg=False, valid_from=None, valid_to=None, note=None, ean=None):
-    """Słownik zgodny z WebOffer (puste pola pomijamy – w aplikacji mają wartości domyślne)."""
+          category=None, per_kg=False, valid_from=None, valid_to=None, note=None, ean=None, non_loyalty=None):
+    """Słownik zgodny z WebOffer (puste pola pomijamy – w aplikacji mają wartości domyślne).
+
+    [non_loyalty] – cena bez karty / aplikacji sieci przy ofercie „z kartą” (nonLoyaltyPrice): aplikacja liczy ją
+    użytkownikom, którzy nie mają tej karty."""
     o = {
         "id": f"web:{store_id}:{local_id}",
         "storeId": store_id,
-        "name": re.sub(r"\s+", " ", name).strip(),
+        "name": clean_name(name),
         "price": round(float(price), 2),
     }
     optional = {
@@ -194,6 +226,8 @@ def offer(store_id, local_id, name, price, *, regular=None, promo_=None, packagi
         "url": url,
         "category": category,
         "regularPrice": round(float(regular), 2) if regular else None,
+        "nonLoyaltyPrice": round(float(non_loyalty), 2)
+        if non_loyalty and promo_ and promo_.get("loyalty") and float(non_loyalty) > float(price) else None,
         "promo": promo_ if promo_ and promo_.get("type") != "NONE" else None,
         "perKg": True if per_kg else None,
         "validFrom": valid_from,

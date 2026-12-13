@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -31,7 +30,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -43,7 +41,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -51,7 +48,10 @@ import pl.ktotaniej.R
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.ui.LocalRepo
 import pl.ktotaniej.ui.components.AdultConfirmDialog
+import pl.ktotaniej.ui.components.LoyaltySettingsSection
 import pl.ktotaniej.ui.components.SectionTitle
+import pl.ktotaniej.ui.components.SettingSwitch
+import pl.ktotaniej.ui.components.UpdateSettingsSection
 import pl.ktotaniej.ui.components.StoreBadge
 import pl.ktotaniej.util.AppLanguage
 
@@ -111,36 +111,15 @@ fun StoresScreen() {
                     }
                 }
             }
-            item { SectionTitle(stringResource(R.string.max_age), Modifier.padding(top = 16.dp, bottom = 8.dp)) }
-            item {
-                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(30, 90, 180, 365, 0).forEach { days ->
-                        FilterChip(
-                            selected = data.settings.maxAgeDays == days,
-                            onClick = { repo.setMaxAge(days) },
-                            label = { Text(if (days == 0) stringResource(R.string.no_limit) else stringResource(R.string.days, days)) },
-                        )
-                    }
-                }
-            }
+            // karty i aplikacje sieci (tylko sieci z cenami „z kartą” w ofertach)
+            item { LoyaltySettingsSection() }
             item { SectionTitle(stringResource(R.string.alcohol_title), Modifier.padding(top = 16.dp, bottom = 4.dp)) }
             item {
-                val on = data.settings.showAlcohol
-                val toggle = { if (on) repo.setShowAlcohol(false) else askAdult = true }
-                Row(
-                    Modifier.fillMaxWidth().toggleable(value = on, role = Role.Switch, onValueChange = { toggle() }),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f).padding(end = 12.dp)) {
-                        Text(stringResource(R.string.alcohol_switch), style = MaterialTheme.typography.bodyLarge)
-                        Text(
-                            stringResource(R.string.alcohol_switch_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(checked = on, onCheckedChange = null)
-                }
+                SettingSwitch(
+                    stringResource(R.string.alcohol_switch),
+                    data.settings.showAlcohol,
+                    subtitle = stringResource(R.string.alcohol_switch_hint),
+                ) { on -> if (on) askAdult = true else repo.setShowAlcohol(false) }
             }
             item { SectionTitle(stringResource(R.string.language_title), Modifier.padding(top = 16.dp, bottom = 8.dp)) }
             item {
@@ -177,6 +156,8 @@ fun StoresScreen() {
                     }
                 }
             }
+            // wersja aplikacji i aktualizacje – na końcu
+            item { Column { UpdateSettingsSection() } }
         }
     }
 }

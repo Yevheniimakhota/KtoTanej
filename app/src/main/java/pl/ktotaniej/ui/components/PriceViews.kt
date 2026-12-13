@@ -40,6 +40,7 @@ import androidx.compose.ui.unit.sp
 import pl.ktotaniej.R
 import pl.ktotaniej.ui.LocalToday
 import pl.ktotaniej.data.FlyerLinks
+import pl.ktotaniej.data.Loyalty
 import pl.ktotaniej.data.OfferSource
 import pl.ktotaniej.data.PriceObservation
 import java.time.LocalDate
@@ -97,7 +98,7 @@ fun CompactPrices(
 ) {
     val colors = LocalPriceColors.current
     val priced = stores.mapNotNull { s -> offers?.byStore?.get(s.id)?.let { s to it } }
-        .sortedWith(compareBy({ it.second.stale }, { offers?.value(it.second) ?: Double.MAX_VALUE }))
+        .sortedWith(compareBy({ !it.second.comparable }, { offers?.value(it.second) ?: Double.MAX_VALUE }))
     if (priced.isEmpty() || offers == null) {
         Text(stringResource(R.string.search_no_prices), fontSize = 12.sp, color = MaterialTheme.colorScheme.outline, modifier = modifier)
         return
@@ -106,7 +107,8 @@ fun CompactPrices(
     val rest = priced.filter { it !== best }
     Column(modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Row(
-            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(colors.cheapBg)
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                .background(if (best.second.comparable) colors.cheapBg else MaterialTheme.colorScheme.surfaceContainerLow)
                 .then(if (rest.isNotEmpty()) Modifier.clickable(onClick = onToggle) else Modifier)
                 .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -115,18 +117,24 @@ fun CompactPrices(
             Spacer(Modifier.width(6.dp))
             Column(Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.Bottom) {
-                    Text(Fmt.price(best.second.obs.price), fontWeight = FontWeight.Bold, fontSize = 16.sp, color = colors.cheapFg)
+                    Text(
+                        Fmt.price(best.second.obs.price, best.second.approximate),
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = if (best.second.comparable) colors.cheapFg else colors.stale,
+                    )
                     priceSuffix(best.second, offers.unit)?.let {
                         Text(it, fontSize = 12.sp, color = colors.cheapFg, modifier = Modifier.padding(start = 2.dp, bottom = 1.dp))
                     }
                 }
                 val effective = effectiveText(best.second.obs.price, best.second.obs.promo)?.let { stringResource(R.string.promo_effective, it) }
-                listOfNotNull(promoText(best.second.obs.promo), effective).takeIf { it.isNotEmpty() }?.let {
+                val onlyCard = stringResource(R.string.loyalty_only).takeIf { best.second.loyaltyOnly }
+                listOfNotNull(promoText(best.second.obs.promo), effective, onlyCard).takeIf { it.isNotEmpty() }?.let {
                     Text(it.joinToString(" · "), fontSize = 11.sp, lineHeight = 13.sp, color = colors.promoFg, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (rest.isNotEmpty()) {
-                val from = rest.filter { !it.second.stale }.minOfOrNull { it.second.obs.price }
+                val from = rest.filter { it.second.comparable }.minOfOrNull { it.second.obs.price }
                 Text(
                     stringResource(R.string.search_more_stores, rest.size) +
                         (from?.let { " " + stringResource(R.string.search_from_price, Fmt.price(it)) } ?: "") +
@@ -146,13 +154,13 @@ fun CompactPrices(
                     Row(
                         Modifier.clip(RoundedCornerShape(6.dp)).background(MaterialTheme.colorScheme.surfaceContainerLow)
                             .padding(horizontal = 6.dp, vertical = 3.dp)
-                            .then(if (offer.stale) Modifier.alpha(0.6f) else Modifier),
+                            .then(if (!offer.comparable) Modifier.alpha(0.6f) else Modifier),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         StoreBadge(store, small = true)
                         Spacer(Modifier.width(4.dp))
                         Text(
-                            Fmt.price(offer.obs.price) + (priceSuffix(offer, offers.unit)?.let { " $it" } ?: "") +
+                            Fmt.price(offer.obs.price, offer.approximate) + (priceSuffix(offer, offers.unit)?.let { " $it" } ?: "") +
                                 (promoTag(offer.obs.promo)?.let { " · $it" } ?: ""),
                             fontSize = 12.sp,
                         )
@@ -221,7 +229,7 @@ fun PriceCell(
             textAlign = TextAlign.Center,
         )
         val text = when {
-            offer != null -> Fmt.amount(offer.obs.price) + if (offer.obs.perKg) "/kg" else ""
+            offer != null -> Fmt.amount(offer.obs.price, offer.approximate) + if (offer.obs.perKg) "/kg" else ""
             loading -> "…"
             else -> "—"
         }
@@ -231,7 +239,7 @@ fun PriceCell(
             fontWeight = if (offer != null) FontWeight.Bold else FontWeight.Normal,
             color = when {
                 offer == null -> MaterialTheme.colorScheme.outline
-                offer.stale -> colors.stale
+                !offer.comparable -> colors.stale
                 cheapest -> colors.cheapFg
                 else -> MaterialTheme.colorScheme.onSurface
             },
@@ -293,7 +301,7 @@ fun StoreOfferCard(
         ),
         border = if (cheapest) BorderStroke(2.dp, colors.cheapFg) else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(Modifier.padding(10.dp).then(if (offer?.stale == true) Modifier.alpha(0.6f) else Modifier)) {
+        Column(Modifier.padding(10.dp).then(if (offer != null && !offer.comparable) Modifier.alpha(0.6f) else Modifier)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 StoreBadge(store, Modifier.weight(1f, fill = false))
                 if (cheapest) {
@@ -316,7 +324,7 @@ fun StoreOfferCard(
             val obs = offer.obs
             Row(verticalAlignment = Alignment.Bottom) {
                 Text(
-                    Fmt.price(obs.price),
+                    Fmt.price(obs.price, offer.approximate),
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Bold,
                     color = if (cheapest) colors.cheapFg else MaterialTheme.colorScheme.onSurface,
@@ -398,6 +406,30 @@ fun StoreOfferCard(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 2.dp),
                 )
+                // „cena przed obniżką” na cenówce to zwykle najniższa cena z 30 dni przed promocją – tylko przybliżenie
+                Text(
+                    stringResource(R.string.price_approx_note),
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            obs.loyaltyOf?.let { card ->
+                // cena „z kartą” sieci, której karty użytkownik nie ma – pokazujemy ją tylko informacyjnie
+                Text(
+                    stringResource(
+                        R.string.loyalty_not_owned,
+                        Loyalty.program(card.storeId)?.name ?: store.name,
+                        Fmt.price(card.price) + if (card.perKg) "/kg" else "",
+                    ),
+                    fontSize = 11.sp,
+                    lineHeight = 13.sp,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 2.dp),
+                )
+            }
+            if (offer.loyaltyOnly) {
+                Text(stringResource(R.string.loyalty_only), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.stale)
             }
             Spacer(Modifier.height(4.dp))
             // źródło: „gazetka Lidl, 10.12 – 13.12” zamiast „strona sklepu” i nazwy gazetki

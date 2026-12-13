@@ -90,6 +90,13 @@ class CarrefourPagesTest(unittest.TestCase):
                 self.assertEqual(regular, o.get("regularPrice"), o["name"])
         self.assertGreaterEqual(found / (found + missing), 0.85, f"znaleziono {found} z {found + missing}")
 
+    def test_price_without_app(self):
+        # „cena bez apki/Kart – 8,99 zł” różni się od najniższej ceny z 30 dni (10,99 zł)
+        o = self.offer(("weekend", 4), "Krewetki tapas Norso")
+        self.assertEqual((7.69, 10.99, 8.99), (o["price"], o["regularPrice"], o["nonLoyaltyPrice"]))
+        self.assertEqual(15.95, self.offer(("weekend", 1), "Schab wieprzowy bez kości")["nonLoyaltyPrice"])
+        self.assertNotIn("nonLoyaltyPrice", self.offer(("weekend", 6), "Cukier drobny Diamant"))
+
     def test_app_price_and_percent_rounded_down(self):
         krewetki = self.offer(("weekend", 4), "Krewetki")
         self.assertTrue(krewetki["promo"]["loyalty"])
@@ -155,6 +162,42 @@ class CarrefourPagesTest(unittest.TestCase):
         self.assertEqual(8.99, fx["single"])
         self.assertEqual("ok", C._check(5.99, "szt", "4 x 150 g", dict(multi=2), fx))
         self.assertEqual([(2, 12.98)], C._facts("12,98 zł za 2-pak")["totals"])
+
+
+class CarrefourFlyerLinkTest(unittest.TestCase):
+    """Indeks Gazetek ma dla Carrefour tylko ścieżki z dysku – wszystkie 334 oferty były bez linku do gazetki."""
+
+    def test_offers_link_to_general_flyers_page(self):
+        import types
+        from ktfeed import gazetki
+        seen = []
+
+        class Repo:
+            def download(self, asset_id, path):
+                with open(path, "wb") as f:
+                    f.write(b"%PDF")
+
+        def offers_pdf(pdf, flyer):
+            seen.append(flyer["url"])
+            return [{"name": "Masło", "price": 6.99, "url": flyer["url"], "validFrom": "2026-12-10",
+                     "validTo": "2026-12-16"}]
+
+        parser = types.SimpleNamespace(TEXT=True, PARSER_VERSION=C.PARSER_VERSION, SKIP_FLYER=C.SKIP_FLYER,
+                                       FLYERS_URL=C.FLYERS_URL, flyer_dates=C.flyer_dates, flyer_offers_pdf=offers_pdf)
+        name = "gazetka-carrefour-market-w-sumie-od-poniedzialku-Yn7fKQ.pdf"
+        release = {"assets": [{"id": 1, "name": name, "size": 10, "updated_at": "t"},
+                              {"id": 2, "name": "stara.pdf", "size": 10, "updated_at": "t"}],
+                   "index": {name: {"title": "Carrefour Market: w sumie od poniedziałku", "start": "2026-12-10",
+                                    "end": "2026-12-16", "url": "C:\\Gazetki\\carrefour\\" + name},
+                             "stara.pdf": {"title": "Stara", "start": "2026-12-10", "end": "2026-12-16"}}}
+        # oferty odczytane wcześniej (cache) nie mają linku – też go dostają
+        old = {"stara.pdf": {"fp": "10:t", "v": C.PARSER_VERSION, "end": "2026-12-16", "offers": [
+            {"name": "Banany", "price": 3.49, "validFrom": "2026-12-10", "validTo": "2026-12-16"}]}}
+        offers, _ = gazetki.collect("carrefour", parser, release, old, date(2026, 12, 12), repo=Repo(), ocr=None,
+                                    deadline=0, log=lambda *_: None)
+        self.assertEqual(["https://www.carrefour.pl/gazetka-handlowa"], seen)  # nie ścieżka z dysku
+        self.assertEqual({"Masło": C.FLYERS_URL, "Banany": C.FLYERS_URL}, {o["name"]: o.get("url") for o in offers})
+        self.assertIn("gazet", C.FLYERS_URL)  # aplikacja (FlyerLinks) traktuje jako gazetkę tylko takie adresy
 
 
 if __name__ == "__main__":

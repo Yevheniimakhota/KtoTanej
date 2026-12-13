@@ -95,6 +95,12 @@ data class PriceObservation(
     val otherPack: String? = null,
     /** Cena „za 1 szt. bez warunków”: promocja od kilku sztuk, która tu nie jest liczona (cena regularna zamiast niej). */
     val skippedPromo: PriceObservation? = null,
+    /** Cena dla klientów bez karty / aplikacji sieci przy ofercie „z kartą” (pole nonLoyaltyPrice z feed.json). */
+    val nonLoyaltyPrice: Double? = null,
+    /** Oferta „z kartą”, której użytkownik nie ma – tu cena bez karty albo regularna ([Loyalty.adjust]). */
+    val loyaltyOf: PriceObservation? = null,
+    /** Cena tylko z kartą / aplikacją, której użytkownik nie ma, a ceny bez karty nie znamy – nie porównujemy. */
+    val loyaltyOnly: Boolean = false,
 )
 
 /** Cena zapisana przez użytkownika – z gazetki, cenówki lub paragonu. */
@@ -151,12 +157,26 @@ data class CompareItem(val product: Product, val qty: Int = 1)
 @Serializable
 data class Settings(
     val selectedStores: List<String> = Stores.defaultSelected,
-    /** Ceny starsze niż tyle dni nie biorą udziału w porównaniu (0 = bez limitu). */
-    val maxAgeDays: Int = 180,
+    /**
+     * Karty i aplikacje sieci, które użytkownik ma (identyfikatory sieci, [Loyalty]). null – nie pytaliśmy albo
+     * pytanie pominięte: ceny „z kartą” liczymy jak każde inne. Ceny starsze niż [OfferLogic.MAX_AGE_DAYS] dni
+     * nie biorą udziału w porównaniu (stała, bez ustawienia).
+     */
+    val loyaltyPrograms: Set<String>? = null,
+    /** Pytanie „Które karty lub aplikacje masz?” już było (odpowiedź albo „Pomiń”). */
+    val loyaltyAsked: Boolean = false,
     /** Koszyk: inne opakowanie w sieci (5 l zamiast 1,75 l) liczone w sumie, przeliczone na tę samą ilość. */
     val basketOtherPacks: Boolean = false,
     /** Alkohol z gazetek – dopiero po potwierdzeniu „mam ukończone 18 lat” ([Alcohol]). */
     val showAlcohol: Boolean = false,
+    /** Sprawdzanie nowej wersji aplikacji przy starcie i raz na dobę w tle (pl.ktotaniej.update). */
+    val autoUpdateCheck: Boolean = true,
+    /** Aktualizację pobieramy tylko przez sieć bez limitu (Wi-Fi). */
+    val updateWifiOnly: Boolean = false,
+    /** Powiadomienie o nowej wersji (Android 13+ pyta o zgodę dopiero przy włączeniu). */
+    val updateNotifications: Boolean = false,
+    /** Wersja (versionCode) pominięta przyciskiem „Pomiń tę wersję”. */
+    val skippedUpdate: Int = 0,
 )
 
 @Serializable

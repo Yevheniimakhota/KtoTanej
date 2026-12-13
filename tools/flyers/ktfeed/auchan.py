@@ -24,12 +24,17 @@ from .biedronka import _clean_name
 from .model import category_for, offer, promo
 
 STORE_ID = "auchan"
-PARSER_VERSION = 3  # 3: alkohol; 2: promocje bez ceny
+PARSER_VERSION = 5  # 5: cena bez karty (nonLoyaltyPrice); 4: wypunktowania i strony z AGD; 3: alkohol; 2: promocje bez ceny
 SKIP_FLYER = re.compile(r"^(?!.*alkohol).*katalog|zabawk|przemys|non.?food|ogr[oó]d|elektro|"
                         r"zabawki|prezenty", re.I)
 
 TAG_MIN = 2.8   # duża cena: co najmniej tyle wysokości drobnego druku
 # przypisy pod cenówką (OCR myli litery: „Ceno sprzed”, „zostosowonia”)
+# znacznik listy („• Pojemność 20 l”, „● Obudowa ze stali”, „- Lekki”) – opis techniczny, nigdy nazwa produktu
+BULLET = re.compile(r"^\s*(?:[•●·▪◦‣∙]|[-–—](?=\s))")
+# strona z AGD/RTV („Moc 1400 W”, „Odkurzacz bezworkowy”, „Obudowa ze stali nierdzewnej”) – nie ma na niej jedzenia
+TECH = re.compile(r"\b\d+\s*w\b|\bmoc\b|akumulator|odkurzacz|mikrofal|ekspres|blender|zelazk|golark|suszark|maszynk|"
+                  r"wyciskark|frytkownic|lokowk|\bagd\b|funkcj|obudow|stali nierdzewnej|\bled\b|\bbpa\b|ladowan")
 FOOT = re.compile(r"cen[aoey] sprzed|sprzed pierwsz|z[ao]st[ao]sow|najni[zs]|z 30 dni|30 dni przed|przed obni|"
                   r"^obnizk|regulamin|szczegoly limitu|zdjecie|sztucznej inteligencji")
 MULTI_BELOW = re.compile(r"przy\s*zakupie\s*(\d+)")
@@ -200,6 +205,8 @@ def _conds(above, near_below, H):
 def _name_start(ln, H, u):
     if ln.h > 1.7 * u or len(T.letters(ln.text)) < 3:
         return False
+    if BULLET.match(ln.text):
+        return False
     if FOOT.search(ln.f) or BADGE.search(ln.f) or DETAIL.search(ln.f) or UNIT.match(ln.f.replace(" ", "")):
         return False
     if T.upper_ratio(ln.text) >= 0.75 and len(T.letters(ln.text)) >= 4:
@@ -230,7 +237,7 @@ def _block(start, pool, align):
         if ln.h > 1.6 * start.h:
             break
         if not details and not DETAIL.search(ln.f) and not FOOT.search(ln.f) and not BADGE.search(ln.f) \
-                and len(T.letters(ln.text)) >= 2:
+                and not BULLET.match(ln.text) and len(T.letters(ln.text)) >= 2:
             name.append(ln)
         else:
             if BADGE.search(ln.f) and T.upper_ratio(ln.text) >= 0.6:
@@ -397,13 +404,20 @@ def _legend_page(lines, u):
     return len(found) >= 3
 
 
+def _appliance_page(lines):
+    """Strona z AGD/RTV: wiele wypunktowanych cech i słów technicznych (moc w W, odkurzacz, obudowa…)."""
+    bullets = sum(1 for ln in lines if BULLET.match(ln.text) and len(T.letters(ln.text)) >= 4)
+    tech = sum(1 for ln in lines if TECH.search(ln.f))
+    return bullets >= 4 and tech >= 5
+
+
 def parse_page(raw_lines, page_no, flyer, around, reread=None):
     """Odczyty cenówek z jednej strony. [reread](box) → {reads, shapes} drugiego odczytu cenówki."""
     lines = T.lines_of(raw_lines)
     if not lines:
         return []
     u = T.unit_height(lines)
-    if _legend_page(lines, u):
+    if _legend_page(lines, u) or _appliance_page(lines):
         return []
     width = max(ln.x1 for ln in lines)
     marks = T.banners(lines, u, width, around)
@@ -474,6 +488,8 @@ def to_offer(r, flyer, local_id, default_days):
     """Odczyt ze strony → słownik WebOffer; None, gdy cena niepewna albo to nie jedzenie."""
     if r["status"] not in ("ok", "checked", "repaired") or not r["price"] or r["price"] < 0.1:
         return None
+    if BULLET.match(r["name"]) or re.search(r"[•●▪◦]", r["name"]):
+        return None  # wypunktowane cechy sprzętu, a nie nazwa
     raw, extra = _split_name(r["name"])
     name = _clean_name(raw, flyer.get("vocab"))
     if len(T.letters(name)) < 4:
@@ -511,8 +527,8 @@ def to_offer(r, flyer, local_id, default_days):
                 pct = int(calc + 0.5)
         pr = promo("DISCOUNT", percent=pct or 0, loyalty=loyalty) if (old or pct) else (
             promo("NONE", loyalty=True) if loyalty else None)
+    nc = _no_card_price(T.fold(text)) if loyalty else None
     if loyalty:
-        nc = _no_card_price(T.fold(text))
         notes.append("z kartą Skarbonka" + (f"; bez karty {_fmt(nc)} zł" if nc else "")
                      + (f" za 100 {'ml' if unit == '100ml' else 'g'}" if nc and per100 else ""))
     lim = re.search(r"limit\D{0,30}?(\d+)\s*(szt|opak|kg|op)", T.fold(text))
@@ -530,7 +546,8 @@ def to_offer(r, flyer, local_id, default_days):
     days = r["days"] or default_days
     return offer(STORE_ID, local_id, name, round(price * k, 2), regular=round(regular * k, 2) if regular else None,
                  promo_=pr, packaging=pack, url=flyer.get("url"), category=cat, per_kg=per_kg,
-                 valid_from=days[0].isoformat(), valid_to=days[1].isoformat(), note=" · ".join(notes))
+                 valid_from=days[0].isoformat(), valid_to=days[1].isoformat(), note=" · ".join(notes),
+                 non_loyalty=round(nc * k, 2) if nc else None)
 
 
 def flyer_dates(meta, slug, today):

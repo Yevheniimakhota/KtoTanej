@@ -34,7 +34,7 @@ object FlyerLinks {
         }
     }
 
-    /** Link do strony gazetki z oferty, null – gdy oferta nie ma gazetki (Dino, Carrefour). */
+    /** Link do strony gazetki z oferty, null – gdy oferta nie ma gazetki (Dino: strona produktu). */
     fun of(storeId: String?, url: String?, note: String?): Link? {
         val page = page(note)
         val target = pageUrl(storeId, url, page) ?: return null

@@ -9,6 +9,7 @@ import android.graphics.Paint
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -19,7 +20,6 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
-import com.github.takahirom.roborazzi.captureRoboImage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
@@ -28,14 +28,18 @@ import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import org.junit.experimental.categories.Category
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import pl.ktotaniej.data.AppData
+import pl.ktotaniej.data.Settings
 import pl.ktotaniej.data.CompareItem
 import pl.ktotaniej.data.LocalStore
 import pl.ktotaniej.data.StoreFlyer
@@ -52,7 +56,6 @@ import pl.ktotaniej.data.BiedronkaFlyers
 import pl.ktotaniej.data.WebOffersStore
 import pl.ktotaniej.data.WebOffer
 import pl.ktotaniej.data.OfferProvider
-import pl.ktotaniej.data.LidlParser
 import pl.ktotaniej.data.OfferSource
 import pl.ktotaniej.data.OpenPricesApi
 import pl.ktotaniej.data.Product
@@ -63,25 +66,35 @@ import pl.ktotaniej.data.UserPrice
 import pl.ktotaniej.ui.AppRoot
 import pl.ktotaniej.ui.LocalRepo
 import pl.ktotaniej.ui.theme.KtoTaniejTheme
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.padding
 import java.io.File
-import java.time.temporal.ChronoUnit
 import java.time.LocalDate
 
 /**
  * Zrzuty ekranów aplikacji (bez emulatora). Ceny z Open Prices pochodzą z prawdziwych
  * odpowiedzi API zapisanych w resources; „gazetkowe” ceny to przykładowe wpisy użytkownika.
- * Wynik: app/build/screenshots/…png
+ * Wzorce: app/src/test/screenshots/…png (porównanie domyślnie, zapis: `-Proborazzi.record=true`).
+ * Zegar aplikacji stoi na 11.12.2026 – dniu, z którego pochodzą dane testowe.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w400dp-h860dp-xxhdpi")
+@Category(ScreenshotTests::class)
 class ScreenshotTest {
 
     @get:Rule
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private val json = Json { ignoreUnknownKeys = true }
-    private val today = LocalDate.now()
+    private val today = SCREENSHOT_DAY
+
+    @Before
+    fun fixClock() = fixScreenshotClock()
+
+    @After
+    fun resetClock() = resetScreenshotClock()
     private val emptyPage = """{"items":[],"total":0,"page":1,"pages":0}"""
 
     private fun res(name: String) = javaClass.classLoader!!.getResource(name)!!.readText()
@@ -133,18 +146,19 @@ class ScreenshotTest {
             compare = listOf(CompareItem(mleko, 2), CompareItem(maslo, 1), CompareItem(banany, 1), CompareItem(uht, 3)),
             recent = listOf(mleko, uht, banany),
             productImages = mapOf(maslo.key to "p_maslo.jpg"),
+            // pytanie o karty sieci ma osobny test (loyaltyPrograms) – tu już było
+            settings = Settings(loyaltyAsked = true),
         )
     }
 
     /**
-     * Promocje Lidla z prawdziwych kafelków lidl.pl (piątek 11.12.2026), z datami przesuniętymi na dziś,
-     * żeby zrzuty wyglądały tak samo każdego dnia. Bez zdjęć – testy nie łączą się z internetem.
+     * Promocje Lidla z prawdziwych kafelków lidl.pl (piątek 11.12.2026) w postaci z pliku ofert (lidl_feed.json –
+     * wynik tools/flyers/ktfeed/lidl_web.py). Bez zdjęć – testy nie łączą się z internetem.
      */
     private fun fixtureOffers() = object : OfferProvider {
         override val storeId = "lidl"
+        private val lidl = FeedOfferProvider("lidl", feedWithoutImages("lidl_feed.json"))
         override suspend fun fetch(): List<WebOffer> {
-            val shift = ChronoUnit.DAYS.between(LocalDate.of(2026, 12, 11), today)
-            fun move(d: String?) = d?.let { LocalDate.parse(it).plusDays(shift).toString() }
             fun category(name: String) = when {
                 listOf("Kiwi", "Kaki", "Borówki", "Buraki", "szalotka", "jabłka").any { it in name } -> "owoce-i-warzywa"
                 listOf("Mleko", "Masło", "SERÓW").any { it in name } -> "sery-nabial-i-jaja"
@@ -152,41 +166,34 @@ class ScreenshotTest {
                 "Pepsi" in name -> "napoje"
                 else -> "slodycze-i-przekaski"
             }
-            return LidlParser.parsePage(res("lidl_page.html"), null).map {
-                it.copy(validFrom = move(it.validFrom), validTo = move(it.validTo), imageUrl = null, category = category(it.name))
-            }
+            return lidl.fetch().map { it.copy(category = category(it.name)) }
         }
     }
 
-    /** Lista gazetek Biedronki z prawdziwej strony, daty przesunięte na dziś, bez okładek (bez internetu). */
+    /** Lista gazetek Biedronki z prawdziwej strony (11.12.2026), bez okładek (bez internetu). */
     private fun fixtureFlyers() = object : FlyerProvider {
         override val storeId = "biedronka"
         override suspend fun fetchFlyers(previous: List<StoreFlyer>): List<StoreFlyer> {
-            val shift = ChronoUnit.DAYS.between(LocalDate.of(2026, 12, 11), today)
             val titles = mapOf(
                 "biedronka:j3y7aw8iu" to "Tani weekend od 11.12",
                 "biedronka:j3yld2hsa" to "Codziennie niskie ceny P - oferta od 10.12",
                 "biedronka:j3vsmq7wz" to "Festiwal wędlin - od 8.12",
                 "biedronka:1wsdocgzt" to "Festiwal nabiału - od 8.12",
             )
-            return BiedronkaFlyers.parseList(res("biedronka_gazetki.html"), LocalDate.of(2026, 12, 11)).map {
-                it.copy(
-                    title = titles[it.id] ?: it.title,
-                    coverUrl = null,
-                    validFrom = it.validFrom?.let { d -> LocalDate.parse(d).plusDays(shift).toString() },
-                )
+            return BiedronkaFlyers.parseList(res("biedronka_gazetki.html"), today).map {
+                it.copy(title = titles[it.id] ?: it.title, coverUrl = null)
             }
         }
     }
 
-    /** Plik ofert Dino i Aldi (fragment prawdziwego z 11.12.2026), daty przesunięte na dziś, bez zdjęć. */
-    private val fixtureFeed by lazy {
-        val shift = ChronoUnit.DAYS.between(LocalDate.of(2026, 12, 11), today)
-        val text = Regex(""""(validFrom|validTo)":\s*"(\d{4}-\d{2}-\d{2})"""").replace(res("offer_feed.json")) { m ->
-            "\"${m.groupValues[1]}\": \"${LocalDate.parse(m.groupValues[2]).plusDays(shift)}\""
-        }.replace(Regex(""""(imageUrl|coverUrl)":\s*"[^"]*""""), "\"$1\": null")
-        OfferFeedClient(load = { text })
+    /** Plik ofert z 11.12.2026 bez zdjęć (testy nie łączą się z internetem). */
+    private fun feedWithoutImages(name: String): OfferFeedClient {
+        val text = res(name).replace(Regex(""""(imageUrl|coverUrl)":\s*"[^"]*""""), "\"$1\": null")
+        return OfferFeedClient(load = { text })
     }
+
+    /** Plik ofert Dino i Aldi (fragment prawdziwego z 11.12.2026). */
+    private val fixtureFeed by lazy { feedWithoutImages("offer_feed.json") }
 
     /** Przykładowe „zdjęcie” zrobione przez użytkownika: kostka masła. */
     private fun butterPhoto(): Bitmap {
@@ -206,7 +213,7 @@ class ScreenshotTest {
         return bmp
     }
 
-    /** Woda Żywiec Zdrój w trzech sieciach w różnych butelkach (gazetki z 7–13.12.2026, daty na dziś). */
+    /** Woda Żywiec Zdrój w trzech sieciach w różnych butelkach (gazetki z 7–13.12.2026). */
     private fun waterOffers(): List<OfferProvider> {
         fun water(
             store: String, id: String, name: String, price: Double, pack: String, regular: Double?, qty: Int,
@@ -291,10 +298,10 @@ class ScreenshotTest {
         }
     }
 
-    private fun start(providers: List<OfferProvider>? = null) {
+    private fun start(providers: List<OfferProvider>? = null, data: AppData = demoData(), rawData: String? = null): File {
         val dir = File(System.getProperty("java.io.tmpdir"), "ktotaniej-" + System.nanoTime()).apply { mkdirs() }
         val file = File(dir, "data.json")
-        file.writeText(Json { encodeDefaults = true }.encodeToString(AppData.serializer(), demoData()))
+        file.writeText(rawData ?: Json { encodeDefaults = true }.encodeToString(AppData.serializer(), data))
         File(dir, "images").apply { mkdirs() }.resolve("p_maslo.jpg").outputStream().use {
             butterPhoto().compress(Bitmap.CompressFormat.JPEG, 90, it)
         }
@@ -309,6 +316,7 @@ class ScreenshotTest {
                 CompositionLocalProvider(LocalRepo provides repo) { AppRoot() }
             }
         }
+        return dir
     }
 
     private fun waitText(text: String, substring: Boolean = false) =
@@ -319,7 +327,7 @@ class ScreenshotTest {
 
     private fun shot(name: String) {
         compose.waitForIdle()
-        compose.onRoot().captureRoboImage("build/screenshots/$name.png")
+        compose.onRoot().screenshot(name)
     }
 
     @Test
@@ -484,7 +492,7 @@ class ScreenshotTest {
         compose.onNodeWithContentDescription("Zdjęcie produktu").performClick()
         waitText("Twoje zdjęcie")
         compose.waitForIdle()
-        compose.onNode(isDialog()).captureRoboImage("build/screenshots/08_photo_dialog_pl.png")
+        compose.onNode(isDialog()).screenshot("08_photo_dialog_pl")
     }
 
     @Test
@@ -575,7 +583,7 @@ class ScreenshotTest {
 
         compose.onNodeWithText("Mam 18 lat – pokaż").performClick()
         waitText("Masz ukończone 18 lat?")
-        compose.onNode(isDialog()).captureRoboImage("build/screenshots/36_alcohol_dialog_pl.png")
+        compose.onNode(isDialog()).screenshot("36_alcohol_dialog_pl")
         compose.onNodeWithText("Tak, mam 18 lat").performClick()
         waitText("Piwo 5,2% alk. Warka", substring = true)
         waitNoText("Mam 18 lat – pokaż")
@@ -587,5 +595,79 @@ class ScreenshotTest {
         compose.waitForIdle()
         compose.onNode(isToggleable() and hasText("Pokazuj oferty z alkoholem")).assertIsOn()
         shot("38_alcohol_switch_pl")
+    }
+
+    /**
+     * Karty i aplikacje: jednorazowe pytanie na ekranie głównym; bez Moja Biedronka i Lidl Plus ceny „z kartą”
+     * tych sieci (bez ceny bez karty) są pokazywane z dopiskiem i nie wygrywają porównania; zmiana w „Sklepy”.
+     */
+    /** Uszkodzony plik danych: komunikat, kopia w data.json.broken, aplikacja działa dalej od zera (jednorazowość: StorageTest). */
+    @Test
+    fun brokenDataMessage() {
+        val dir = start(rawData = """{"prices": [{"id": "1", "productKey": "59005""")
+        val message = "Nie udało się odczytać danych, kopia zapisana jako data.json.broken"
+        waitText(message)
+        shot("43_data_broken_pl")
+        assertEquals("""{"prices": [{"id": "1", "productKey": "59005""", File(dir, "data.json.broken").readText())
+    }
+
+    @Test
+    fun loyaltyPrograms() {
+        start(data = demoData().copy(settings = Settings()))
+        waitText("Które karty lub aplikacje masz?")
+        waitText("Moja Biedronka")
+        compose.waitForIdle()
+        compose.onNode(isDialog()).screenshot("40_loyalty_question_pl")
+        compose.onNodeWithText("Zapisz").performClick()
+        waitNoText("Które karty lub aplikacje masz?")
+
+        compose.onNode(hasSetTextAction()).performTextInput("masło")
+        waitText("Masło Extra Łaciate 200 g")
+        waitNoText("…")
+        compose.onAllNodesWithText("Masło Extra Łaciate 200 g", useUnmergedTree = true)[0].performClick()
+        waitText("Ceny w sklepach")
+        waitText("tylko z kartą/aplikacją")
+        shot("41_loyalty_product_pl")
+        compose.onNodeWithContentDescription("Wstecz").performClick()
+
+        compose.onNodeWithText("Sklepy").performClick()
+        waitText("Porównywane sklepy (kolejność kolumn)")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Karty i aplikacje"))
+        compose.waitForIdle()
+        compose.onNode(hasText("Lidl Plus") and isToggleable()).assertIsOff()
+        shot("42_loyalty_stores_pl")
+    }
+
+    /** Baner aktualizacji nad wyszukiwarką: nowa wersja z listą zmian i pobieranie z paskiem postępu. */
+    @Test
+    fun updateBanner() {
+        val info = pl.ktotaniej.update.UpdateInfo(
+            versionCode = 124, versionName = "1.0.123",
+            apkUrl = "https://github.com/Yevheniimakhota/KtoTanej/releases/download/v1.0.123/KtoTaniej.apk",
+            sha256 = "0".repeat(64), size = 12_000_000,
+            notes = "- Alkohol z powrotem: kategoria „alkohol” i potwierdzenie 18+\n- Aldi: cena za kg nie udaje już starej ceny\n- Szybsze odświeżanie ofert",
+        )
+        compose.setContent {
+            KtoTaniejTheme {
+                androidx.compose.foundation.layout.Column(
+                    Modifier.padding(12.dp),
+                    verticalArrangement = androidx.compose.foundation.layout.Arrangement.spacedBy(12.dp),
+                ) {
+                    pl.ktotaniej.ui.components.UpdateBanner(
+                        info, pl.ktotaniej.update.DownloadState.Idle, false, {}, {}, {}, {}, {}, {}, {},
+                    )
+                    pl.ktotaniej.ui.components.UpdateBanner(
+                        info, pl.ktotaniej.update.DownloadState.Running(info, 0.42f), false, {}, {}, {}, {}, {}, {}, {},
+                    )
+                    pl.ktotaniej.ui.components.UpdateBanner(
+                        info, pl.ktotaniej.update.DownloadState.Failed(info, pl.ktotaniej.update.UpdateProblem.WRONG_SIGNATURE),
+                        false, {}, {}, {}, {}, {}, {}, {},
+                    )
+                }
+            }
+        }
+        waitText("Dostępna nowa wersja 1.0.123")
+        waitText("Pobieranie… 42%")
+        shot("39_update_banner_pl")
     }
 }

@@ -68,6 +68,7 @@
     <string name="regular_price">обычн. %1$s</string>
 
     <string name="data_attribution">Цены из газеток и сайтов магазинов, а также ваши · данные о товарах: Open Food Facts (ODbL)</string>
+    <string name="data_broken">Не удалось прочитать данные, копия сохранена как data.json.broken</string>
 
     <string name="compare_title">Корзина — сравнение</string>
     <string name="compare_empty">Добавляйте товары из поиска или сканера (кнопка «В корзину») — будет видно, в каком магазине вся корзина обойдётся дешевле.</string>
@@ -150,9 +151,14 @@
     <string name="stores_title">Магазины</string>
     <string name="stores_selected">Сравниваемые магазины (порядок колонок)</string>
     <string name="stores_available">Добавить магазин</string>
-    <string name="max_age">Сравнивать цены не старше</string>
-    <string name="days">%1$d дн.</string>
-    <string name="no_limit">без ограничения</string>
+    <string name="loyalty_title">Карты и приложения</string>
+    <string name="loyalty_hint">Отметьте программы, которые у вас есть. Цены «с картой» остальных сетей считаются без карты (или как обычная цена) и не показываются как самые дешёвые.</string>
+    <string name="loyalty_question_title">Какие карты или приложения у вас есть?</string>
+    <string name="loyalty_question_text">Цены «с картой / приложением» сети, программы которой у вас нет, не будут выбираться как самые дешёвые. Изменить можно во вкладке «Магазины».</string>
+    <string name="loyalty_skip">Пропустить</string>
+    <string name="loyalty_only">только с картой/приложением</string>
+    <string name="loyalty_not_owned">с картой %1$s: %2$s (у вас нет)</string>
+    <string name="price_approx_note">цена до акции, в магазине может отличаться</string>
     <string name="move_up">Выше</string>
     <string name="move_down">Ниже</string>
     <string name="language_title">Язык приложения</string>
@@ -298,4 +304,39 @@
     <string name="deal_nth_up_to">%1$d-я шт. до −%2$d%%</string>
     <string name="deal_each">каждый по %1$s</string>
     <string name="deal_open_flyer">газетка ›</string>
+
+    <!-- обновления приложения (pl.ktotaniej.update) -->
+    <string name="update_available">Доступна новая версия %1$s</string>
+    <string name="update_notes">Что нового:</string>
+    <string name="update_now">Обновить</string>
+    <string name="update_later">Позже</string>
+    <string name="update_skip">Пропустить эту версию</string>
+    <string name="update_downloading">Загрузка… %1$d%%</string>
+    <string name="update_cancel">Отмена</string>
+    <string name="update_install">Установить</string>
+    <string name="update_installing">Установка…</string>
+    <string name="update_retry">Повторить</string>
+    <string name="update_failed_network">Не удалось скачать обновление. Проверьте подключение к интернету.</string>
+    <string name="update_failed_wifi">Обновления скачиваются только по Wi-Fi – подключитесь к Wi-Fi или измените настройку на вкладке «Магазины».</string>
+    <string name="update_failed_file">Скачанный файл повреждён или это не то приложение – мы его удалили. Попробуйте ещё раз.</string>
+    <string name="update_failed_install">Установка не удалась: %1$s</string>
+    <string name="update_wrong_key_title">Другой ключ подписи</string>
+    <string name="update_wrong_key">Эта версия подписана другим ключом. Удалите приложение и установите новую версию со страницы Releases. Данные приложения (корзина, ваши цены, фото) будут удалены.</string>
+    <string name="update_open_page">Открыть страницу</string>
+    <string name="update_close">Закрыть</string>
+    <string name="update_permission_title">Разрешение на установку</string>
+    <string name="update_permission_text">Чтобы установить обновление, Android должен разрешить KtoTaniej устанавливать приложения. Откроются настройки – включите «Разрешить установку из этого источника» и вернитесь в приложение, установка продолжится сама.</string>
+    <string name="update_permission_open">Открыть настройки</string>
+    <string name="updated_to">Обновлено до %1$s</string>
+    <string name="update_ok">OK</string>
+    <string name="update_section">Обновления</string>
+    <string name="update_version">Версия приложения: %1$s</string>
+    <string name="update_auto">Автоматически проверять обновления</string>
+    <string name="update_wifi">Скачивать только по Wi-Fi</string>
+    <string name="update_notify">Уведомления о новых версиях</string>
+    <string name="update_check_now">Проверить сейчас</string>
+    <string name="update_latest">У вас последняя версия</string>
+    <string name="update_check_failed">Не удалось проверить обновления</string>
+    <string name="update_channel">Обновления</string>
+    <string name="update_notification_text">Нажмите, чтобы открыть KtoTaniej и обновить.</string>
 </resources>

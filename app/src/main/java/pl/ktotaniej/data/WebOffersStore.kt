@@ -1,7 +1,7 @@
 package pl.ktotaniej.data
 
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -9,14 +9,12 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
-import okhttp3.OkHttpClient
-import okhttp3.Request
 import java.io.File
-import java.io.IOException
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.coroutines.cancellation.CancellationException
+import pl.ktotaniej.util.AppClock
 
 /** Źródło promocji jednej sieci. */
 interface OfferProvider {
@@ -32,49 +30,6 @@ interface OfferProvider {
 }
 
 /**
- * Lidl: strona „Żywność i napoje” i pierwsze strony kategorii spożywczych (ok. 10 zapytań co kilka godzin,
- * po kolei, z przerwami). Zgodnie z robots.txt nie pobieramy kolejnych stron (`?offset=`).
- */
-class LidlProvider(private val client: OkHttpClient, private val pauseMs: Long = 600) : OfferProvider {
-    override val storeId = LidlParser.STORE_ID
-
-    override suspend fun fetch(): List<WebOffer> {
-        val offers = LinkedHashMap<String, WebOffer>()
-        val start = get(LidlParser.BASE + LidlParser.START_PATH)
-        start?.let { html -> LidlParser.parsePage(html, null).forEach { offers.putIfAbsent(it.id, it) } }
-        val categories = start?.let(LidlParser::categoryLinks).orEmpty().ifEmpty { LidlParser.DEFAULT_CATEGORY_PATHS }
-        var failed: IOException? = null
-        for ((path, name) in categories) {
-            delay(pauseMs)
-            val html = try {
-                get(LidlParser.BASE + path)
-            } catch (e: IOException) {
-                failed = e
-                null
-            } ?: continue
-            // ta sama oferta bywa na stronie startowej i w kategorii – zostawiamy wersję z kategorią
-            LidlParser.parsePage(html, name).forEach { offers[it.id] = it }
-        }
-        if (offers.isEmpty()) throw failed ?: IOException("Brak ofert na stronie")
-        return offers.values.toList()
-    }
-
-    private suspend fun get(url: String): String? = withContext(Dispatchers.IO) {
-        val request = Request.Builder().url(url)
-            .header("Accept", "text/html")
-            .header("Accept-Language", "pl-PL,pl;q=0.9")
-            .build()
-        client.newCall(request).execute().use { r ->
-            when {
-                r.code == 404 -> null
-                !r.isSuccessful -> throw IOException("HTTP ${r.code}")
-                else -> r.body?.string()
-            }
-        }
-    }
-}
-
-/**
  * Pobrane promocje sklepów, zapisane w osobnym pliku (to pamięć podręczna, nie dane użytkownika).
  * Odświeżanie: przy starcie i powrocie do aplikacji, jeśli dane są z poprzedniego dnia albo starsze niż
  * [OfferProvider.maxAgeMs]; sieć bez ofert (np. dopiero dodana do pliku ofert) sprawdzamy znowu po [RETRY_MS].
@@ -83,8 +38,8 @@ class LidlProvider(private val client: OkHttpClient, private val pauseMs: Long =
 class WebOffersStore(
     private val file: File,
     private val providers: List<OfferProvider>,
-    private val clock: () -> Long = System::currentTimeMillis,
-    private val zone: () -> ZoneId = ZoneId::systemDefault,
+    private val clock: () -> Long = AppClock::millis,
+    private val zone: () -> ZoneId = AppClock::zone,
     private val flyerProviders: List<FlyerProvider> = emptyList(),
 ) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; coerceInputValues = true }
@@ -105,7 +60,7 @@ class WebOffersStore(
     private val allStoreIds: List<String> get() = (storeIds + flyerStoreIds).distinct()
 
     private fun load(): WebOffersFile = try {
-        if (file.exists()) json.decodeFromString(WebOffersFile.serializer(), file.readText()) else WebOffersFile()
+        file.readAtomically()?.let { json.decodeFromString(WebOffersFile.serializer(), it) } ?: WebOffersFile()
     } catch (e: Exception) {
         WebOffersFile()
     }
@@ -126,16 +81,23 @@ class WebOffersStore(
         feed != null && feed.flyers.isNotEmpty() && now - feed.flyersFetchedAt <= MAX_AGE_MS &&
             date(feed.flyersFetchedAt) == date(now)
 
-    /** Zwraca liczbę sieci, których nie udało się odświeżyć. */
-    suspend fun refresh(force: Boolean): Int = mutex.withLock {
+    /**
+     * Zwraca liczbę sieci, których nie udało się odświeżyć. Całość poza wątkiem głównym ([Dispatchers.Default]:
+     * rozbiór pliku ofert, indeksy [WebOffers]); nowe oferty publikujemy i zapisujemy raz – na końcu.
+     */
+    suspend fun refresh(force: Boolean): Int = withContext(Dispatchers.Default) { mutex.withLock { refreshLocked(force) } }
+
+    private suspend fun refreshLocked(force: Boolean): Int {
         val todo = allStoreIds.filter { force || needsRefresh(it) }
         if (todo.isEmpty()) return 0
         _refreshing.value = true
         var errors = 0
+        val feeds = LinkedHashMap(_offers.value.feeds)
+        var changed = false
         try {
             for (storeId in todo) {
                 val now = clock()
-                val old = _offers.value.feeds[storeId]
+                val old = feeds[storeId]
                 val feed = try {
                     val provider = providers.firstOrNull { it.storeId == storeId }
                     val offers = provider?.fetch().orEmpty()
@@ -172,23 +134,24 @@ class WebOffersStore(
                         lastAttempt = now,
                     )
                 }
-                _offers.value = WebOffers(_offers.value.feeds + (storeId to feed))
-                save()
+                feeds[storeId] = feed
+                changed = true
             }
         } finally {
+            // także po przerwaniu – to, co już pobraliśmy, zostaje (jedno przeliczenie indeksów, jeden zapis)
+            if (changed) {
+                val published = WebOffers(feeds.toMap())
+                _offers.value = published
+                withContext(NonCancellable) { save(published.feeds) }
+            }
             _refreshing.value = false
         }
-        errors
+        return errors
     }
 
-    private suspend fun save() = withContext(Dispatchers.IO) {
+    private suspend fun save(feeds: Map<String, StoreFeed>) = withContext(Dispatchers.IO) {
         runCatching {
-            val tmp = File(file.parentFile, file.name + ".tmp")
-            tmp.writeText(json.encodeToString(WebOffersFile.serializer(), WebOffersFile(_offers.value.feeds)))
-            if (!tmp.renameTo(file)) {
-                file.delete()
-                tmp.renameTo(file)
-            }
+            file.writeAtomically(json.encodeToString(WebOffersFile.serializer(), WebOffersFile(feeds)))
         }
     }
 

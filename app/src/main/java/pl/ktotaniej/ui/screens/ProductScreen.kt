@@ -65,23 +65,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.FilterChip
-import pl.ktotaniej.data.OfferFilter
-import pl.ktotaniej.data.OfferLogic
-import pl.ktotaniej.data.PromoMath
-import pl.ktotaniej.data.PromoType
 import pl.ktotaniej.R
 import pl.ktotaniej.ui.components.DealsCard
 import pl.ktotaniej.ui.components.validityText
@@ -91,7 +81,7 @@ import androidx.compose.ui.platform.LocalUriHandler
 import pl.ktotaniej.data.OfferSource
 import pl.ktotaniej.data.PriceObservation
 import pl.ktotaniej.data.Product
-import pl.ktotaniej.data.Repository
+import pl.ktotaniej.data.ProductOffers
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.ui.LocalAppScope
 import pl.ktotaniej.ui.LocalRepo
@@ -108,39 +98,6 @@ import pl.ktotaniej.ui.theme.LocalPriceColors
 import pl.ktotaniej.util.Fmt
 import java.time.LocalDate
 
-data class ProductState(
-    val product: Product? = null,
-    val loading: Boolean = true,
-    val error: Boolean = false,
-)
-
-class ProductViewModel(private val repo: Repository, private val key: String) : ViewModel() {
-    private val _state = MutableStateFlow(ProductState(product = repo.cachedProduct(key)))
-    val state = _state.asStateFlow()
-
-    init {
-        load(false)
-    }
-
-    fun load(force: Boolean) {
-        viewModelScope.launch {
-            _state.update { it.copy(loading = true, error = false) }
-            if (force) launch { runCatching { repo.refreshWebOffers(force = true) } }
-            val product = try {
-                repo.product(key)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(error = true) }
-                null
-            }
-            val shown = product ?: _state.value.product ?: Product(key = key, name = "")
-            _state.update { it.copy(product = shown, loading = false) }
-            if (product != null) repo.addRecent(product)
-        }
-    }
-}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ProductScreen(
@@ -152,7 +109,9 @@ fun ProductScreen(
     onOpenFlyer: (url: String, title: String, storeId: String?) -> Unit = { _, _, _ -> },
 ) {
     val repo = LocalRepo.current
-    val vm: ProductViewModel = viewModel(key = "product-$productKey") { ProductViewModel(repo, productKey) }
+    val vm: ProductViewModel = viewModel(key = "product-$productKey") {
+        ProductViewModel(repo, productKey, createSavedStateHandle())
+    }
     val state by vm.state.collectAsStateWithLifecycle()
     val data by repo.data.collectAsStateWithLifecycle()
     val snackbar = LocalSnackbar.current
@@ -160,28 +119,19 @@ fun ProductScreen(
     val addedText = stringResource(R.string.added_to_compare)
     val web by repo.web.collectAsStateWithLifecycle()
     val today = LocalToday.current
+    FollowToday(vm)
     // zawężenie porównania: za 1 szt. bez warunków, jedno opakowanie, bez innych wariantów
-    var singleUnit by rememberSaveable { mutableStateOf(false) }
-    var packIndex by rememberSaveable { mutableStateOf(-1) }
-    var sameVariant by rememberSaveable { mutableStateOf(false) }
-    val current = remember(data, web, today) {
-        OfferLogic.current(repo.localObservations(productKey, data, web), today).filter { it.storeId in data.settings.selectedStores }
-    }
-    val packs = remember(current) { current.mapNotNull { o -> o.amount?.takeIf { !o.perKg } }.distinct().sortedBy { it.first } }
-    val hasConditions = current.any { PromoMath.requiredQty(it.promo) > 1 && it.promo.type != PromoType.NONE }
-    val hasVariants = current.any { it.variant != null }
-    val filter = OfferFilter(
-        singleUnit = singleUnit && hasConditions,
-        pack = packs.getOrNull(packIndex)?.takeIf { packs.size > 1 },
-        sameVariant = sameVariant && hasVariants,
-    )
-    val offers = remember(data, web, today, filter) { repo.offers(productKey, data, web, today, filter) }
+    val filters by vm.filters.collectAsStateWithLifecycle()
+    // ceny liczy ViewModel poza wątkiem głównym; null – jeszcze liczy
+    val prices by vm.prices.collectAsStateWithLifecycle()
+    val packs = prices?.packs.orEmpty()
+    val hasConditions = prices?.hasConditions == true
+    val hasVariants = prices?.hasVariants == true
+    val offers = prices?.offers ?: ProductOffers.EMPTY
     val stores = data.settings.selectedStores.mapNotNull(Stores::byId)
     val inCompare = data.compare.any { it.product.key == productKey }
     val product = state.product
-    val productDeals = remember(product, data.settings.selectedStores, web, today) {
-        product?.let { repo.productDeals(it, data, web, today) }.orEmpty()
-    }
+    val productDeals = prices?.deals.orEmpty()
 
     // ---- zdjęcie produktu ----
     var showPhoto by remember { mutableStateOf(false) }
@@ -298,24 +248,24 @@ fun ProductScreen(
                 item {
                     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         if (hasConditions) {
-                            FilterChip(selected = singleUnit, onClick = { singleUnit = !singleUnit }, label = { Text(stringResource(R.string.filter_single_unit)) })
+                            FilterChip(selected = filters.singleUnit, onClick = { vm.setFilters { it.copy(singleUnit = !it.singleUnit) } }, label = { Text(stringResource(R.string.filter_single_unit)) })
                         }
                         if (hasVariants) {
-                            FilterChip(selected = sameVariant, onClick = { sameVariant = !sameVariant }, label = { Text(stringResource(R.string.filter_same_variant)) })
+                            FilterChip(selected = filters.sameVariant, onClick = { vm.setFilters { it.copy(sameVariant = !it.sameVariant) } }, label = { Text(stringResource(R.string.filter_same_variant)) })
                         }
                         if (packs.size > 1) {
-                            FilterChip(selected = packIndex !in packs.indices, onClick = { packIndex = -1 }, label = { Text(stringResource(R.string.filter_all_packs)) })
+                            FilterChip(selected = filters.packIndex !in packs.indices, onClick = { vm.setFilters { it.copy(packIndex = -1) } }, label = { Text(stringResource(R.string.filter_all_packs)) })
                             packs.forEachIndexed { i, pack ->
-                                FilterChip(selected = packIndex == i, onClick = { packIndex = if (packIndex == i) -1 else i }, label = { Text(Fmt.pack(pack)) })
+                                FilterChip(selected = filters.packIndex == i, onClick = { vm.setFilters { it.copy(packIndex = if (it.packIndex == i) -1 else i) } }, label = { Text(Fmt.pack(pack)) })
                             }
                         }
                     }
                 }
             }
-            // sklepy z ceną – od najtańszego, potem stare ceny; sieci bez ceny – w jednej linii
+            // sklepy z ceną – od najtańszego, potem stare ceny i ceny tylko z cudzą kartą; sieci bez ceny – w jednej linii
             val sorted = stores.filter { offers.byStore[it.id] != null }.sortedWith(
                 compareBy(
-                    { s -> offers.byStore[s.id]?.let { if (it.stale) 1 else 0 } ?: 2 },
+                    { s -> offers.byStore[s.id]?.let { if (it.comparable) 0 else 1 } ?: 2 },
                     { s -> offers.byStore[s.id]?.let { offers.value(it) } ?: Double.MAX_VALUE },
                 ),
             )
@@ -424,7 +374,7 @@ fun ProductScreen(
             }
 
             item { SectionTitle(stringResource(R.string.price_history), Modifier.padding(top = 6.dp)) }
-            if (offers.history.isEmpty() && !state.loading) {
+            if (offers.history.isEmpty() && !state.loading && prices != null) {
                 item { InfoCard(stringResource(R.string.no_history)) }
             }
             items(offers.history.take(60)) { obs ->

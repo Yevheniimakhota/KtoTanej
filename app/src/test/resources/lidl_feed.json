@@ -1,0 +1,215 @@
+{
+ "version": 1,
+ "generatedAt": 0,
+ "stores": {
+  "lidl": {
+   "fetchedAt": 0,
+   "offers": [
+    {
+     "id": "web:lidl:11150945",
+     "storeId": "lidl",
+     "name": "Borówki amerykańskie",
+     "price": 19.99,
+     "packaging": "400 g",
+     "imageUrl": "https://www.lidl.pl/assets/gcpcd2f625108f0454691b4271c350a0a5d.png",
+     "url": "https://www.lidl.pl/p/borowki-amerykanskie/p11150945",
+     "regularPrice": 27.99,
+     "promo": {
+      "type": "DISCOUNT",
+      "loyalty": true
+     },
+     "validFrom": "2026-12-12",
+     "validTo": "2026-12-13",
+     "note": "Limit: 2 opak. na kupon"
+    },
+    {
+     "id": "web:lidl:11134874",
+     "storeId": "lidl",
+     "name": "Ptasie Mleczko®",
+     "price": 18.89,
+     "packaging": "340 g",
+     "imageUrl": "https://www.lidl.pl/assets/gcpf74ca0a1fe9442169fe5434b4d48f2f4.png",
+     "url": "https://www.lidl.pl/p/ptasie-mleczko/p11134874",
+     "regularPrice": 18.89,
+     "validFrom": "2026-12-12",
+     "validTo": "2026-12-12",
+     "note": "Limit: 2 opak. gratis na kupon · Lidl Plus"
+    },
+    {
+     "id": "web:lidl:11029663",
+     "storeId": "lidl",
+     "name": "Ryneczek Lidla Buraki czerwone, luzem",
+     "price": 1.99,
+     "packaging": "1 kg",
+     "imageUrl": "https://www.lidl.pl/assets/gcpa3793dd05a264fb7aefc080737c99106.png",
+     "url": "https://www.lidl.pl/p/ryneczek-lidla-buraki-czerwone-luzem/p11029663",
+     "regularPrice": 2.49,
+     "promo": {
+      "type": "DISCOUNT"
+     },
+     "perKg": true,
+     "validFrom": "2026-12-03",
+     "validTo": "2026-12-09"
+    },
+    {
+     "id": "web:lidl:11030005",
+     "storeId": "lidl",
+     "name": "Kiwi",
+     "price": 0.99,
+     "packaging": "1 szt.",
+     "imageUrl": "https://www.lidl.pl/assets/gcp0cc32875330f418fba701ee012bfe013.png",
+     "url": "https://www.lidl.pl/p/kiwi/p11030005",
+     "regularPrice": 2.49,
+     "promo": {
+      "type": "MULTI_BUY",
+      "qty": 2,
+      "loyalty": true
+     },
+     "validFrom": "2026-12-10",
+     "validTo": "2026-12-13",
+     "note": "Limit: 6 szt. na kupon"
+    },
+    {
+     "id": "web:lidl:11029962",
+     "storeId": "lidl",
+     "name": "Kaki",
+     "price": 2.49,
+     "packaging": "1 szt.",
+     "imageUrl": "https://www.lidl.pl/assets/gcpa5e058c5b34f44429b5d862ebd561d74.png",
+     "url": "https://www.lidl.pl/p/kaki/p11029962",
+     "regularPrice": 4.99,
+     "promo": {
+      "type": "MULTI_BUY",
+      "qty": 2,
+      "loyalty": true
+     },
+     "validFrom": "2026-12-10",
+     "validTo": "2026-12-13",
+     "note": "Limit: 3 szt. gratis na kupon"
+    },
+    {
+     "id": "web:lidl:11490908",
+     "storeId": "lidl",
+     "name": "Ryneczek Lidla Polska cebula szalotka, luzem",
+     "price": 7.9,
+     "packaging": "1 kg",
+     "imageUrl": "https://www.lidl.pl/assets/gcp17c5d3b29d4649feac3bbcfeade6fde9.png",
+     "url": "https://www.lidl.pl/p/ryneczek-lidla-polska-cebula-szalotka-luzem/p11490908",
+     "regularPrice": 11.9,
+     "promo": {
+      "type": "DISCOUNT"
+     },
+     "perKg": true,
+     "validFrom": "2026-12-10",
+     "validTo": "2026-12-13"
+    },
+    {
+     "id": "web:lidl:11434992",
+     "storeId": "lidl",
+     "name": "PILOS Mleko UHT 3,2%, edycja limitowana",
+     "price": 1.99,
+     "packaging": "1 L",
+     "imageUrl": "https://www.lidl.pl/assets/gcp4343f174de184c37bc71c9804f4fd829.png",
+     "url": "https://www.lidl.pl/p/pilos-mleko-uht-3-2-edycja-limitowana/p11434992",
+     "regularPrice": 3.29,
+     "promo": {
+      "type": "MULTI_BUY",
+      "qty": 6,
+      "multiples": true,
+      "loyalty": true
+     },
+     "validFrom": "2026-12-07",
+     "validTo": "2026-12-13",
+     "note": "Limit: 12 opak. na kupon"
+    },
+    {
+     "id": "web:lidl:11138026",
+     "storeId": "lidl",
+     "name": "DESKA SERÓW Ser gran reserva",
+     "price": 12.99,
+     "packaging": "100 g",
+     "imageUrl": "https://www.lidl.pl/assets/gcp2d005e24fdb5405e801c8c6cddfa35a6.png",
+     "url": "https://www.lidl.pl/p/deska-serow-ser-gran-reserva/p11138026",
+     "validFrom": "2026-12-30",
+     "validTo": "2027-01-02"
+    },
+    {
+     "id": "web:lidl:12213968",
+     "storeId": "lidl",
+     "name": "Pepsi, Pepsi Zero, Mirinda lub 7UP",
+     "price": 7.98,
+     "packaging": "Dwusztuk, 2 x 1 L",
+     "imageUrl": "https://www.lidl.pl/assets/gcpeb1cc2d0ec814d3ba477407339f2cfb1.png",
+     "url": "https://www.lidl.pl/p/pepsi-pepsi-zero-mirinda-lub-7up/p12213968",
+     "validFrom": "2026-12-10",
+     "validTo": "2026-12-13",
+     "note": "+ kaucja 1,00 zł"
+    },
+    {
+     "id": "web:lidl:11491826",
+     "storeId": "lidl",
+     "name": "Ryneczek Lidla Polskie jabłka Szampion, luzem",
+     "price": 2.99,
+     "packaging": "1 kg",
+     "imageUrl": "https://www.lidl.pl/assets/gcp593668dc597a4868aec3f76ff1a63209.png",
+     "url": "https://www.lidl.pl/p/ryneczek-lidla-polskie-jablka-szampion-luzem/p11491826",
+     "regularPrice": 4.99,
+     "promo": {
+      "type": "DISCOUNT"
+     },
+     "perKg": true,
+     "validFrom": "2026-12-07",
+     "validTo": "2026-12-13"
+    },
+    {
+     "id": "web:lidl:11040339",
+     "storeId": "lidl",
+     "name": "Deluxe Migdały prażone",
+     "price": 12.99,
+     "packaging": "150 g",
+     "imageUrl": "https://www.lidl.pl/assets/gcp1e2d0ddb39bb43d1a2720e1aa57d0338.png",
+     "url": "https://www.lidl.pl/p/deluxe-migdaly-prazone/p11040339",
+     "validFrom": "2026-11-30",
+     "validTo": "2026-12-23"
+    },
+    {
+     "id": "web:lidl:11405777",
+     "storeId": "lidl",
+     "name": "Masło ekstra 82%",
+     "price": 4.49,
+     "packaging": "200 g",
+     "imageUrl": "https://www.lidl.pl/assets/gcp6f775eefde1944448342ffb2a6cc1938.png",
+     "url": "https://www.lidl.pl/p/maslo-ekstra-82/p11405777",
+     "regularPrice": 5.99,
+     "promo": {
+      "type": "MULTI_BUY",
+      "qty": 2,
+      "multiples": true,
+      "loyalty": true
+     },
+     "validFrom": "2026-12-10",
+     "validTo": "2026-12-13",
+     "note": "Limit: 6 opak. na kupon"
+    },
+    {
+     "id": "web:lidl:11407883",
+     "storeId": "lidl",
+     "name": "RZEŹNIK Kaczka – tuszka",
+     "price": 9.99,
+     "packaging": "1 kg",
+     "imageUrl": "https://www.lidl.pl/assets/gcp3143ad68e72048fcb52d047e90a4abb0.png",
+     "url": "https://www.lidl.pl/p/rzeznik-kaczka-tuszka/p11407883",
+     "regularPrice": 16.99,
+     "promo": {
+      "type": "DISCOUNT"
+     },
+     "perKg": true,
+     "validFrom": "2026-12-10",
+     "validTo": "2026-12-13",
+     "note": "Limit: 9 kg na paragon"
+    }
+   ],
+   "flyers": []
+  }
+ }
+}

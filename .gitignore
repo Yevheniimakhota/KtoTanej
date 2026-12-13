@@ -7,3 +7,7 @@ local.properties
 .robolectric/
 __pycache__/
 *.pyc
+# klucze podpisu – nigdy w repozytorium
+*.jks
+*.keystore
+keystore.properties

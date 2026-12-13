@@ -88,6 +88,7 @@ class OffersTest(unittest.TestCase):
         self.assertEqual(36.9, o["regularPrice"])
         self.assertIn("cena za 100 g: 1,99 zł", o["note"])
         self.assertIn("bez aplikacji: 29,90 zł/kg", o["note"])
+        self.assertEqual(29.9, o["nonLoyaltyPrice"])  # cena dla klientów bez aplikacji (za kg)
         self.assertEqual("mieso-i-drob", o["category"])
 
     def test_multi_buy(self):
@@ -108,6 +109,8 @@ class OffersTest(unittest.TestCase):
         self.assertEqual(9.39, o["regularPrice"])
         self.assertEqual({"type": "MULTI_BUY", "qty": 2, "loyalty": True}, o["promo"])
         self.assertIn("bez aplikacji: 7,99 zł", o["note"])
+        self.assertEqual(7.99, o["nonLoyaltyPrice"])
+        self.assertNotIn("nonLoyaltyPrice", self.by_name["Mascarpone Galbani"])  # bez aplikacji – brak pola
 
     def test_days_from_banners(self):
         # „Tylko w sobotę • 12.12” nad bananami i masłem

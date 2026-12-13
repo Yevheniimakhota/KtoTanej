@@ -1,5 +1,6 @@
 package pl.ktotaniej.ui
 
+import pl.ktotaniej.update.LocalUpdates
 import android.net.Uri
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -17,6 +18,7 @@ import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -59,8 +61,7 @@ import pl.ktotaniej.ui.screens.ScanScreen
 import pl.ktotaniej.ui.screens.SearchScreen
 import pl.ktotaniej.ui.screens.StoresScreen
 import java.time.Duration
-import java.time.LocalDate
-import java.time.LocalDateTime
+import pl.ktotaniej.util.AppClock
 
 val LocalRepo = staticCompositionLocalOf<Repository> { error("Repository not provided") }
 val LocalSnackbar = staticCompositionLocalOf<SnackbarHostState> { error("Snackbar not provided") }
@@ -69,7 +70,7 @@ val LocalSnackbar = staticCompositionLocalOf<SnackbarHostState> { error("Snackba
 val LocalAppScope = staticCompositionLocalOf<CoroutineScope> { error("Scope not provided") }
 
 /** Dzisiejsza data – zmienia się o północy i przy powrocie do aplikacji, a z nią to, które promocje obowiązują. */
-val LocalToday = compositionLocalOf { LocalDate.now() }
+val LocalToday = compositionLocalOf { AppClock.today() }
 
 const val SCANNED_CODE = "scanned_code"
 
@@ -121,18 +122,33 @@ fun AppRoot() {
 
     val userImages = remember(data.productImages) { UserImages(data.productImages, repo.images.dir) }
     val appScope = rememberCoroutineScope()
+    val updates = LocalUpdates.current
 
-    var today by remember { mutableStateOf(LocalDate.now()) }
+    var today by remember { mutableStateOf(AppClock.today()) }
     LifecycleResumeEffect(Unit) {
-        today = LocalDate.now()
+        today = AppClock.today()
         // promocje ze stron sklepów: pobieramy, jeśli są z poprzedniego dnia lub sprzed kilku godzin
         appScope.launch { runCatching { repo.refreshWebOffers() } }
+        // nowa wersja aplikacji: po ~3 s, nie częściej niż co 6 godzin
+        updates?.checkInBackground()
         onPauseOrDispose { }
     }
+    // uszkodzony plik danych: jeden komunikat (kopia w data.json.broken); snackbar w appScope, bo zmiana flagi
+    // restartuje ten efekt
+    val dataLoadFailed by repo.dataLoadFailed.collectAsStateWithLifecycle()
+    val brokenDataMessage = stringResource(R.string.data_broken)
+    LaunchedEffect(dataLoadFailed) {
+        if (dataLoadFailed) {
+            repo.dataLoadFailureShown()
+            appScope.launch {
+                snackbar.showSnackbar(brokenDataMessage, withDismissAction = true, duration = SnackbarDuration.Long)
+            }
+        }
+    }
     LaunchedEffect(today) {
-        val untilMidnight = Duration.between(LocalDateTime.now(), today.plusDays(1).atStartOfDay()).toMillis()
+        val untilMidnight = Duration.between(AppClock.now(), today.plusDays(1).atStartOfDay()).toMillis()
         delay(untilMidnight.coerceAtLeast(1_000) + 1_000)
-        today = LocalDate.now()
+        today = AppClock.today()
         runCatching { repo.refreshWebOffers() }
     }
 

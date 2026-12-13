@@ -9,8 +9,8 @@ Stokrotka potrzebuje programów pdftotext i pdftoppm (pakiet poppler-utils).
 
 Biedronka, Kaufland, Lidl i Aldi: gazetki w PDF z prywatnego repozytorium Gazetki (zmienna GAZETKI_TOKEN – token
 tylko do odczytu). Kaufland, Lidl i Aldi – z warstwy tekstu PDF (pdftotext), Biedronka – OCR stron (pakiety rapidocr
-i onnxruntime). Aldi: oferty ze strony aldi.pl (ze zdjęciami) i z gazetek, bez powtórzeń. Bez tokenu ta część jest
-pomijana.
+i onnxruntime). Aldi i Lidl: oferty ze stron aldi.pl i lidl.pl (ze zdjęciami) i z gazetek, bez powtórzeń. Bez tokenu
+ta część jest pomijana.
 """
 import argparse
 import json
@@ -23,15 +23,16 @@ from zoneinfo import ZoneInfo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from ktfeed import aldi, aldi_pdf, auchan, biedronka, carrefour, deals, dino, gazetki, kaufland, lidl_pdf  # noqa: E402
+from ktfeed import lidl_web  # noqa: E402
 from ktfeed import model, offphoto, stokrotka  # noqa: E402
-from ktfeed import textflyer  # noqa: E402
+from ktfeed import textflyer, validate  # noqa: E402
 from ktfeed.http import Fetcher  # noqa: E402
 
 VERSION = 1
 # sieci czytane z gazetek w PDF (repozytorium Gazetki) i ich parsery; najpierw szybkie (tekst), potem OCR
 GAZETKI_PARSERS = {"kaufland": kaufland, "lidl": lidl_pdf, "aldi": aldi_pdf, "biedronka": biedronka,
                    "auchan": auchan, "carrefour": carrefour}
-WEB_AND_FLYERS = ("aldi",)  # oferty ze strony sieci uzupełniane ofertami z gazetek
+WEB_AND_FLYERS = ("aldi", "lidl")  # oferty ze strony sieci uzupełniane ofertami z gazetek
 TEXT_STORES = ("dino", "aldi", "stokrotka")  # nazwy z tekstu – słownik do poprawiania nazw z OCR
 ZONE = ZoneInfo("Europe/Warsaw")
 
@@ -56,6 +57,8 @@ def main(argv=None):
     ap.add_argument("--ocr-minutes", type=float, default=45, help="ile najwyżej czytać nowe gazetki (OCR)")
     ap.add_argument("--photo-minutes", type=float, default=15, help="ile najwyżej szukać zdjęć w Open Food Facts")
     ap.add_argument("--total-minutes", type=float, default=75, help="po tylu minutach od startu – bez nowych zdjęć")
+    ap.add_argument("--summary", default=os.environ.get("GITHUB_STEP_SUMMARY", ""),
+                    help="plik, do którego dopisać raport sprawdzenia (w GitHub Actions: $GITHUB_STEP_SUMMARY)")
     args = ap.parse_args(argv)
     started_at = time.time()
 
@@ -101,6 +104,8 @@ def main(argv=None):
 
     run("dino", run_dino)
     run("aldi", lambda: (aldi.fetch(fetcher), []))
+    # lidl.pl: wcześniej czytał ją każdy telefon, teraz raz w zadaniu (robots.txt, przerwy; 403 – bez obchodzenia)
+    run("lidl", lambda: (lidl_web.fetch(fetcher), []))
     run("stokrotka", run_stokrotka)
 
     # gazetki w PDF z repozytorium Gazetki (tylko z tokenem – bez niego zostają poprzednie oferty)
@@ -170,6 +175,12 @@ def main(argv=None):
     elif cache.get("photos"):
         new_cache["photos"] = cache["photos"]
     model.fill_categories(item for s in stores.values() for key in ("offers", "deals") for item in s.get(key) or [])
+    # oferty bez sensu odpadają, a sieć, która nagle straciła ponad połowę ofert, zostaje z poprzednimi danymi
+    report = validate.check(stores, previous.get("stores"), today)
+    print(f"sprawdzenie: {report.summary()}")
+    if args.summary:
+        with open(args.summary, "a", encoding="utf-8") as f:
+            f.write(report.markdown())
     feed = {"version": VERSION, "generatedAt": int(time.time() * 1000), "stores": stores}
     os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as f:

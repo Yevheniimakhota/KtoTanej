@@ -56,18 +56,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.launch
 import pl.ktotaniej.R
 import pl.ktotaniej.data.BasketCell
 import pl.ktotaniej.data.BasketResult
 import pl.ktotaniej.data.CompareItem
-import pl.ktotaniej.data.OfferLogic
-import pl.ktotaniej.data.Repository
 import pl.ktotaniej.data.Store
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.ui.LocalRepo
@@ -78,17 +72,6 @@ import pl.ktotaniej.ui.components.StoreBadge
 import pl.ktotaniej.ui.components.validityText
 import pl.ktotaniej.ui.theme.LocalPriceColors
 import pl.ktotaniej.util.Fmt
-
-class CompareViewModel(private val repo: Repository) : ViewModel() {
-    val loading = MutableStateFlow(false)
-
-    /** Ponowne pobranie gazetek. */
-    fun refresh() = viewModelScope.launch {
-        loading.value = true
-        runCatching { repo.refreshWebOffers(force = true) }
-        loading.value = false
-    }
-}
 
 /**
  * Koszyk: produkty z ilością, suma w każdej sieci (najpierw sieci z kompletem) i plan „co kupić w którym sklepie”.
@@ -102,17 +85,13 @@ fun CompareScreen(onOpen: (String) -> Unit, onSearch: () -> Unit) {
     val data by repo.data.collectAsStateWithLifecycle()
     val loading by vm.loading.collectAsStateWithLifecycle()
     val stores = data.settings.selectedStores.mapNotNull(Stores::byId)
-    val web by repo.web.collectAsStateWithLifecycle()
-    val today = LocalToday.current
+    FollowToday(vm)
     val otherPacks = data.settings.basketOtherPacks
-    val basket = remember(data, web, today) {
-        val offers = data.compare.associate { it.product.key to repo.offers(it.product.key, data, web, today) }
-        OfferLogic.basket(data.compare, offers, stores.map { it.id }, otherPacks)
-    }
+    // koszyk liczy ViewModel poza wątkiem głównym; null – jeszcze liczy
+    val computed by vm.basket.collectAsStateWithLifecycle()
     var confirmClear by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val shareTitle = stringResource(R.string.compare_share_title)
-    val shareText = planText(basket, data.compare, stores, shareTitle)
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -121,8 +100,10 @@ fun CompareScreen(onOpen: (String) -> Unit, onSearch: () -> Unit) {
                 title = { Text(stringResource(R.string.compare_title)) },
                 actions = {
                     if (data.compare.isNotEmpty()) {
-                        if (basket.splitPlan.isNotEmpty()) {
+                        val ready = computed
+                        if (ready != null && ready.basket.splitPlan.isNotEmpty()) {
                             IconButton(onClick = {
+                                val shareText = planText(ready.basket, ready.items, stores, shareTitle)
                                 val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, shareText)
                                 context.startActivity(Intent.createChooser(send, shareTitle))
                             }) { Icon(Icons.Outlined.Share, stringResource(R.string.compare_share)) }
@@ -150,12 +131,13 @@ fun CompareScreen(onOpen: (String) -> Unit, onSearch: () -> Unit) {
                 }
                 return@Column
             }
+            val (items, basket) = computed ?: return@Column
             val ranked = basket.ranking.mapNotNull { id -> stores.firstOrNull { it.id == id } }
             LazyColumn(
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 24.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                item(key = "summary") { Summary(basket, data.compare, stores) }
+                item(key = "summary") { Summary(basket, items, stores) }
                 item(key = "items-title") { SectionTitle(stringResource(R.string.compare_items), Modifier.padding(top = 4.dp)) }
                 items(data.compare, key = { "item-" + it.product.key }) { item ->
                     ItemRow(
@@ -168,7 +150,7 @@ fun CompareScreen(onOpen: (String) -> Unit, onSearch: () -> Unit) {
                 }
                 item(key = "stores-title") { SectionTitle(stringResource(R.string.compare_stores), Modifier.padding(top = 8.dp)) }
                 items(ranked, key = { "store-" + it.id }) { store ->
-                    StoreTotalCard(store, basket, data.compare, isBest = basket.bestStoreId == store.id, onOpen = onOpen)
+                    StoreTotalCard(store, basket, items, isBest = basket.bestStoreId == store.id, onOpen = onOpen)
                 }
                 item(key = "other-packs") {
                     Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -371,7 +353,8 @@ private fun CellLine(item: CompareItem, cell: BasketCell?, cheapest: Boolean, on
                     if (cell.needQty != null && cell.promoPrice != null) {
                         add(stringResource(R.string.compare_need_qty, Fmt.price(cell.promoPrice), cell.needQty))
                     }
-                    if (cell.loyalty) add(stringResource(R.string.compare_loyalty))
+                    if (cell.loyaltyOnly) add(stringResource(R.string.loyalty_only))
+                    else if (cell.loyalty) add(stringResource(R.string.compare_loyalty))
                     if (cell.promoApplied) validityText(null, cell.validTo, today)?.let(::add)
                     if (cell.stale) add(stringResource(R.string.old_price))
                 }

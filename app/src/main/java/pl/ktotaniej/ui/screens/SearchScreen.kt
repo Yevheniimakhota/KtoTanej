@@ -52,27 +52,20 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Job
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pl.ktotaniej.R
 import pl.ktotaniej.ui.components.AdultConfirmDialog
 import pl.ktotaniej.ui.components.DealsCard
 import pl.ktotaniej.ui.components.HiddenAlcoholCard
+import pl.ktotaniej.ui.components.UpdateBannerHost
+import pl.ktotaniej.ui.components.LoyaltyQuestionHost
 import pl.ktotaniej.data.FlyerLinks
 import pl.ktotaniej.data.Deal
 import androidx.compose.ui.platform.LocalContext
 import pl.ktotaniej.data.Product
 import pl.ktotaniej.data.ProductOffers
-import pl.ktotaniej.data.Repository
 import pl.ktotaniej.data.Store
 import pl.ktotaniej.data.Stores
 import pl.ktotaniej.ui.LocalRepo
@@ -81,75 +74,6 @@ import pl.ktotaniej.ui.LocalSnackbar
 import pl.ktotaniej.ui.components.CompactPrices
 import pl.ktotaniej.ui.components.ProductImage
 import pl.ktotaniej.ui.components.SectionTitle
-
-data class SearchState(
-    val query: String = "",
-    val onlyWithPrices: Boolean = true,
-    val results: List<Product> = emptyList(),
-    val loading: Boolean = false,
-    val loadingMore: Boolean = false,
-    val error: Boolean = false,
-    val searched: Boolean = false,
-    val page: Int = 1,
-    val hasMore: Boolean = false,
-)
-
-class SearchViewModel(private val repo: Repository) : ViewModel() {
-    private val _state = MutableStateFlow(SearchState())
-    val state = _state.asStateFlow()
-    private var job: Job? = null
-
-    fun setQuery(q: String) {
-        _state.update { it.copy(query = q) }
-        schedule(500)
-    }
-
-    fun setOnlyWithPrices(v: Boolean) {
-        _state.update { it.copy(onlyWithPrices = v) }
-        schedule(0)
-    }
-
-    fun submit() = schedule(0)
-
-    private fun schedule(delayMs: Long) {
-        job?.cancel()
-        val q = _state.value.query.trim()
-        if (q.length < 2) {
-            _state.update { it.copy(results = emptyList(), loading = false, error = false, hasMore = false, searched = false) }
-            return
-        }
-        job = viewModelScope.launch {
-            delay(delayMs)
-            _state.update { it.copy(loading = true, error = false) }
-            try {
-                val r = repo.search(q, _state.value.onlyWithPrices, 1)
-                _state.update { it.copy(results = r.products, page = 1, hasMore = r.hasMore, loading = false, searched = true) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = true, searched = true) }
-            }
-        }
-    }
-
-    fun loadMore() {
-        val s = _state.value
-        if (s.loadingMore || !s.hasMore) return
-        viewModelScope.launch {
-            _state.update { it.copy(loadingMore = true) }
-            try {
-                val r = repo.search(s.query.trim(), s.onlyWithPrices, s.page + 1)
-                val known = s.results.map { it.key }.toSet()
-                val fresh = r.products.filter { it.key !in known }
-                _state.update { it.copy(results = it.results + fresh, page = s.page + 1, hasMore = r.hasMore, loadingMore = false) }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                _state.update { it.copy(loadingMore = false) }
-            }
-        }
-    }
-}
 
 @Composable
 fun SearchScreen(
@@ -170,19 +94,15 @@ fun SearchScreen(
 
     val showRecent = state.query.trim().length < 2
     val list = if (showRecent) data.recent else state.results
-    val web by repo.web.collectAsStateWithLifecycle()
     val today = LocalToday.current
-    val offers: Map<String, ProductOffers> = remember(list, data, web, today) {
-        list.associate { p -> p.key to repo.offers(p.key, data, web, today) }
-    }
+    FollowToday(vm)
+    // ceny i podpowiedzi liczy ViewModel poza wątkiem głównym; null – jeszcze liczy
+    val prices by vm.prices.collectAsStateWithLifecycle()
+    val hints by vm.hints.collectAsStateWithLifecycle()
     // „3+3 na wszystkie jogurty” – promocje bez ceny jednego produktu pasujące do zapytania
-    val deals = remember(state.query, data.settings.selectedStores, web, today) {
-        if (showRecent) emptyList() else repo.deals(state.query, data, web, today)
-    }
+    val deals = hints?.takeIf { !showRecent }?.deals.orEmpty()
     // alkohol jest ukryty do potwierdzenia wieku – podpowiedź, gdy pasuje do zapytania
-    val hiddenAlcohol = remember(state.query, data.settings, web, today) {
-        if (showRecent) 0 else repo.hiddenAlcohol(state.query, data, today)
-    }
+    val hiddenAlcohol = hints?.takeIf { !showRecent }?.hiddenAlcohol ?: 0
     var askAdult by remember { mutableStateOf(false) }
     if (askAdult) {
         AdultConfirmDialog(
@@ -200,6 +120,10 @@ fun SearchScreen(
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
+        // „Dostępna nowa wersja” – tylko w wersji z Releases
+        UpdateBannerHost(Modifier.padding(start = 12.dp, end = 12.dp, top = 8.dp))
+        // jednorazowo: „Które karty lub aplikacje masz?” (gdy w ofertach są ceny „z kartą”)
+        LoyaltyQuestionHost()
         OutlinedTextField(
             value = state.query,
             onValueChange = vm::setQuery,
@@ -268,8 +192,8 @@ fun SearchScreen(
                     ProductRow(
                         product = p,
                         stores = stores,
-                        offers = offers[p.key],
-                        loading = false,
+                        offers = prices?.offers?.get(p.key),
+                        loading = prices?.offers?.containsKey(p.key) != true,
                         inCompare = p.key in compareKeys,
                         onClick = { onOpen(p) },
                         onAdd = {
@@ -347,7 +271,9 @@ fun ProductRow(
             Spacer(Modifier.height(8.dp))
             // najtańsza sieć w jednej linii; reszta po naciśnięciu
             var expanded by rememberSaveable(product.key) { mutableStateOf(false) }
-            CompactPrices(stores, offers, expanded, onToggle = { expanded = !expanded })
+            // ceny jeszcze się liczą – puste miejsce zamiast „brak cen”
+            if (loading && offers == null) Spacer(Modifier.height(20.dp))
+            else CompactPrices(stores, offers, expanded, onToggle = { expanded = !expanded })
         }
     }
 }

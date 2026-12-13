@@ -27,7 +27,7 @@ from .model import category_for, offer, promo
 from .stokrotka import nice_name
 
 STORE_ID = "kaufland"
-PARSER_VERSION = 4  # 4: alkohol; 2: nowe kategorie (model.py), 3: promocje bez ceny
+PARSER_VERSION = 5  # 5: cena bez karty (nonLoyaltyPrice); 4: alkohol; 2: nowe kategorie (model.py), 3: promocje bez ceny
 TEXT = True  # czytamy warstwę tekstu PDF, nie obrazek
 SKIP_FLYER = re.compile(r"przemys|zabawk|non.?food|ogr[oó]d|dom\b|odzie|elektro", re.I)
 
@@ -629,9 +629,12 @@ def to_offer(r, flyer, local_id):
                       re.sub(r"\(.*?\)", " ", detail))
         pack = re.sub(r"\s+", " ", m[0]).replace("–", "-") if m else ("1 szt." if re.search(r"\bsztuka\b", detail) else None)
     days = r["days"]
+    # „cena bez karty 4,99” – przekreślona cena to zarazem cena dla klientów bez Kaufland Card
+    no_card = old if loyalty and old and c.get("old_phrase") == "cena bez karty" else None
     return offer(STORE_ID, local_id, name, round(price * k, 2), regular=round(old * k, 2) if old else None,
                  promo_=pr, packaging=pack, url=flyer.get("url"), category=cat, per_kg=bool(weight),
-                 valid_from=days[0].isoformat(), valid_to=days[1].isoformat(), note=" · ".join(notes))
+                 valid_from=days[0].isoformat(), valid_to=days[1].isoformat(), note=" · ".join(notes),
+                 non_loyalty=round(no_card * k, 2) if no_card else None)
 
 
 def flyer_dates(meta, slug, today):

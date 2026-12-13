@@ -15,6 +15,12 @@ object Fmt {
     /** 4.99 → „4,99” */
     fun amount(v: Double): String = String.format(pl, "%.2f", v)
 
+    /** Cena przybliżona (sprzed promocji, która się skończyła): „~4,99 zł”. */
+    fun price(v: Double, approximate: Boolean): String = (if (approximate) "~" else "") + price(v)
+
+    /** „~4,99” – jak [price] bez „zł”. */
+    fun amount(v: Double, approximate: Boolean): String = (if (approximate) "~" else "") + amount(v)
+
     /** Jednostka ceny: „kg”, „l”, „szt.”. */
     fun unit(u: String): String = if (u == "szt") "szt." else u
 
@@ -31,7 +37,7 @@ object Fmt {
     private fun num(v: Double): String = if (kotlin.math.abs(v - Math.round(v)) < 1e-6) Math.round(v).toString()
     else String.format(pl, "%.2f", v).trimEnd('0').trimEnd(',')
 
-    fun date(d: LocalDate?, today: LocalDate = LocalDate.now()): String {
+    fun date(d: LocalDate?, today: LocalDate = AppClock.today()): String {
         if (d == null) return ""
         return if (d.year == today.year) d.format(shortDate) else d.format(fullDate)
     }
