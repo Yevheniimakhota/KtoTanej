@@ -56,6 +56,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -67,13 +69,11 @@ import androidx.compose.material.icons.outlined.CompareArrows
 import androidx.compose.ui.graphics.vector.ImageVector
 import pl.ktotaniej.data.Alcohol
 import pl.ktotaniej.data.FlyerLinks
-import pl.ktotaniej.data.BiedronkaFlyers
 import pl.ktotaniej.data.FlyerPages
 import pl.ktotaniej.data.StoreFlyer
 import pl.ktotaniej.R
 import pl.ktotaniej.ui.components.DealRow
 import pl.ktotaniej.data.Deal
-import pl.ktotaniej.data.LidlParser
 import pl.ktotaniej.data.PromoType
 import pl.ktotaniej.data.StoreFeed
 import pl.ktotaniej.data.Stores
@@ -99,15 +99,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import kotlin.math.roundToInt
 
 private enum class FlyerTab { TODAY, SOON, FLYERS, MINE }
-
-/** Kolejność promocji „Dziś”: kategoriami, największa obniżka, kończące się najpierw, najtańsze. */
-private enum class OfferSort { CATEGORY, DISCOUNT, ENDING, PRICE }
-
-/** Kolejność kategorii jak na stronie sklepu; bez kategorii – na końcu. */
-private val categoryOrder = LidlParser.FOOD_CATEGORIES + listOf("dania-gotowe", Alcohol.CATEGORY, "chemia-i-kosmetyki", "dla-zwierzat")
 
 @Composable
 private fun categoryName(slug: String?): String = when (slug) {
@@ -137,6 +130,8 @@ fun FlyersScreen(
     onOpenFlyer: (url: String, title: String, storeId: String?, from: String?) -> Unit,
 ) {
     val repo = LocalRepo.current
+    val vm: FlyersViewModel = viewModel { FlyersViewModel(repo, createSavedStateHandle()) }
+    FollowToday(vm)
     val data by repo.data.collectAsStateWithLifecycle()
     val web by repo.web.collectAsStateWithLifecycle()
     val refreshing by repo.webRefreshing.collectAsStateWithLifecycle()
@@ -146,49 +141,33 @@ fun FlyersScreen(
     val today = LocalToday.current
     var tab by rememberSaveable { mutableStateOf(FlyerTab.TODAY) }
     var onlyCurrent by rememberSaveable { mutableStateOf(true) }
-    var storeFilter by rememberSaveable { mutableStateOf<String?>(null) }
-    var sort by rememberSaveable { mutableStateOf(OfferSort.CATEGORY) }
-    var categoryFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    // sieć, kolejność i kategorię trzyma ViewModel – od nich zależą listy liczone poza wątkiem głównym
+    val filters by vm.filters.collectAsStateWithLifecycle()
+    val storeFilter = filters.store
+    val sort = filters.sort
+    val categoryFilter = filters.category
     var statusOpen by rememberSaveable { mutableStateOf(false) }
     var onlyDeals by rememberSaveable { mutableStateOf(false) }
     val deletedText = stringResource(R.string.deleted)
     val undoText = stringResource(R.string.undo)
     val refreshedText = stringResource(R.string.web_refreshed)
 
-    val allToday = remember(web, today) { sortOffers(web.all.filter { it.isCurrent(today) }) }
-    val allSoon = remember(web, today) {
-        web.all.filter { it.isUpcoming(today) }.sortedWith(compareBy<WebOffer> { it.validFrom }.thenBy { categoryIndex(it) }.thenBy { it.name })
-    }
-    val todayOffers = remember(allToday, storeFilter, sort, categoryFilter) {
-        val list = allToday.filter { (storeFilter == null || it.storeId == storeFilter) && (categoryFilter == null || it.category == categoryFilter) }
-        when (sort) {
-            OfferSort.CATEGORY -> list
-            OfferSort.DISCOUNT -> list.sortedWith(compareByDescending<WebOffer> { discountPercent(it) ?: -1 }.thenBy { it.name })
-            OfferSort.ENDING -> list.sortedWith(compareBy<WebOffer> { it.validToDate() ?: LocalDate.MAX }.thenBy { categoryIndex(it) }.thenBy { it.name })
-            OfferSort.PRICE -> list.sortedWith(compareBy<WebOffer> { it.price }.thenBy { it.name })
-        }
-    }
-    val soonOffers = remember(allSoon, storeFilter) { allSoon.filter { storeFilter == null || it.storeId == storeFilter } }
-    // promocje bez ceny jednego produktu („3+3 na wszystkie jogurty”) – w tych samych działach co oferty
-    val dealsToday = remember(web, today, storeFilter, categoryFilter, data.settings.selectedStores) {
-        web.deals.filter {
-            it.isCurrent(today) && it.storeId in data.settings.selectedStores && (storeFilter == null || it.storeId == storeFilter) &&
-                (categoryFilter == null || it.category == categoryFilter)
-        }.sortedWith(compareBy<Deal>({ dealCategoryIndex(it) }, { it.validTo ?: "9999" }, { it.name }))
-    }
-    val dealsSoon = remember(web, today, storeFilter, data.settings.selectedStores) {
-        web.deals.filter {
-            it.isUpcoming(today) && it.storeId in data.settings.selectedStores && (storeFilter == null || it.storeId == storeFilter)
-        }.sortedWith(compareBy<Deal>({ it.validFrom }, { dealCategoryIndex(it) }, { it.name }))
-    }
+    // null – listy jeszcze się liczą
+    val computed by vm.lists.collectAsStateWithLifecycle()
+    val lists = computed ?: FlyerLists.EMPTY
+    val allToday = lists.allToday
+    val allSoon = lists.allSoon
+    val dealsToday = lists.dealsToday
     val context = LocalContext.current
     val openDeal: (Deal, FlyerLinks.Link) -> Unit = { d, link ->
         onOpenFlyer(link.url, flyerTitle(context, Stores.byId(d.storeId)?.name ?: d.storeId, link), d.storeId, null)
     }
-    val storeFlyers = remember(web, today) { BiedronkaFlyers.relevant(web.flyers, today) }
-    val mine = data.userPrices
-        .filter { !onlyCurrent || !it.isExpired(today) }
-        .sortedWith(compareBy<UserPrice> { it.isExpired(today) }.thenByDescending { it.createdAt }.thenBy { it.productName })
+    val storeFlyers = lists.storeFlyers
+    val mine = remember(data.userPrices, onlyCurrent, today) {
+        data.userPrices
+            .filter { !onlyCurrent || !it.isExpired(today) }
+            .sortedWith(compareBy<UserPrice> { it.isExpired(today) }.thenByDescending { it.createdAt }.thenBy { it.productName })
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -250,19 +229,19 @@ fun FlyersScreen(
             }
             when (tab) {
                 FlyerTab.TODAY, FlyerTab.SOON -> {
-                    val list = if (tab == FlyerTab.TODAY) todayOffers else soonOffers
+                    val list = if (tab == FlyerTab.TODAY) lists.today else lists.soon
                     val all = if (tab == FlyerTab.TODAY) allToday else allSoon
-                    val counts = all.groupingBy { it.storeId }.eachCount()
+                    val counts = if (tab == FlyerTab.TODAY) lists.todayCounts else lists.soonCounts
                     if (counts.size > 1 || storeFilter != null) {
-                        item(key = "stores") { StoreFilterRow(counts, all.size, storeFilter) { storeFilter = it } }
+                        item(key = "stores") { StoreFilterRow(counts, all.size, storeFilter) { id -> vm.setFilters { it.copy(store = id) } } }
                     }
                     // jedna linia „Zaktualizowano 12.12 20:24”, szczegóły sieci po naciśnięciu
                     item(key = "status") {
                         FeedSummary(
                             ids = repo.webStoreIds.filter { storeFilter == null || it == storeFilter },
                             feeds = web.feeds,
-                            todayCounts = allToday.groupingBy { it.storeId }.eachCount(),
-                            soonCounts = allSoon.groupingBy { it.storeId }.eachCount(),
+                            todayCounts = lists.todayCounts,
+                            soonCounts = lists.soonCounts,
                             refreshing = refreshing,
                             open = statusOpen,
                             onToggle = { statusOpen = !statusOpen },
@@ -281,7 +260,7 @@ fun FlyersScreen(
                                 OfferSort.entries.forEach { option ->
                                     FilterChip(
                                         selected = sort == option && !onlyDeals,
-                                        onClick = { sort = option; onlyDeals = false },
+                                        onClick = { vm.setFilters { it.copy(sort = option) }; onlyDeals = false },
                                         label = {
                                             Text(
                                                 stringResource(
@@ -298,23 +277,19 @@ fun FlyersScreen(
                                 }
                             }
                         }
-                        val categories = (allToday.filter { storeFilter == null || it.storeId == storeFilter }.map { it.category } +
-                            web.deals.filter { it.isCurrent(today) && it.storeId in data.settings.selectedStores && (storeFilter == null || it.storeId == storeFilter) }
-                                .map { it.category })
-                            .groupingBy { it }.eachCount()
+                        val categories = lists.categories
                         if (categories.size > 1) {
                             item(key = "categories") {
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                     FilterChip(
                                         selected = categoryFilter == null,
-                                        onClick = { categoryFilter = null },
+                                        onClick = { vm.setFilters { it.copy(category = null) } },
                                         label = { Text(stringResource(R.string.filter_all_categories)) },
                                     )
-                                    categories.entries.sortedBy { categoryOrder.indexOf(it.key).let { i -> if (i < 0) categoryOrder.size else i } }
-                                        .forEach { (cat, n) ->
+                                    categories.forEach { (cat, n) ->
                                             FilterChip(
                                                 selected = categoryFilter == cat && cat != null,
-                                                onClick = { categoryFilter = if (categoryFilter == cat) null else cat },
+                                                onClick = { vm.setFilters { it.copy(category = if (it.category == cat) null else cat) } },
                                                 label = { Text(categoryName(cat) + " ($n)") },
                                             )
                                         }
@@ -322,8 +297,8 @@ fun FlyersScreen(
                             }
                         }
                     }
-                    val shownDeals = if (tab == FlyerTab.TODAY) dealsToday else dealsSoon
-                    if (list.isEmpty() && shownDeals.isEmpty() && !refreshing) {
+                    val shownDeals = if (tab == FlyerTab.TODAY) dealsToday else lists.dealsSoon
+                    if (list.isEmpty() && shownDeals.isEmpty() && !refreshing && computed != null) {
                         item {
                             Text(
                                 stringResource(if (tab == FlyerTab.TODAY) R.string.web_empty_today else R.string.web_empty_soon),
@@ -336,16 +311,13 @@ fun FlyersScreen(
                         items(dealsToday, key = { it.id }) { d -> DealCard(d, today, openDeal) }
                     } else if (tab == FlyerTab.TODAY && sort == OfferSort.CATEGORY) {
                         // działy z ofert i z promocji bez ceny; w dziale najpierw ceny, potem „3+3 na wszystkie …”
-                        val byCat = list.groupBy { it.category }
-                        val dealsByCat = dealsToday.groupBy { it.category }
-                        val cats = (byCat.keys + dealsByCat.keys).distinct()
-                            .sortedBy { c -> categoryOrder.indexOf(c).let { if (it < 0) categoryOrder.size else it } }
-                        cats.forEach { cat ->
+                        lists.sections.forEach { section ->
+                            val cat = section.category
                             item(key = "cat-$cat") { SectionTitle(categoryName(cat), Modifier.padding(top = 4.dp)) }
-                            byCat[cat].orEmpty().forEach { o ->
+                            section.offers.forEach { o ->
                                 item(key = o.id) { WebOfferRow(o, web, today, onOpen = { onOpen(o.productKey) }, onOpenFlyer = onOpenFlyer) }
                             }
-                            dealsByCat[cat].orEmpty().forEach { d -> item(key = d.id) { DealCard(d, today, openDeal) } }
+                            section.deals.forEach { d -> item(key = d.id) { DealCard(d, today, openDeal) } }
                         }
                     } else {
                         items(list, key = { it.id }) { o -> WebOfferRow(o, web, today, onOpen = { onOpen(o.productKey) }, onOpenFlyer = onOpenFlyer) }
@@ -465,10 +437,6 @@ private fun StoreFilterRow(counts: Map<String, Int>, total: Int, selected: Strin
     }
 }
 
-private fun categoryIndex(o: WebOffer): Int = categoryOrder.indexOf(o.category).let { if (it < 0) categoryOrder.size else it }
-
-private fun dealCategoryIndex(d: Deal): Int = categoryOrder.indexOf(d.category).let { if (it < 0) categoryOrder.size else it }
-
 /** Promocja bez ceny na liście promocji – w karcie jak oferta. */
 @Composable
 private fun DealCard(deal: Deal, today: LocalDate, onOpenFlyer: (Deal, FlyerLinks.Link) -> Unit) {
@@ -478,20 +446,6 @@ private fun DealCard(deal: Deal, today: LocalDate, onOpenFlyer: (Deal, FlyerLink
     ) {
         DealRow(deal, today, onOpenFlyer, Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
     }
-}
-
-/** Kategoriami; w kategorii najpierw największe obniżki, potem reszta alfabetycznie. */
-private fun sortOffers(list: List<WebOffer>): List<WebOffer> = list.sortedWith(
-    compareBy<WebOffer> { categoryIndex(it) }
-        .thenByDescending { discountPercent(it) ?: -1 }
-        .thenBy { it.name },
-)
-
-/** Obniżka w procentach względem ceny regularnej (dla promocji „od 2 szt.” – cena za sztukę w promocji). */
-private fun discountPercent(o: WebOffer): Int? {
-    val regular = o.regularPrice ?: return null
-    if (regular <= 0 || o.price >= regular) return null
-    return ((1 - o.price / regular) * 100).roundToInt().takeIf { it >= 1 }
 }
 
 private val timeFormat = DateTimeFormatter.ofPattern("HH:mm")
@@ -673,7 +627,7 @@ private fun WebOfferRow(
             }
             Spacer(Modifier.width(6.dp))
             Column(horizontalAlignment = Alignment.End) {
-                discountPercent(o)?.let {
+                FlyerLists.discountPercent(o)?.let {
                     Text(
                         stringResource(R.string.discount_percent, it),
                         fontSize = 11.sp,
