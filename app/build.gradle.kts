@@ -1,10 +1,36 @@
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import java.util.Properties
 
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
+}
+
+/*
+ * Klucz podpisu wersji release NIE leży w repozytorium. Bierzemy go ze zmiennych środowiskowych
+ * (GitHub Actions: sekrety KTOTANIEJ_*) albo lokalnie z pliku keystore.properties w katalogu głównym
+ * (storeFile, storePassword, keyAlias, keyPassword – plik jest w .gitignore). Bez klucza wersja
+ * release budowana jest bez podpisu (app-release-unsigned.apk).
+ */
+val keystoreProperties = Properties().apply {
+    rootProject.file("keystore.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+}
+
+fun signingValue(env: String, property: String): String? =
+    System.getenv(env)?.takeIf { it.isNotBlank() } ?: keystoreProperties.getProperty(property)?.takeIf { it.isNotBlank() }
+
+data class ReleaseKey(val file: String, val storePassword: String, val alias: String, val keyPassword: String)
+
+val releaseKey: ReleaseKey? = run {
+    val file = signingValue("KTOTANIEJ_KEYSTORE_FILE", "storeFile")
+    val storePassword = signingValue("KTOTANIEJ_KEYSTORE_PASSWORD", "storePassword")
+    val alias = signingValue("KTOTANIEJ_KEY_ALIAS", "keyAlias")
+    val keyPassword = signingValue("KTOTANIEJ_KEY_PASSWORD", "keyPassword")
+    if (file != null && storePassword != null && alias != null && keyPassword != null) {
+        ReleaseKey(file, storePassword, alias, keyPassword)
+    } else null
 }
 
 android {
@@ -25,12 +51,14 @@ android {
     }
 
     signingConfigs {
-        // Stały klucz w repozytorium: każda kolejna wersja zainstaluje się jako aktualizacja.
-        create("release") {
-            storeFile = file("ktotaniej.jks")
-            storePassword = "ktotaniej"
-            keyAlias = "ktotaniej"
-            keyPassword = "ktotaniej"
+        // ten sam klucz w każdej wersji z CI – kolejne wersje instalują się jako aktualizacja
+        if (releaseKey != null) {
+            create("release") {
+                storeFile = rootProject.file(releaseKey.file)
+                storePassword = releaseKey.storePassword
+                keyAlias = releaseKey.alias
+                keyPassword = releaseKey.keyPassword
+            }
         }
     }
 
@@ -39,10 +67,12 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("release")
+            signingConfig = if (releaseKey != null) signingConfigs.getByName("release") else null
         }
         debug {
-            signingConfig = signingConfigs.getByName("release")
+            // standardowy klucz debug; osobny identyfikator – instaluje się obok wersji z Releases
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
         }
     }
 
@@ -112,6 +142,18 @@ dependencies {
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
+}
+
+if (releaseKey == null) {
+    gradle.taskGraph.whenReady {
+        if (allTasks.any { it.project == project && it.name.contains("Release") }) {
+            logger.warn(
+                "KtoTaniej: brak klucza podpisu (KTOTANIEJ_KEYSTORE_FILE, KTOTANIEJ_KEYSTORE_PASSWORD, " +
+                    "KTOTANIEJ_KEY_ALIAS, KTOTANIEJ_KEY_PASSWORD albo keystore.properties) – " +
+                    "wersja release będzie NIEPODPISANA (app-release-unsigned.apk) i nie da się jej zainstalować.",
+            )
+        }
+    }
 }
 
 // Robolectric pobiera obraz Androida sam. Jeśli plik leży w .robolectric/ (np. za proxy),

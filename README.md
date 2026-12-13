@@ -59,6 +59,11 @@ Android-приложение: сканируете штрих-код или ищ
 
 Новые версии ставятся поверх старых, данные сохраняются.
 
+> **Один раз нужно переустановить (декабрь 2026).** Старый ключ подписи лежал в открытом репозитории, поэтому
+> его заменили новым. Версия с новым ключом не встанет поверх старой: удалите старое приложение KtoTaniej и
+> установите новое из Releases. Данные старой версии (корзина, ваши цены, фото) при этом удаляются.
+> Дальше обновления снова ставятся поверх.
+
 ## Возможности
 
 - **Сканер штрих-кодов** (EAN-13/EAN-8/UPC). Код можно ввести и вручную. Включается фонарик.
@@ -330,8 +335,45 @@ GAZETKI_TOKEN=… python3 tools/flyers/feed.py --out out/feed.json      # соб
 Нужен JDK 17+ и Android SDK (compileSdk 36). Скриншот-тесты (Robolectric + Roborazzi)
 сохраняют экраны в `app/build/screenshots/`.
 
-Ключ подписи `app/ktotaniej.jks` лежит в репозитории, поэтому любая сборка ставится
-как обновление предыдущей.
+Без ключа подписи `assembleRelease` собирает неподписанный `app-release-unsigned.apk` и пишет об этом
+предупреждение. Отладочная сборка (`assembleDebug`) подписывается стандартным debug-ключом и ставится
+**рядом** с релизной (`pl.ktotaniej.debug`, версия «…-debug»).
+
+### Ключ подписи
+
+Ключа в репозитории нет. CI берёт его из секретов, локально — из переменных окружения
+`KTOTANIEJ_KEYSTORE_FILE`, `KTOTANIEJ_KEYSTORE_PASSWORD`, `KTOTANIEJ_KEY_ALIAS`, `KTOTANIEJ_KEY_PASSWORD`
+или из файла `keystore.properties` в корне (`storeFile=…`, `storePassword=…`, `keyAlias=…`, `keyPassword=…`;
+файл в `.gitignore`).
+
+Владелец репозитория создаёт ключ один раз и сохраняет его в секретах GitHub (команды выполняет человек,
+пароли вводятся в терминале и нигде не записываются):
+
+```bash
+keytool -genkeypair -v -keystore ktotaniej-release.jks -alias ktotaniej \
+  -keyalg RSA -keysize 4096 -validity 10000
+```
+
+```bash
+gh secret set KTOTANIEJ_KEYSTORE_BASE64 < <(base64 -w0 ktotaniej-release.jks)
+```
+
+```bash
+gh secret set KTOTANIEJ_KEYSTORE_PASSWORD
+```
+
+```bash
+gh secret set KTOTANIEJ_KEY_ALIAS --body ktotaniej
+```
+
+```bash
+gh secret set KTOTANIEJ_KEY_PASSWORD
+```
+
+**Храните `ktotaniej-release.jks` и пароли в резервной копии вне репозитория** (менеджер паролей,
+зашифрованный диск). Без этого ключа выпустить обновление нельзя: Android примет новую версию только с той же
+подписью, и всем пользователям придётся переустанавливать приложение. Пока секретов нет, CI собирает APK без
+подписи и не публикует релиз.
 
 ## Структура
 
