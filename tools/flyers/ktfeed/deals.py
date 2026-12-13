@@ -14,6 +14,7 @@ Promocja w feed.json (stores.<sieć>.deals):
   - price: „każdy za 4,99” – ta sama cena wszystkich produktów promocji (rzadko).
 """
 import re
+import unicodedata
 
 from . import tiles as T
 from .model import HOUSEHOLD, PETS, category_for
@@ -32,7 +33,8 @@ CUT = re.compile(r"\s+(trzeci|trzecia|trzecie|drugi|druga|drugie|dotyczy|najtań
 NON_FOOD = re.compile(r"gry\b|puzzl|zabawk|klock|robot|telewiz|smartfon|telefon|laptop|odziez|ubran|buty\b|obuwi|"
                       r"pizam|skarpet|bielizn|znicz|wklad|swiec|ksiazk|zeszyt|narzedz|ogrod|rower|mebl|posciel|"
                       r"recznik(?!.*papier)|garnk|patelni|naczyni|lamp|dekorac|choink|kwiat|rosli|torb[ya]|"
-                      r"do pakowania|ozdob")
+                      r"do pakowania|ozdob|walizk|zelazk|generator|plecak|odkurzacz|czajnik|suszark|prostownic|"
+                      r"lokowk")
 ALCOHOL = re.compile(r"\b(piwo|piwa|wino|wina|wodk|whisk|likier|brandy|gin|rum|prosecco|szampan|nalewk|cydr|alkohol)")
 GRATIS = re.compile(r"^(?:kup\s*)?(\d{1,2})\s*\+\s*(\d{1,2})(?:\s*gratis)?\b")
 PERCENT = re.compile(r"^(?:-|–|az\s*|do\s*|nawet\s*|minimum\s*|min\.?\s*)?\s*(\d{1,2})\s*%")
@@ -158,7 +160,9 @@ napoje soki jogurty jogurt sery serki kawy kawa herbaty herbata slodycze czekola
 wedliny kielbasy kabanosy parowki konserwy rybne pomidory suszone przyprawy makarony makaron ryby kasze ryze
 platki musli chipsy paluszki orzeszki bakalie dzemy miody oleje sosy pierogi uszka pizze zupy dania gotowe
 polski polskie cukier maka sol mleko mleczne maslo smietany kefiry twarogi pieczywo chleby bulki natural
-naturalne energetyczne gazowane niegazowane woda wody paczkowane pakowane""".split())
+naturalne energetyczne gazowane niegazowane woda wody paczkowane pakowane kosmetyki kosmetyk platki patyczki
+plyny musy sloiczkach wieprzowe wieprzowo wolowe smoothie smoothies lososiem groszki kukurydze skyry chusteczki
+nektary oliwy smietany zmywarki owoce owocowe warzywa grzyby orzechy przekaski mieso miesa miesne rybne kabanos""".split())
 
 
 def tidy_words(name):
@@ -195,9 +199,13 @@ def unglue(name, words):
                 rest = token[len(w):]
                 if T.fold(rest).startswith("i") and T.fold(rest)[1:] in words:
                     return token[:len(w)] + " " + rest[:1] + " " + rest[1:]
-                return token[:len(w)] + " " + (split(rest) or rest)
-        if f.startswith("i") and f[1:] in words:
-            return token[:1] + " " + token[1:]
+                more = split(rest)
+                if more or T.fold(rest) in words or len(rest) >= 5:  # nie „szampon etki”
+                    return token[:len(w)] + " " + (more or rest)
+        if f[:1] in ("i", "z", "w") and (f[1:] in words or (len(f) > 8 and split(token[1:]))):
+            return token[:1] + " " + (split(token[1:]) or token[1:])  # „igroszki”, „złososiem”, „iprażynkitop”
+        if f[:2] in ("do", "na", "ze") and f[2:] in words:
+            return token[:2] + " " + token[2:]  # „dozmywarki”
         best = {0: []}
         for i in range(len(f)):
             if i not in best:
@@ -214,6 +222,9 @@ def unglue(name, words):
 
     def token(t):
         m = re.fullmatch(r"(.*?)([,.;:]*)", t)
+        if "-" in m[1]:  # „iwieprzowo-wołowe”
+            head, rest = m[1].split("-", 1)
+            return (split(head) or head) + "-" + rest + m[2]
         return (split(m[1]) or m[1]) + m[2]
 
     return " ".join(token(t) for t in name.split())
@@ -222,13 +233,24 @@ def unglue(name, words):
 SMALL = {"i", "w", "z", "ze", "do", "na", "dla", "od", "oraz", "lub", "o"}
 
 
+def _cap(word):
+    return "-".join(p[:1].upper() + p[1:] for p in word.split("-"))
+
+
 def nice(text, brands=None):
     """Nazwa promocji z wersalików → zdanie: małe litery, a marki z wielkiej – słowa ze zbioru [brands]
     (marki z nazw produktów innych sieci) i słowa po „marki/marek” („WSZYSTKIE HERBATY LIPTON” →
     „Wszystkie herbaty Lipton”). Bez zbioru marek – tidy_words (rodzaje produktów małymi, reszta wielkimi)."""
     text = re.sub(r"\s+", " ", text).strip(" ,.;:*")
     if T.upper_ratio(text) < 0.7:
-        return text
+        # w nazwie pisanej zdaniem wersaliki tylko w kawałku („WODA NAŁĘCZOWIANKA 1,5L: lekko gazowana”)
+        text = re.sub(r"\b[A-ZĄĆĘŁŃÓŚŹŻ]{2,}(?:[\s,.]+[A-ZĄĆĘŁŃÓŚŹŻ0-9]{2,})+\b",
+                      lambda m: nice(m[0], brands) if T.upper_ratio(m[0]) >= 0.7 else m[0], text)
+        if brands:  # marka z logo odczytana małymi literami („wszystkie produkty persil”)
+            head, _, rest = text.partition(" ")
+            text = head + " " + re.sub(r"[a-ząćęłńóśźż][a-ząćęłńóśźż-]+", lambda m: _cap(m[0]) if (
+                T.fold(m[0]) in brands and T.fold(m[0]) not in SMALL) else m[0], rest) if rest else head
+        return re.sub(r"(\d)\s*(G|KG|ML|L)\b", lambda m: m[1] + " " + m[2].lower(), text)
     if brands is None:
         out = tidy_words(text)
     else:
@@ -306,7 +328,7 @@ def to_deal(store_id, local_id, d, *, flyer, page_no, days, note_extra=()):
                                                                   "wybrane", "rodzaje", "artykuly")]
     if not words or ALCOHOL.search(f) or NON_FOOD.search(f):
         return None
-    if re.search(r"mniejszej|opakowanie\s*o|produkt\s*za|za\s*1\s*z", f):
+    if re.search(r"mniejszej|opakowanie\s*o|produkt\s*za|za\s*1\s*z|szukaj|standzie", f):
         return None  # „gratis: opakowanie o mniejszej wadze” – to nie nazwa promocji
     cat, _food = category_for(None, name)
     pr = dict(d["promo"])
@@ -334,13 +356,25 @@ def to_deal(store_id, local_id, d, *, flyer, page_no, days, note_extra=()):
 
 
 def dedupe(deals):
-    """Ta sama promocja z dwóch gazetek albo stron (rozkładówka) – raz."""
-    seen, out = set(), []
+    """Ta sama promocja z dwóch gazetek albo stron (rozkładówka) – raz; gdy terminy zawierają się jeden
+    w drugim („Cukier biały, 1kg” 11–13.12 i „Cukier biały, 1 kg” 10–13.12), zostaje dłuższy."""
+    def key(d):
+        p = d["promo"]
+        return (re.sub(r"[^a-z0-9]", "", T.fold(d["name"])), p.get("type"), p.get("qty"), p.get("free"),
+                p.get("percent"), d.get("secondFor"), d.get("price"))
+
+    out = []
     for d in deals:
-        key = (T.fold(d["name"]), d["promo"].get("type"), d["promo"].get("qty"), d["promo"].get("free"),
-               d["promo"].get("percent"), d.get("validFrom"), d.get("validTo"))
-        if key not in seen:
-            seen.add(key)
+        k = key(d)
+        for i, o in enumerate(out):
+            if key(o) != k:
+                continue
+            if o["validFrom"] <= d["validFrom"] and d["validTo"] <= o["validTo"]:
+                break  # mieści się w już zapisanej
+            if d["validFrom"] <= o["validFrom"] and o["validTo"] <= d["validTo"]:
+                out[i] = d
+                break
+        else:
             out.append(d)
     return out
 
@@ -379,10 +413,24 @@ def ocr_page(raw_lines, page_no, flyer, store_id, default_days):
         found = T.parse_range(d["context"], flyer["start"]) if re.search(r"\bod\b.*\bdo\b", d["context"]) else None
         days = found or T.banner_for((b["x0"] + b["x1"]) / 2, b["y0"], marks, width, shelf=3 * u,
                                      page_top=page_top) or default_days
+        d["name"] = ocr_tidy(d["name"], flyer.get("vocab"))
         deal = to_deal(store_id, f"{flyer['id']}-{page_no}-d{i}", d, flyer=flyer, page_no=page_no, days=days)
         if deal:
             out.append(deal)
     return out
+
+
+POLISH = set("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ")
+
+
+def ocr_tidy(name, vocab=None):
+    """Błędy OCR w nazwie: obce kreski („màrki” → „marki”) i sklejone słowa („dozmywarki”, „iśmietany”)."""
+    # tylko kreski, których nie ma w nazwach marek („à”, „â”); „Café”, „Müller” zostają
+    name = unicodedata.normalize("NFC", "".join(
+        ch if ord(ch) < 128 or ch in POLISH else
+        "".join(c for c in unicodedata.normalize("NFKD", ch) if c not in "\u0300\u0302") for ch in name))
+    words = {w for w in ((vocab or {}).get("folded") or {}) if len(w) >= 3}
+    return unglue(name, words)
 
 
 def split(items):

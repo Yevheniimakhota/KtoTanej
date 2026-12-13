@@ -440,12 +440,16 @@ def build_vocab(names):
     """Słownik z nazw produktów odczytanych z tekstu (Lidl, Aldi, Dino, Stokrotka): słowa i ich formy bez znaków."""
     from collections import Counter
     count = Counter({w: 1000 for w in BASE_WORDS})
-    caps, low = Counter(), Counter()
+    caps, low, first = Counter(), Counter(), Counter()
     for n in names:
         found = re.findall(r"[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]{3,}", n or "")
         for w in found:
             count[w.lower()] += 1
+        if found:
+            first[T.fold(found[0])] += 1
         mid = found[1:]
+        if mid and not any(w[:1].isupper() for w in mid):
+            continue  # nazwy pisane samymi małymi literami (Dino) nic nie mówią o markach
         # nazwy pisane zdaniem („Herbata czarna Lipton”), nie „Każde Słowo Wielką”: marka z wielkiej litery w środku
         if mid and T.upper_ratio(n or "") < 0.6 and any(w[:1].islower() for w in mid):
             for w in mid:
@@ -457,10 +461,12 @@ def build_vocab(names):
     folded = {}
     for w, k in count.most_common():
         folded.setdefault(T.fold(w), w)
-    base = {T.fold(w) for w in BASE_WORDS}
+    # rodzaje produktów to nie marki; reguły kategorii mają i rodzaje („babka”, „schab”), i marki („persil”,
+    # „kinder”) – rodzaj zwykle zaczyna nazwę, marka stoi w środku
     from .model import _NAME_RULES
-    brands = {w for w, k in caps.items() if k >= 1 and not low[w] and w not in base
-              and not any(rx.search(w) for _cat, rx in _NAME_RULES)}
+    base = {T.fold(w) for w in BASE_WORDS} | D.WORDS | D.GENERIC
+    brands = {w for w, k in caps.items() if k > low[w] and w not in base
+              and (k >= 2 * first[w] + 2 or not any(rx.search(w) for _cat, rx in _NAME_RULES))}
     return {"words": set(count), "folded": folded, "brands": brands}
 
 
@@ -569,14 +575,75 @@ def _deal_words(vocab):
     return {w for w in words if len(w) >= 3}
 
 
+def _known_words(vocab):
+    return _deal_words(vocab) | set(D.WORDS) | set((vocab or {}).get("brands") or ())
+
+
+def _words(text):
+    return [w for w in (T.fold(x) for x in re.findall(r"[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]{3,}", text)) if w not in D.SMALL]
+
+
+def _readable(name, known):
+    """Czy OCR dobrze odczytał nazwę promocji: ponad połowa słów znana (z nazw produktów wszystkich sieci,
+    marek i rodzajów produktów), najwyżej dwa nieznane, a nazwa bez „Wszystkie …” ma co najmniej dwa słowa."""
+    words = _words(name)
+    if not words or (not D.START.match(T.fold(name)) and len(words) < 2):
+        return False
+    good = sum(w in known for w in words)
+    return good * 2 > len(words) and len(words) - good <= 2
+
+
+def _trim_tail(name, known):
+    """Dopiski po przecinku, których OCR nie odczytał („…, 48 g różne rodzaje megngrzeski megagrzeski”), odpadają."""
+    parts = re.split(r"(?<=[,:])\s+", name)
+    out = [parts[0]]
+    for part in parts[1:]:
+        words = _words(part)
+        bad = sum(w not in known for w in words)
+        if bad >= 2 and bad * 2 >= len(words):  # sama nieznana marka („Bonitki”) zostaje
+            break
+        out.append(part)
+    return " ".join(out).strip(" ,:;")
+
+
+def _fix_brands(name, vocab):
+    """Marka z jedną literą odczytaną źle („tarczyuski” → „Tarczyński”), gdy słowa nie ma w słowniku."""
+    brands = (vocab or {}).get("brands") or set()
+    known = _deal_words(vocab) | set(D.WORDS)
+    folded = (vocab or {}).get("folded") or {}
+
+    def fix(m):
+        w = m[0]
+        f = T.fold(w)
+        if len(f) < 7 or f in known or f in brands:
+            return w
+        near = {b for b in brands if abs(len(b) - len(f)) <= 1 and T.lev(b, f) == 1}
+        if len(near) != 1:
+            return w
+        good = folded.get(next(iter(near)), next(iter(near)))
+        return good[:1].upper() + good[1:]
+
+    return re.sub(r"[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]{7,}", fix, name)
+
+
 def to_deal(r, flyer, local_id, default_days):
     """Promocja bez ceny jednego produktu: „5+5 GRATIS” na wszystkie produkty marki, „DRUGI ZA 1 zł” bez ceny
     regularnej, „MINIMUM 40% TANIEJ”, „WSZYSTKIE …” z jedną ceną. None, gdy to zwykła oferta z ceną."""
     c = r["conds"]
     raw = D.unglue(re.sub(r"\s+", " ", r["name"]).strip(" ,.*\"'"), _deal_words(flyer.get("vocab")))
-    raw = re.sub(r",(?=\S)", ", ", _plain(raw)).strip(" ,.;:*\"'”“")
+    raw = re.sub(r"[^\x20-\x7EĄĆĘŁŃÓŚŹŻąćęłńóśźż]+|[*\"]+", " ", _plain(raw))  # serce „♥” czytane jako „大”
+    raw = re.sub(r"(?i)(\w)e\.\s*wedel", r"\1 E. Wedel", raw)
+    raw = re.sub(r"\s*(->|>)?\s*\bmiesza[a-z]*\b.*$", "", raw, flags=re.I)  # „→ mieszaj smaki”
+    raw = re.sub(r",(?=\S)", ", ", raw)
+    raw = re.sub(r"(\d), (\d+)(?=\s*(l|kg|g|ml)\b)", r"\1,\2", raw, flags=re.I)
+    raw = re.sub(r"\s+([,:;])", r"\1", re.sub(r"\s+", " ", raw)).strip(" ,.;:\"'”“")
     name = D.nice(raw, (flyer.get("vocab") or {}).get("brands"))
-    name = fix_words(name, flyer.get("vocab"))
+    name = _fix_brands(fix_words(name, flyer.get("vocab")), flyer.get("vocab"))
+    name = re.sub(r"(?i)\be\.\s*wedel\b", "E. Wedel", name)
+    known = _known_words(flyer.get("vocab"))
+    name = _trim_tail(name, known)
+    if not _readable(name, known):
+        return None  # nazwa źle odczytana („Emiua tchup lassic”) albo samo „Sok”
     f = T.fold(name)
     loyalty = c.get("loyalty", False)
     d = dict(name=name, loyalty=loyalty)

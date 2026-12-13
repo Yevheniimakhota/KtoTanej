@@ -147,6 +147,40 @@ class NamesTest(unittest.TestCase):
         self.assertNotIn("owoce", v["brands"])
         self.assertNotIn("plastry", v["brands"])
 
+    def test_vocab_brands_by_majority_not_category_rules(self):
+        names = ["Kapsułki do prania kolorów Persil", "Żel lub proszek do prania, XL Persil",
+                 "proszek do prania persil",  # Dino: same małe litery – nic nie mówią o markach
+                 "Babka cytrynowa", "Babka piaskowa", "Ciasto drożdżowe Babka"]
+        v = B.build_vocab(names)
+        self.assertIn("persil", v["brands"])  # reguła kategorii „chemia” zna „persil”, ale to marka
+        self.assertNotIn("babka", v["brands"])  # rodzaj ciasta zwykle zaczyna nazwę
+
+    def test_ocr_tidy(self):
+        vocab = {"folded": {"nivea": "nivea", "top": "top"}}
+        self.assertEqual(D.ocr_tidy("Wszystkie przekąski dla kota màrki Vitakraft"),
+                         "Wszystkie przekąski dla kota marki Vitakraft")
+        self.assertEqual(D.ocr_tidy("Wszystkie kawy marki MK Café"), "Wszystkie kawy marki MK Café")
+        self.assertEqual(D.ocr_tidy("Wszystkie produkty dozmywarki"), "Wszystkie produkty do zmywarki")
+        self.assertEqual(D.ocr_tidy("Wszystkie jogurty naturalne iśmietany"), "Wszystkie jogurty naturalne i śmietany")
+        self.assertEqual(D.ocr_tidy("Wszystkie kosmetykinivea", vocab), "Wszystkie kosmetyki nivea")
+        self.assertEqual(D.ocr_tidy("Wszystkie chipsy, chrupki iprażynkitop", vocab),
+                         "Wszystkie chipsy, chrupki i prażynki top")
+        self.assertEqual(D.ocr_tidy("Wszystkie szamponetki, tonery"), "Wszystkie szamponetki, tonery")
+        self.assertEqual(D.unglue("Wszystkie mięsa mielone wieprzowe iwieprzowo-wołowe", set()),
+                         "Wszystkie mięsa mielone wieprzowe i wieprzowo-wołowe")
+
+    def test_unreadable_names_are_dropped(self):
+        known = B._known_words(B.build_vocab(["Barszcz czerwony Krakus", "Passata pomidorowa Mutti"]))
+        self.assertTrue(B._readable("Krakus barszcz czerwony familijny", known))
+        self.assertTrue(B._readable("Wszystkie oliwy", known))
+        self.assertFalse(B._readable("Emiua tchup lassic", known))
+        self.assertFalse(B._readable("Sok", known))  # jedno słowo bez „Wszystkie” – nie wiadomo co
+        self.assertFalse(B._readable("Kitty bogata Kitty kurczak i cielęcina com figado de aves", known))
+        self.assertEqual(B._trim_tail("Wszystkie wafle grześki, 48 g różne rodzaje megngrzeski megagrzeski", known),
+                         "Wszystkie wafle grześki")
+        self.assertEqual(B._trim_tail("Ciastka i wafle paczkowane, Bonitki", known),
+                         "Ciastka i wafle paczkowane, Bonitki")
+
 
 class FeedSplitTest(unittest.TestCase):
     def test_split_and_dedupe(self):
@@ -156,6 +190,20 @@ class FeedSplitTest(unittest.TestCase):
         offers, deals = D.split([offer, deal, dict(deal, id="deal:x:2")])
         self.assertEqual(offers, [offer])
         self.assertEqual(len(D.dedupe(deals)), 1)
+
+    def test_dedupe_keeps_the_longer_period(self):
+        a = {"id": "deal:b:1", "name": "Cukier biały, 1kg", "promo": {"type": "BUY_GET", "qty": 6, "free": 4},
+             "validFrom": "2026-12-11", "validTo": "2026-12-13"}
+        b = dict(a, id="deal:b:2", name="Cukier biały, 1 kg", validFrom="2026-12-10")
+        c = dict(a, id="deal:b:3", validFrom="2026-12-15", validTo="2026-12-20")  # inny termin – osobno
+        self.assertEqual([d["id"] for d in D.dedupe([a, b, c])], ["deal:b:2", "deal:b:3"])
+
+    def test_non_food_deals_are_skipped(self):
+        d = {"name": "Wszystkie walizki", "promo": {"type": "DISCOUNT", "percent": 40}}
+        days = (date(2026, 12, 10), date(2026, 12, 13))
+        self.assertIsNone(D.to_deal("carrefour", "1", d, flyer=FLYER, page_no=1, days=days))
+        self.assertIsNone(D.to_deal("auchan", "1", dict(d, name="Wszystkie żelazka i generatory"),
+                                    flyer=FLYER, page_no=1, days=days))
 
 
 if __name__ == "__main__":
