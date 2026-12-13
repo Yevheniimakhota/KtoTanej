@@ -10,12 +10,13 @@ uzupełniają te ze strony aldi.pl (aldi.py). Cenówka Aldi:
 """
 import re
 
+from . import deals as D
 from . import kaufland as K
 from . import textflyer as X
 from .model import promo
 
 STORE_ID = "aldi"
-PARSER_VERSION = 1
+PARSER_VERSION = 2  # 2: promocje bez ceny
 TEXT = True
 SKIP_FLYER = re.compile(r"alkohol|\bwin[oa]?\b|katalog|non.?food|przemys|ogr[oó]d|odzie|elektro|zabawk", re.I)
 TAG_MIN = 24.0
@@ -136,12 +137,16 @@ flyer_dates = X.flyer_dates
 
 def flyer_offers_text(pages, flyer):
     out = []
+    deals = []
     for no, page in enumerate(pages, 1):
         for r in parse_page(page, no, flyer):
             o = to_offer(r, flyer, f"{flyer['id']}-{no}-{r['idx']}")
             if o:
                 out.append(o)
-    return X.dedupe(out)
+        marks = X.banners(X.page_segs(page), flyer["start"], flyer["end"])
+        deals += D.text_page(page, no, flyer, STORE_ID,
+                             lambda box, marks=marks: X.days_for(box, marks, (flyer["start"], flyer["end"])))
+    return X.dedupe(out) + D.dedupe(deals)
 
 
 def flyer_offers_pdf(pdf, flyer):

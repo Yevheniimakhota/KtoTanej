@@ -10,6 +10,9 @@ Android-приложение: сканируете штрих-код или ищ
 из общих баз не используются.
 Цены Biedronki читаются программой из PDF-газеток (распознавание текста на сервере сборки), а сами
 газетки появляются в приложении: их можно листать и «считывать» цены с экрана.
+Акции **без цены** («Wszystkie jogurty Danone 3+3», «drugi za 1 zł», «−40% na wszystkie herbaty Lipton»)
+тоже собираются из газеток всех сетей: в сравнении цен они не участвуют (у каждого товара своя цена),
+но показываются в поиске, в карточке товара и во вкладке «Gazetki».
 
 | Поиск | Товар | Корзина | Акции сегодня |
 |---|---|---|---|
@@ -35,7 +38,13 @@ Android-приложение: сканируете штрих-код или ищ
 |---|---|---|---|
 | ![](docs/screenshots/19_flyers_list_pl.png) | ![](docs/screenshots/08_photo_dialog_pl.png) | ![](docs/screenshots/15_crop_pl.png) | ![](docs/screenshots/14_addprice_ru.png) |
 
-Интерфейс на польском и русском: язык выбирается по языку телефона.
+| Цен нет, но есть акции (PL) | Вкладка «Gazetki» → «Bez ceny» | То же по-русски | Язык и «Как это работает» |
+|---|---|---|---|
+| ![](docs/screenshots/31_deals_search_pl.png) | ![](docs/screenshots/32_deals_flyers_pl.png) | ![](docs/screenshots/33_deals_search_ru.png) | ![](docs/screenshots/34_language_about_pl.png) |
+
+Интерфейс на польском и русском. По умолчанию — как язык телефона (польский для всех языков, кроме русского);
+переключить можно во вкладке «Sklepy / Магазины» → «Język aplikacji» (Jak w telefonie / Polski / Русский).
+На Android 13+ тот же выбор есть в настройках системы: Приложения → KtoTaniej → Язык.
 
 ## Установка
 
@@ -206,10 +215,47 @@ Android-приложение: сканируете штрих-код или ищ
   (провести пальцем вокруг товара). Нажмите на картинку в карточке товара, чтобы открыть её
   крупно, заменить или удалить. Своё фото показывается вместо фото из базы: в поиске,
   корзине и списке цен. У овощей и фруктов без фото — значок 🍌🍎🥔.
+- **Акции без цены**: «3+3 gratis на все йогурты Danone», «drugi za 1 zł», «−50% на второй»,
+  «до −40% на все чаи». У таких акций нет одной цены, поэтому в сравнение они не попадают, но:
+  в поиске «jogurt» / «йогурт» появляется блок «Cen nie znaleźliśmy, ale są promocje» (если цены есть —
+  «Promocje na całe grupy produktów» над результатами) с магазином, условием и сроком; в карточке товара — акции, которые к нему подходят
+  (по марке и виду товара); во вкладке «Gazetki» — переключатель «Bez ceny (N)» и раздел по категориям.
+  Нажатие открывает газетку на нужной странице. Собираются для всех сетей с газетками: Biedronka, Kaufland,
+  Lidl, Aldi, Auchan, Carrefour, Stokrotka (`tools/flyers/ktfeed/deals.py`); алкоголь и непродовольственные
+  товары пропускаются.
+- **Язык интерфейса**: польский или русский, выбирается в «Магазинах».
 - **Магазины**: выбор сетей и порядок колонок (Biedronka, Lidl, Kaufland, Auchan,
   Carrefour, Dino, Netto, Aldi, Stokrotka, Lewiatan, Intermarché, POLOmarket,
   E.Leclerc, Spar, Delikatesy Centrum, Topaz, Selgros, Makro, Rossmann, Hebe, Frisco).
   Здесь же задаётся, насколько старые цены учитывать.
+
+## Как это работает
+
+```
+Ваш сборщик Gazetki          GitHub Actions «Oferty z gazetek»            Телефон
+(отдельный код, закрытый  →  2 раза в день: 4:41 и 15:41 (зимой)      →   KtoTaniej
+ репозиторий Gazetki):        1. скачивает новые PDF из Releases Gazetki    скачивает feed.json
+ PDF газеток в Releases       2. читает их: текст PDF (Kaufland, Lidl,      при запуске, при
+                                 Aldi) или распознавание (Biedronka,         возврате в приложение
+                                 Auchan, Carrefour)                          и не чаще раза в час;
+                              3. + Dino, Aldi, Stokrotka с их сайтов         Lidl ещё и с lidl.pl
+                              4. публикует feed.json в ветку `data`
+```
+
+1. **Газетки скачивает ваш сборщик** (репозиторий Gazetki): кладёт PDF каждой сети в выпуск (Release).
+   KtoTaniej этот код не запускает и сам с сайтов Biedronki, Kauflandu и т. п. PDF не скачивает.
+2. **GitHub сам** запускает задание «Oferty z gazetek» два раза в день (и по кнопке Run workflow).
+   Задание берёт PDF из Gazetki по секрету `GAZETKI_TOKEN`, находит в них цены, условия, сроки и акции
+   без цены и записывает один файл `feed.json` в ветку `data` этого репозитория. Уже прочитанные газетки
+   запоминаются (`cache.json`), поэтому каждая новая газетка читается один раз; если газетка не успела
+   прочитаться за отведённое время, остаются её прошлые цены.
+3. **Приложение** скачивает только `feed.json` (около 60 КБ в сжатом виде) — при запуске и при возврате
+   в приложение, но не чаще раза в час — и хранит его на телефоне, поэтому работает и без интернета.
+   Акции Lidl телефон дополнительно берёт с lidl.pl.
+
+Новая газетка появляется в приложении при первом запуске задания после того, как сборщик выложил PDF
+(не позже чем через ~12 часов). Если нужно быстрее — запустите задание вручную: Actions → Oferty z gazetek →
+Run workflow.
 
 ## Откуда цены
 
@@ -281,11 +327,13 @@ GAZETKI_TOKEN=… python3 tools/flyers/feed.py --out out/feed.json      # соб
 app/src/main/java/pl/ktotaniej/
   data/      модели, магазины, база товаров Open Food Facts, акции Lidl (LidlParser, WebOffersStore),
              файл акций Dino, Aldi, Stokrotki и Biedronki (OfferFeed), список газеток Biedronki и ссылки на газетки сетей (StoreFlyers),
+             акции без цены (Deals: поиск по основе слова, подбор к товару по марке и виду),
              логика акций и корзины, локальное хранилище
+  util/      форматирование цен и дат, язык приложения (AppLanguage)
   ocr/       FlyerParser (разбор текста газеток) и распознавание текста ML Kit
   ui/        Compose: поиск, сканер, товар, корзина, газетки, добавление цены, магазины
-tools/flyers/  сборщик акций Dino, Aldi, Stokrotki и Biedronki для файла feed.json (Python; для PDF —
-               pdftotext и pdftoppm, для газеток-картинок — rapidocr и onnxruntime)
+tools/flyers/  сборщик акций всех сетей для файла feed.json (Python; для PDF — pdftotext и pdftoppm,
+               для газеток-картинок — rapidocr и onnxruntime); акции без цены — ktfeed/deals.py
 ```
 
 Стек: Kotlin, Jetpack Compose (Material 3), CameraX, ML Kit (barcode + text recognition),

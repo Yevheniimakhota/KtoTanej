@@ -22,13 +22,14 @@ Kafelki bez ceny („2+1 ZA 1 GR”, „60% DRUGI TANIEJ” na całą markę) po
 import re
 from datetime import date, timedelta
 
+from . import deals as D
 from . import tiles as T
 from .biedronka import ALCOHOL, _clean_name
 from .model import category_for, offer, promo
 from .textflyer import nice_brand_name
 
 STORE_ID = "carrefour"
-PARSER_VERSION = 3
+PARSER_VERSION = 4  # 4: promocje bez ceny
 SKIP_FLYER = re.compile(r"katalog|zabawk|alkohol|\bwin[oa]?\b|piwn|przemys|non.?food|ogr[oó]d|elektro", re.I)
 
 MIN_NAME_SCORE = 0.9    # pewność OCR każdego wiersza nazwy
@@ -716,12 +717,14 @@ def flyer_offers(pages, flyer):
     flyer = dict(flyer, title=nice_title(flyer["title"]))
     default_days = (flyer["start"], flyer["end"])
     found = {}
+    deals = []
     for pg in pages:
         no = pg["page"]
         if no == 1:
             hd = header_days(pg["lines"], flyer["start"])
             if hd:
                 default_days = hd
+        deals += D.ocr_page(pg["lines"], no, flyer, STORE_ID, default_days)
         extras = pg.get("extras")
         if extras is None and pg.get("image") is not None:
             extras = page_extras(pg["image"], pg["ocr"])
@@ -732,4 +735,4 @@ def flyer_offers(pages, flyer):
             key = (T.fold(o["name"]), o["price"])
             if key not in found or (r["status"] == "ok" and found[key][0] != "ok"):
                 found[key] = (r["status"], o)
-    return [o for _s, o in found.values()]
+    return [o for _s, o in found.values()] + D.dedupe(deals)

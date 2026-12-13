@@ -19,12 +19,13 @@ import re
 import unicodedata
 from datetime import timedelta
 
+from . import deals as D
 from . import tiles as T
 from .model import category_for, offer, packaging_from_name, promo
 from .stokrotka import nice_name
 
 STORE_ID = "biedronka"
-PARSER_VERSION = 2
+PARSER_VERSION = 3  # 3: promocje bez ceny (deals)
 SKIP_FLYER = re.compile(r"alkohol|toast|piwn|winn|barek|home|biek|przemys", re.I)
 ALCOHOL = re.compile(r"\b(piwo|piwa|wino|wina|wodka|whisky|likier|brandy|gin|rum|prosecco|szampan|nalewka|cydr|"
                      r"radler|lager|koniak|cognac|tequila|aperitif|vermouth|wermut)\b")
@@ -439,13 +440,28 @@ def build_vocab(names):
     """Słownik z nazw produktów odczytanych z tekstu (Lidl, Aldi, Dino, Stokrotka): słowa i ich formy bez znaków."""
     from collections import Counter
     count = Counter({w: 1000 for w in BASE_WORDS})
+    caps, low = Counter(), Counter()
     for n in names:
-        for w in re.findall(r"[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]{3,}", n or ""):
+        found = re.findall(r"[A-Za-zĄĆĘŁŃÓŚŹŻąćęłńóśźż]{3,}", n or "")
+        for w in found:
             count[w.lower()] += 1
+        mid = found[1:]
+        # nazwy pisane zdaniem („Herbata czarna Lipton”), nie „Każde Słowo Wielką”: marka z wielkiej litery w środku
+        if mid and T.upper_ratio(n or "") < 0.6 and any(w[:1].islower() for w in mid):
+            for w in mid:
+                (caps if w[:1].isupper() else low)[T.fold(w)] += 1
+        else:
+            for w in mid:
+                if w[:1].islower():
+                    low[T.fold(w)] += 1
     folded = {}
     for w, k in count.most_common():
         folded.setdefault(T.fold(w), w)
-    return {"words": set(count), "folded": folded}
+    base = {T.fold(w) for w in BASE_WORDS}
+    from .model import _NAME_RULES
+    brands = {w for w, k in caps.items() if k >= 1 and not low[w] and w not in base
+              and not any(rx.search(w) for _cat, rx in _NAME_RULES)}
+    return {"words": set(count), "folded": folded, "brands": brands}
 
 
 def _clean_name(raw, vocab=None):
@@ -543,6 +559,64 @@ def to_offer(r, flyer, local_id, default_days):
     )
 
 
+RANGE = re.compile(r"^(wszystki|caly asortyment|cala oferta|wybrane)")
+
+
+def _deal_words(vocab):
+    words = set(D.GENERIC) | {T.fold(w) for w in BASE_WORDS}
+    if vocab:
+        words |= set(vocab.get("folded", {}))
+    return {w for w in words if len(w) >= 3}
+
+
+def to_deal(r, flyer, local_id, default_days):
+    """Promocja bez ceny jednego produktu: „5+5 GRATIS” na wszystkie produkty marki, „DRUGI ZA 1 zł” bez ceny
+    regularnej, „MINIMUM 40% TANIEJ”, „WSZYSTKIE …” z jedną ceną. None, gdy to zwykła oferta z ceną."""
+    c = r["conds"]
+    raw = D.unglue(re.sub(r"\s+", " ", r["name"]).strip(" ,.*\"'"), _deal_words(flyer.get("vocab")))
+    raw = re.sub(r",(?=\S)", ", ", _plain(raw)).strip(" ,.;:*\"'”“")
+    name = D.nice(raw, (flyer.get("vocab") or {}).get("brands"))
+    name = fix_words(name, flyer.get("vocab"))
+    f = T.fold(name)
+    loyalty = c.get("loyalty", False)
+    d = dict(name=name, loyalty=loyalty)
+    if r["kind"] == "gratis":
+        if r["old"] and not re.search(r"mniejsz", T.fold(r["detail"] + " " + r["name"])):
+            return None  # z ceną regularną – zwykła oferta
+        qty = r.get("qty") or c.get("gratis", (0, 0))[0]
+        free = r.get("free") or c.get("gratis", (0, 1))[1]
+        if not qty:
+            return None
+        d["promo"] = dict(type="BUY_GET", qty=qty, free=free)
+    elif r["kind"] == "second":
+        n = r.get("second") or 1
+        if r["old"] and r["old"] > n:
+            return None
+        d["promo"] = dict(type="MULTI_BUY", qty=2)
+        d["secondFor"] = float(n)
+    elif r["kind"] == "price" and c.get("vague") and c.get("pct"):
+        d["promo"] = dict(type="DISCOUNT", percent=c["pct"])
+        d["atLeast" if re.search(r"minimum", " ".join(ln for ln in [r.get("detail", "")])) else "upTo"] = True
+    elif r["kind"] == "price" and RANGE.match(f) and r["status"] in ("ok", "checked", "repaired") and r["price"]:
+        d["price"] = r["price"]
+        if c.get("multi"):
+            d["promo"] = dict(type="MULTI_BUY", qty=c["multi"])
+        elif c.get("pct"):
+            d["promo"] = dict(type="DISCOUNT", percent=c["pct"])
+        else:
+            d["promo"] = dict(type="DISCOUNT")
+    else:
+        return None
+    notes = []
+    if loyalty:
+        notes.append("z kartą lub aplikacją Moja Biedronka")
+    lim = re.search(r"limit\D{0,40}?(\d+)\s*(szt|opak|kg|op)", T.fold(r["detail"]))
+    if lim:
+        notes.append(f"limit {lim[1]} {lim[2]}." + (" dziennie" if "dzien" in lim[0] else ""))
+    return D.to_deal(STORE_ID, local_id, d, flyer=flyer, page_no=r["page"], days=r["days"] or default_days,
+                     note_extra=notes)
+
+
 def _regular_fits(price, regular, c, pr):
     """Czy cena regularna pasuje do ceny promocyjnej i warunku (procent, „drugi X% taniej”, „1+1”)."""
     if regular <= price:
@@ -575,14 +649,18 @@ def flyer_offers(pages, flyer):
     cenówki z obrazka strony, patrz ocr.Ocr.tag_reads), flyer = {id, title, url, start, end, vocab}."""
     default_days = (flyer["start"], flyer["end"])
     found = {}
+    deals = []
     for pg in pages:
         page_no = pg["page"]
         for r in parse_page(pg["lines"], page_no, flyer, flyer["start"], pg.get("reread")):
             o = to_offer(r, flyer, f"{flyer['id']}-{page_no}-{r['idx']}", default_days)
             if not o:
+                dl = to_deal(r, flyer, f"{flyer['id']}-{page_no}-{r['idx']}", default_days)
+                if dl:
+                    deals.append(dl)
                 continue
             # ten sam produkt na dwóch stronach (rozkładówka) – zostaje odczyt z datami z gazetki
             key = (T.fold(o["name"]), o["price"])
             if key not in found or (r["days"] and not found[key][0]):
                 found[key] = (bool(r["days"]), o)
-    return [o for _d, o in found.values()]
+    return [o for _d, o in found.values()] + D.dedupe(deals)

@@ -452,6 +452,12 @@ class ScreenshotTest {
         compose.onNodeWithText("Sklepy").performClick()
         waitText("Porównywane sklepy (kolejność kolumn)")
         shot("06_stores_pl")
+        compose.onNode(hasScrollToNodeAction()).performScrollToNode(hasText("Jak to działa", substring = true))
+        compose.waitForIdle()
+        compose.onNodeWithText("Język aplikacji").assertExists()
+        compose.onNodeWithText("Русский").assertExists()
+        shot("34_language_about_pl")
+        compose.onNode(hasScrollToNodeAction()).performScrollToIndex(0)
 
         // promocja na buraki była do środy – dziś (piątek) liczy się cena regularna
         compose.onNodeWithText("Szukaj").performClick()
@@ -505,5 +511,35 @@ class ScreenshotTest {
         compose.onNodeWithText("Добавить цену", useUnmergedTree = true).performClick()
         waitText("Распознать из газетки")
         shot("14_addprice_ru")
+    }
+
+    /** Promocje bez ceny („3+3 na wszystkie jogurty”): w wyszukiwarce, gdy cen nie ma, i na liście promocji. */
+    @Test
+    fun dealsWithoutPrices() {
+        start()
+        compose.onNodeWithText("Szukaj").performClick()
+        compose.onNode(hasSetTextAction()).performTextInput("jogurt")
+        waitText("Wszystkie jogurty pitne marki Zott")
+        waitText("Cen nie znaleźliśmy, ale są promocje")
+        waitText("3+3 gratis", substring = true)
+        shot("31_deals_search_pl")
+
+        compose.onNodeWithText("Gazetki").performClick()
+        waitText("Bez ceny", substring = true)
+        compose.onNodeWithText("Bez ceny", substring = true).performClick()
+        waitText("Wszystkie herbaty Lipton")
+        waitText("2. szt. −60%", substring = true)
+        shot("32_deals_flyers_pl")
+    }
+
+    @Test
+    @Config(qualifiers = "ru-w400dp-h860dp-xxhdpi")
+    fun dealsWithoutPricesRussian() {
+        start()
+        compose.onNode(hasSetTextAction()).performTextInput("йогурт")
+        waitText("Wszystkie jogurty pitne marki Zott")
+        waitText("Цен не нашли, но есть акции")
+        waitText("3+3 бесплатно", substring = true)
+        shot("33_deals_search_ru")
     }
 }

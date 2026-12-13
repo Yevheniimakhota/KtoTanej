@@ -1,426 +1,521 @@
 {
- "version": 1,
- "generatedAt": 1796999378091,
- "stores": {
-  "dino": {
-   "fetchedAt": 1796999375968,
-   "offers": [
-    {
-     "id": "web:dino:380-1630854",
-     "storeId": "dino",
-     "name": "Woda niegaz. witamin wit+min 20% soku Oshee 0,555l",
-     "price": 2.89,
-     "packaging": "0,555 l",
-     "imageUrl": "https://api.marketdino.pl/media/filer_public/3b/4a/3b4a433e-5f87-477c-b28f-5f04468719c7/5901783950320.png",
-     "url": "https://marketdino.pl/produkt/woda-niegaz-witamin-witmin-20-soku-oshee-0555l",
-     "category": "napoje",
-     "regularPrice": 3.79,
-     "promo": {
-      "type": "MULTI_BUY",
-      "qty": 3
-     },
-     "validFrom": "2026-12-09",
-     "validTo": "2026-12-15",
-     "note": "Gazetka: Gazetka 50 / 2026, str. 4",
-     "ean": "5901783950320"
+  "version": 1,
+  "generatedAt": 1796999378091,
+  "stores": {
+    "dino": {
+      "fetchedAt": 1796999375968,
+      "offers": [
+        {
+          "id": "web:dino:380-1630854",
+          "storeId": "dino",
+          "name": "Woda niegaz. witamin wit+min 20% soku Oshee 0,555l",
+          "price": 2.89,
+          "packaging": "0,555 l",
+          "imageUrl": "https://api.marketdino.pl/media/filer_public/3b/4a/3b4a433e-5f87-477c-b28f-5f04468719c7/5901783950320.png",
+          "url": "https://marketdino.pl/produkt/woda-niegaz-witamin-witmin-20-soku-oshee-0555l",
+          "category": "napoje",
+          "regularPrice": 3.79,
+          "promo": {
+            "type": "MULTI_BUY",
+            "qty": 3
+          },
+          "validFrom": "2026-12-09",
+          "validTo": "2026-12-15",
+          "note": "Gazetka: Gazetka 50 / 2026, str. 4",
+          "ean": "5901783950320"
+        },
+        {
+          "id": "web:dino:380-912539",
+          "storeId": "dino",
+          "name": "Ser mascarpone Mlekoma 250g",
+          "price": 6.99,
+          "packaging": "250 g",
+          "imageUrl": "https://api.marketdino.pl/media/filer_public/82/37/8237d913-6852-4dfa-81b7-86c6db0363f3/5903240806607.png",
+          "url": "https://marketdino.pl/produkt/ser-mascarpone-250g",
+          "category": "sery-nabial-i-jaja",
+          "regularPrice": 6.99,
+          "promo": {
+            "type": "BUY_GET",
+            "qty": 2,
+            "free": 1
+          },
+          "validFrom": "2026-12-09",
+          "validTo": "2026-12-15",
+          "note": "Gazetka: Gazetka 50 / 2026, str. 62",
+          "ean": "5903240806607"
+        },
+        {
+          "id": "web:dino:382-319456",
+          "storeId": "dino",
+          "name": "Masło ekstra 82% Polskie 200g",
+          "price": 4.49,
+          "packaging": "200 g",
+          "imageUrl": "https://api.marketdino.pl/media/filer_public/cf/6e/cf6e7a29-17a5-4913-b5b3-d9781b5780af/5900512300108.png",
+          "url": "https://marketdino.pl/produkt/maslo-ekstra-polskie-200g",
+          "category": "sery-nabial-i-jaja",
+          "regularPrice": 5.99,
+          "promo": {
+            "type": "MULTI_BUY",
+            "qty": 2
+          },
+          "validFrom": "2026-12-11",
+          "validTo": "2026-12-13",
+          "note": "Gazetka: Weekendowe okazje, str. 1",
+          "ean": "5900512300108"
+        }
+      ],
+      "flyers": [
+        {
+          "id": "dino:382",
+          "storeId": "dino",
+          "title": "Weekendowe okazje",
+          "url": "https://marketdino.pl/gazetki/lista/standard",
+          "coverUrl": "https://api.marketdino.pl/media/pdf/promo_news_pages/dino_week_v6piatek_page_1_SeTWFw3.webp",
+          "validFrom": "2026-12-11",
+          "validTo": "2026-12-13"
+        },
+        {
+          "id": "dino:380",
+          "storeId": "dino",
+          "title": "Gazetka 50 / 2026",
+          "url": "https://marketdino.pl/gazetki/lista/standard",
+          "coverUrl": "https://api.marketdino.pl/media/pdf/promo_news_pages/page_380_1_38b56c84_FI98hU4.webp",
+          "validFrom": "2026-12-09",
+          "validTo": "2026-12-15"
+        }
+      ]
     },
-    {
-     "id": "web:dino:380-912539",
-     "storeId": "dino",
-     "name": "Ser mascarpone Mlekoma 250g",
-     "price": 6.99,
-     "packaging": "250 g",
-     "imageUrl": "https://api.marketdino.pl/media/filer_public/82/37/8237d913-6852-4dfa-81b7-86c6db0363f3/5903240806607.png",
-     "url": "https://marketdino.pl/produkt/ser-mascarpone-250g",
-     "category": "sery-nabial-i-jaja",
-     "regularPrice": 6.99,
-     "promo": {
-      "type": "BUY_GET",
-      "qty": 2,
-      "free": 1
-     },
-     "validFrom": "2026-12-09",
-     "validTo": "2026-12-15",
-     "note": "Gazetka: Gazetka 50 / 2026, str. 62",
-     "ean": "5903240806607"
+    "aldi": {
+      "fetchedAt": 1796999378091,
+      "offers": [
+        {
+          "id": "web:aldi:62060000-2026-12-07",
+          "storeId": "aldi",
+          "name": "Kaki",
+          "price": 1.99,
+          "imageUrl": "https://prd.an-pcm.com/dam/products/08_fruits-vegetables/08-58_fruits/08-58-07_exotic-fruits/pl/62060000/0/62060000-0-1-KAKI_SZT.png",
+          "url": "https://www.aldi.pl/produkt-szczegoly/kaki-62060000.html",
+          "category": "owoce-i-warzywa",
+          "regularPrice": 4.99,
+          "promo": {
+            "type": "MULTI_BUY",
+            "qty": 2
+          },
+          "validFrom": "2026-12-07",
+          "validTo": "2026-12-13"
+        },
+        {
+          "id": "web:aldi:41980001-2026-12-07",
+          "storeId": "aldi",
+          "name": "WESOŁY KURNIK Jaja ściółkowe L",
+          "price": 11.49,
+          "packaging": "10 szt.",
+          "imageUrl": "https://prd.an-pcm.com/dam/products/04_dairy/04-55_eggs/04-55-01_fresh-eggs/pl/41980001/0/41980001-0-1-JAJA_%C5%9ACI%C3%93%C5%81KOWE_10L_WESO%C5%81Y_KURNIK.png",
+          "url": "https://www.aldi.pl/produkt-szczegoly/jaja-sciolkowe-l-41980001.html",
+          "category": "sery-nabial-i-jaja",
+          "regularPrice": 11.49,
+          "promo": {
+            "type": "NTH_DISCOUNT",
+            "qty": 2,
+            "percent": 50
+          },
+          "validFrom": "2026-12-07",
+          "validTo": "2026-12-13"
+        },
+        {
+          "id": "web:aldi:61690000-2026-12-07",
+          "storeId": "aldi",
+          "name": "Pomidory mięsiste",
+          "price": 9.99,
+          "imageUrl": "https://prd.an-pcm.com/dam/products/08_fruits-vegetables/08-38_vegetables/08-38-03_tomatoes/pl/61690000/0/61690000-0-2-POMIDOR_MI%C4%98SISTY_KG.png",
+          "url": "https://www.aldi.pl/produkt-szczegoly/pomidory-miesiste-61690000.html",
+          "category": "owoce-i-warzywa",
+          "regularPrice": 15.99,
+          "promo": {
+            "type": "DISCOUNT"
+          },
+          "perKg": true,
+          "validFrom": "2026-12-07",
+          "validTo": "2026-12-13"
+        },
+        {
+          "id": "web:aldi:3280001-2026-12-12",
+          "storeId": "aldi",
+          "name": "LAY'S Chipsy zielona cebulka",
+          "price": 7.99,
+          "packaging": "130 g",
+          "imageUrl": "https://prd.an-pcm.com/dam/products/11_snacking/11-86_chips-snacks/11-86-01_chips/pl/3280001/0/3280001-0-1-LAYS_CHIPSY_ZIEL.CEBULKA_130G.png",
+          "url": "https://www.aldi.pl/produkt-szczegoly/chipsy-zielona-cebulka-3280001.html",
+          "category": "slodycze-i-przekaski",
+          "regularPrice": 7.99,
+          "promo": {
+            "type": "BUY_GET",
+            "qty": 2,
+            "free": 2
+          },
+          "validFrom": "2026-12-12",
+          "validTo": "2026-12-13",
+          "note": "Limit: 8 szt. na klienta"
+        }
+      ],
+      "flyers": [],
+      "deals": [
+        {
+          "id": "deal:aldi:9001-5-d0",
+          "storeId": "aldi",
+          "name": "Wszystkie jogurty pitne marki Zott",
+          "promo": {
+            "type": "BUY_GET",
+            "qty": 3,
+            "free": 3
+          },
+          "category": "sery-nabial-i-jaja",
+          "url": "https://www.aldi.pl/gazetki/oferta-weekendowa.html",
+          "validFrom": "2026-12-10",
+          "validTo": "2026-12-13",
+          "note": "Oferta weekendowa od czwartku 10.12 do niedzieli 13.12, str. 5"
+        },
+        {
+          "id": "deal:aldi:9001-5-d1",
+          "storeId": "aldi",
+          "name": "Wszystkie herbaty Lipton",
+          "promo": {
+            "type": "NTH_DISCOUNT",
+            "qty": 2,
+            "percent": 60
+          },
+          "category": "napoje",
+          "url": "https://www.aldi.pl/gazetki/oferta-weekendowa.html",
+          "validFrom": "2026-12-07",
+          "validTo": "2026-12-13",
+          "note": "Pełna oferta od poniedziałku 7.12 do niedzieli 13.12, str. 5"
+        },
+        {
+          "id": "deal:aldi:9001-9-d0",
+          "storeId": "aldi",
+          "name": "Wszystkie koncentraty do napojów",
+          "promo": {
+            "type": "DISCOUNT",
+            "percent": 40
+          },
+          "upTo": true,
+          "category": "spizarnia",
+          "validFrom": "2026-12-14",
+          "validTo": "2026-12-20",
+          "note": "Gazetka od 14.12, str. 9"
+        }
+      ]
     },
-    {
-     "id": "web:dino:382-319456",
-     "storeId": "dino",
-     "name": "Masło ekstra 82% Polskie 200g",
-     "price": 4.49,
-     "packaging": "200 g",
-     "imageUrl": "https://api.marketdino.pl/media/filer_public/cf/6e/cf6e7a29-17a5-4913-b5b3-d9781b5780af/5900512300108.png",
-     "url": "https://marketdino.pl/produkt/maslo-ekstra-polskie-200g",
-     "category": "sery-nabial-i-jaja",
-     "regularPrice": 5.99,
-     "promo": {
-      "type": "MULTI_BUY",
-      "qty": 2
-     },
-     "validFrom": "2026-12-11",
-     "validTo": "2026-12-13",
-     "note": "Gazetka: Weekendowe okazje, str. 1",
-     "ean": "5900512300108"
+    "netto": {
+      "fetchedAt": 0,
+      "offers": [],
+      "flyers": [],
+      "error": "HTTPError: HTTP Error 403: Forbidden"
+    },
+    "stokrotka": {
+      "fetchedAt": 1797020342593,
+      "offers": [
+        {
+          "id": "web:stokrotka:1498-8-2",
+          "storeId": "stokrotka",
+          "name": "Banany",
+          "price": 2.99,
+          "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
+          "category": "owoce-i-warzywa",
+          "regularPrice": 6.99,
+          "promo": {
+            "type": "DISCOUNT",
+            "loyalty": true
+          },
+          "perKg": true,
+          "validFrom": "2026-12-12",
+          "validTo": "2026-12-12",
+          "note": "Limit: 2 kg/aplikacja · Gazetka Supermarket, str. 8"
+        },
+        {
+          "id": "web:stokrotka:1498-39-14",
+          "storeId": "stokrotka",
+          "name": "Mascarpone Galbani",
+          "price": 7.99,
+          "packaging": "250 g",
+          "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
+          "category": "sery-nabial-i-jaja",
+          "regularPrice": 9.99,
+          "promo": {
+            "type": "MULTI_BUY",
+            "qty": 2
+          },
+          "validFrom": "2026-12-10",
+          "validTo": "2026-12-16",
+          "note": "Gazetka Supermarket, str. 39",
+          "imageUrl": "https://images.openfoodfacts.org/images/products/800/043/017/2010/front_fr.166.400.jpg"
+        },
+        {
+          "id": "web:stokrotka:1498-3-4",
+          "storeId": "stokrotka",
+          "name": "Schab Hetmański",
+          "price": 19.9,
+          "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
+          "category": "mieso-i-drob",
+          "regularPrice": 36.9,
+          "promo": {
+            "type": "DISCOUNT",
+            "loyalty": true
+          },
+          "perKg": true,
+          "validFrom": "2026-12-10",
+          "validTo": "2026-12-16",
+          "note": "cena za 100 g: 1,99 zł · bez aplikacji: 29,90 zł/kg · Gazetka Supermarket, str. 3"
+        },
+        {
+          "id": "web:stokrotka:1498-8-5",
+          "storeId": "stokrotka",
+          "name": "Jaja z Wolnego Wybiegu O!jajo",
+          "price": 8.99,
+          "packaging": "10 szt.",
+          "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
+          "category": "sery-nabial-i-jaja",
+          "regularPrice": 12.99,
+          "promo": {
+            "type": "MULTI_BUY",
+            "qty": 3
+          },
+          "validFrom": "2026-12-13",
+          "validTo": "2026-12-16",
+          "note": "Gazetka Supermarket, str. 8"
+        }
+      ],
+      "flyers": [
+        {
+          "id": "stokrotka:1498",
+          "storeId": "stokrotka",
+          "title": "Gazetka Supermarket",
+          "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
+          "coverUrl": "https://stokrotka.pl/data/domains/1/pl/c_browser_press_online/214/1498/01-supermarket-50-26-www.jpg",
+          "validFrom": "2026-12-10",
+          "validTo": "2026-12-16"
+        }
+      ]
+    },
+    "biedronka": {
+      "fetchedAt": 1797020342593,
+      "flyers": [],
+      "offers": [
+        {
+          "id": "web:biedronka:869572335-1-7",
+          "storeId": "biedronka",
+          "name": "Masło Ekstra z Polskiej Mleczarni, 200 g lub Masło ekstra Polmlek, 200 g",
+          "price": 1.99,
+          "packaging": "200 g",
+          "url": "https://www.biedronka.pl/pl/press,id,j3y7aw8iu,title,tani-weekend-od-11-12,page,1",
+          "category": "sery-nabial-i-jaja",
+          "regularPrice": 5.99,
+          "promo": {
+            "type": "MULTI_BUY",
+            "qty": 3,
+            "loyalty": true
+          },
+          "validFrom": "2026-12-11",
+          "validTo": "2026-12-13",
+          "note": "z kartą lub aplikacją Moja Biedronka · limit 3 szt. dziennie · Tani weekend od 11.12, str. 1"
+        },
+        {
+          "id": "web:biedronka:869572335-2-0",
+          "storeId": "biedronka",
+          "name": "Dorsz czarny filet bez skóry Marinero, 475 g",
+          "price": 17.5,
+          "packaging": "475 g",
+          "url": "https://www.biedronka.pl/pl/press,id,j3y7aw8iu,title,tani-weekend-od-11-12,page,1",
+          "category": "ryby-i-owoce-morza",
+          "regularPrice": 29.99,
+          "promo": {
+            "type": "MULTI_BUY",
+            "qty": 2,
+            "loyalty": true
+          },
+          "validFrom": "2026-12-11",
+          "validTo": "2026-12-13",
+          "note": "drugi za 5 zł – cena za 1 szt. przy zakupie 2 · z kartą lub aplikacją Moja Biedronka · limit 2 szt. dziennie · Tani weekend od 11.12, str. 2"
+        },
+        {
+          "id": "web:biedronka:869572335-1-6",
+          "storeId": "biedronka",
+          "name": "Szynka klasyczna Kraina Wędlin",
+          "price": 19.9,
+          "url": "https://www.biedronka.pl/pl/press,id,j3y7aw8iu,title,tani-weekend-od-11-12,page,1",
+          "category": "mieso-i-drob",
+          "regularPrice": 34.9,
+          "promo": {
+            "type": "DISCOUNT",
+            "percent": 42,
+            "loyalty": true
+          },
+          "perKg": true,
+          "validFrom": "2026-12-11",
+          "validTo": "2026-12-13",
+          "note": "cena za 100 g: 1,99 zł · z kartą lub aplikacją Moja Biedronka · limit 3 kg dziennie · Tani weekend od 11.12, str. 1"
+        }
+      ],
+      "deals": [
+        {
+          "id": "deal:biedronka:869572335-3-4",
+          "storeId": "biedronka",
+          "name": "Wszystkie jogurty Danone",
+          "promo": {
+            "type": "BUY_GET",
+            "qty": 3,
+            "free": 3,
+            "loyalty": true
+          },
+          "category": "sery-nabial-i-jaja",
+          "url": "https://www.biedronka.pl/pl/press,id,j3y7aw8iu,title,tani-weekend-od-11-12,page,1",
+          "validFrom": "2026-12-11",
+          "validTo": "2026-12-13",
+          "note": "z kartą lub aplikacją Moja Biedronka · Tani weekend od 11.12, str. 3"
+        },
+        {
+          "id": "deal:biedronka:869572335-4-2",
+          "storeId": "biedronka",
+          "name": "Wszystkie produkty Fairy",
+          "promo": {
+            "type": "MULTI_BUY",
+            "qty": 2,
+            "loyalty": true
+          },
+          "secondFor": 1.0,
+          "validFrom": "2026-12-11",
+          "validTo": "2026-12-13",
+          "note": "Tani weekend od 11.12, str. 4"
+        }
+      ]
+    },
+    "kaufland": {
+      "fetchedAt": 1797020342593,
+      "flyers": [],
+      "offers": [
+        {
+          "id": "web:kaufland:2954171-2-2",
+          "storeId": "kaufland",
+          "name": "Ser żółty w plastrach Serenada",
+          "price": 3.79,
+          "packaging": "135 g",
+          "category": "sery-nabial-i-jaja",
+          "regularPrice": 5.49,
+          "promo": {
+            "type": "MULTI_BUY",
+            "qty": 2
+          },
+          "validFrom": "2026-12-10",
+          "validTo": "2026-12-16",
+          "note": "drugi produkt 60% taniej – cena za 1 szt. przy zakupie 2 · różne rodzaje · Gazetka tygodnia, str. 2"
+        },
+        {
+          "id": "web:kaufland:2954171-1-1",
+          "storeId": "kaufland",
+          "name": "Banany",
+          "price": 3.49,
+          "category": "owoce-i-warzywa",
+          "regularPrice": 6.99,
+          "promo": {
+            "type": "DISCOUNT",
+            "percent": 50,
+            "loyalty": true
+          },
+          "perKg": true,
+          "validFrom": "2026-12-10",
+          "validTo": "2026-12-16",
+          "note": "z kartą Kaufland (aplikacja) · cena do 2 kg · Gazetka tygodnia, str. 1"
+        },
+        {
+          "id": "web:kaufland:2954171-16-0",
+          "storeId": "kaufland",
+          "name": "Deser mleczny Monte",
+          "price": 2.99,
+          "packaging": "150 g",
+          "category": "slodycze-i-przekaski",
+          "regularPrice": 4.19,
+          "promo": {
+            "type": "DISCOUNT",
+            "percent": 28
+          },
+          "validFrom": "2026-12-10",
+          "validTo": "2026-12-16",
+          "note": "od 3 szt.: 2,69 zł/szt.; od 5 szt.: 2,39 zł/szt. · różne rodzaje · Gazetka tygodnia, str. 16"
+        }
+      ],
+      "deals": [
+        {
+          "id": "deal:kaufland:77-7-d0",
+          "storeId": "kaufland",
+          "name": "Wszystkie konserwy rybne niechłodzone",
+          "promo": {
+            "type": "NTH_DISCOUNT",
+            "qty": 2,
+            "percent": 50,
+            "loyalty": true
+          },
+          "category": "ryby-i-owoce-morza",
+          "validFrom": "2026-12-10",
+          "validTo": "2026-12-16",
+          "note": "Gazetka tygodnia, str. 7"
+        }
+      ]
+    },
+    "lidl": {
+      "fetchedAt": 1796999375968,
+      "offers": [
+        {
+          "id": "web:lidl:869633868-3-1",
+          "storeId": "lidl",
+          "name": "Masło ekstra 83% Pilos",
+          "price": 1.99,
+          "packaging": "200 g",
+          "category": "sery-nabial-i-jaja",
+          "regularPrice": 4.99,
+          "promo": {
+            "type": "MULTI_BUY",
+            "qty": 3,
+            "loyalty": true
+          },
+          "validFrom": "2026-12-11",
+          "validTo": "2026-12-13",
+          "note": "cena za 1 szt. przy zakupie 3 szt. lub wielokrotności · z kuponem w aplikacji Lidl Plus · limit 3 opak. · Gazetka 10.12, str. 3"
+        },
+        {
+          "id": "web:lidl:869633868-28-0",
+          "storeId": "lidl",
+          "name": "Pieguski z czekoladą Milka",
+          "price": 5.99,
+          "packaging": "135 g",
+          "category": "slodycze-i-przekaski",
+          "regularPrice": 6.99,
+          "promo": {
+            "type": "DISCOUNT",
+            "percent": 14
+          },
+          "validFrom": "2026-12-10",
+          "validTo": "2026-12-13",
+          "note": "Gazetka 10.12, str. 28"
+        },
+        {
+          "id": "web:lidl:869633868-13-1",
+          "storeId": "lidl",
+          "name": "Cytryny, luzem",
+          "price": 4.99,
+          "category": "owoce-i-warzywa",
+          "regularPrice": 11.99,
+          "promo": {
+            "type": "DISCOUNT",
+            "percent": 58,
+            "loyalty": true
+          },
+          "perKg": true,
+          "validFrom": "2026-12-13",
+          "validTo": "2026-12-13",
+          "note": "z kuponem w aplikacji Lidl Plus · limit 2 kg · Gazetka 10.12, str. 13"
+        }
+      ],
+      "flyers": []
     }
-   ],
-   "flyers": [
-    {
-     "id": "dino:382",
-     "storeId": "dino",
-     "title": "Weekendowe okazje",
-     "url": "https://marketdino.pl/gazetki/lista/standard",
-     "coverUrl": "https://api.marketdino.pl/media/pdf/promo_news_pages/dino_week_v6piatek_page_1_SeTWFw3.webp",
-     "validFrom": "2026-12-11",
-     "validTo": "2026-12-13"
-    },
-    {
-     "id": "dino:380",
-     "storeId": "dino",
-     "title": "Gazetka 50 / 2026",
-     "url": "https://marketdino.pl/gazetki/lista/standard",
-     "coverUrl": "https://api.marketdino.pl/media/pdf/promo_news_pages/page_380_1_38b56c84_FI98hU4.webp",
-     "validFrom": "2026-12-09",
-     "validTo": "2026-12-15"
-    }
-   ]
-  },
-  "aldi": {
-   "fetchedAt": 1796999378091,
-   "offers": [
-    {
-     "id": "web:aldi:62060000-2026-12-07",
-     "storeId": "aldi",
-     "name": "Kaki",
-     "price": 1.99,
-     "imageUrl": "https://prd.an-pcm.com/dam/products/08_fruits-vegetables/08-58_fruits/08-58-07_exotic-fruits/pl/62060000/0/62060000-0-1-KAKI_SZT.png",
-     "url": "https://www.aldi.pl/produkt-szczegoly/kaki-62060000.html",
-     "category": "owoce-i-warzywa",
-     "regularPrice": 4.99,
-     "promo": {
-      "type": "MULTI_BUY",
-      "qty": 2
-     },
-     "validFrom": "2026-12-07",
-     "validTo": "2026-12-13"
-    },
-    {
-     "id": "web:aldi:41980001-2026-12-07",
-     "storeId": "aldi",
-     "name": "WESOŁY KURNIK Jaja ściółkowe L",
-     "price": 11.49,
-     "packaging": "10 szt.",
-     "imageUrl": "https://prd.an-pcm.com/dam/products/04_dairy/04-55_eggs/04-55-01_fresh-eggs/pl/41980001/0/41980001-0-1-JAJA_%C5%9ACI%C3%93%C5%81KOWE_10L_WESO%C5%81Y_KURNIK.png",
-     "url": "https://www.aldi.pl/produkt-szczegoly/jaja-sciolkowe-l-41980001.html",
-     "category": "sery-nabial-i-jaja",
-     "regularPrice": 11.49,
-     "promo": {
-      "type": "NTH_DISCOUNT",
-      "qty": 2,
-      "percent": 50
-     },
-     "validFrom": "2026-12-07",
-     "validTo": "2026-12-13"
-    },
-    {
-     "id": "web:aldi:61690000-2026-12-07",
-     "storeId": "aldi",
-     "name": "Pomidory mięsiste",
-     "price": 9.99,
-     "imageUrl": "https://prd.an-pcm.com/dam/products/08_fruits-vegetables/08-38_vegetables/08-38-03_tomatoes/pl/61690000/0/61690000-0-2-POMIDOR_MI%C4%98SISTY_KG.png",
-     "url": "https://www.aldi.pl/produkt-szczegoly/pomidory-miesiste-61690000.html",
-     "category": "owoce-i-warzywa",
-     "regularPrice": 15.99,
-     "promo": {
-      "type": "DISCOUNT"
-     },
-     "perKg": true,
-     "validFrom": "2026-12-07",
-     "validTo": "2026-12-13"
-    },
-    {
-     "id": "web:aldi:3280001-2026-12-12",
-     "storeId": "aldi",
-     "name": "LAY'S Chipsy zielona cebulka",
-     "price": 7.99,
-     "packaging": "130 g",
-     "imageUrl": "https://prd.an-pcm.com/dam/products/11_snacking/11-86_chips-snacks/11-86-01_chips/pl/3280001/0/3280001-0-1-LAYS_CHIPSY_ZIEL.CEBULKA_130G.png",
-     "url": "https://www.aldi.pl/produkt-szczegoly/chipsy-zielona-cebulka-3280001.html",
-     "category": "slodycze-i-przekaski",
-     "regularPrice": 7.99,
-     "promo": {
-      "type": "BUY_GET",
-      "qty": 2,
-      "free": 2
-     },
-     "validFrom": "2026-12-12",
-     "validTo": "2026-12-13",
-     "note": "Limit: 8 szt. na klienta"
-    }
-   ],
-   "flyers": []
-  },
-  "netto": {
-   "fetchedAt": 0,
-   "offers": [],
-   "flyers": [],
-   "error": "HTTPError: HTTP Error 403: Forbidden"
-  },
-  "stokrotka": {
-   "fetchedAt": 1797020342593,
-   "offers": [
-    {
-     "id": "web:stokrotka:1498-8-2",
-     "storeId": "stokrotka",
-     "name": "Banany",
-     "price": 2.99,
-     "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
-     "category": "owoce-i-warzywa",
-     "regularPrice": 6.99,
-     "promo": {
-      "type": "DISCOUNT",
-      "loyalty": true
-     },
-     "perKg": true,
-     "validFrom": "2026-12-12",
-     "validTo": "2026-12-12",
-     "note": "Limit: 2 kg/aplikacja · Gazetka Supermarket, str. 8"
-    },
-    {
-     "id": "web:stokrotka:1498-39-14",
-     "storeId": "stokrotka",
-     "name": "Mascarpone Galbani",
-     "price": 7.99,
-     "packaging": "250 g",
-     "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
-     "category": "sery-nabial-i-jaja",
-     "regularPrice": 9.99,
-     "promo": {
-      "type": "MULTI_BUY",
-      "qty": 2
-     },
-     "validFrom": "2026-12-10",
-     "validTo": "2026-12-16",
-     "note": "Gazetka Supermarket, str. 39",
-     "imageUrl": "https://images.openfoodfacts.org/images/products/800/043/017/2010/front_fr.166.400.jpg"
-    },
-    {
-     "id": "web:stokrotka:1498-3-4",
-     "storeId": "stokrotka",
-     "name": "Schab Hetmański",
-     "price": 19.9,
-     "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
-     "category": "mieso-i-drob",
-     "regularPrice": 36.9,
-     "promo": {
-      "type": "DISCOUNT",
-      "loyalty": true
-     },
-     "perKg": true,
-     "validFrom": "2026-12-10",
-     "validTo": "2026-12-16",
-     "note": "cena za 100 g: 1,99 zł · bez aplikacji: 29,90 zł/kg · Gazetka Supermarket, str. 3"
-    },
-    {
-     "id": "web:stokrotka:1498-8-5",
-     "storeId": "stokrotka",
-     "name": "Jaja z Wolnego Wybiegu O!jajo",
-     "price": 8.99,
-     "packaging": "10 szt.",
-     "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
-     "category": "sery-nabial-i-jaja",
-     "regularPrice": 12.99,
-     "promo": {
-      "type": "MULTI_BUY",
-      "qty": 3
-     },
-     "validFrom": "2026-12-13",
-     "validTo": "2026-12-16",
-     "note": "Gazetka Supermarket, str. 8"
-    }
-   ],
-   "flyers": [
-    {
-     "id": "stokrotka:1498",
-     "storeId": "stokrotka",
-     "title": "Gazetka Supermarket",
-     "url": "https://stokrotka.pl/oferta/gazetki-promocyjne/supermarket-1498.html",
-     "coverUrl": "https://stokrotka.pl/data/domains/1/pl/c_browser_press_online/214/1498/01-supermarket-50-26-www.jpg",
-     "validFrom": "2026-12-10",
-     "validTo": "2026-12-16"
-    }
-   ]
-  },
-  "biedronka": {
-   "fetchedAt": 1797020342593,
-   "flyers": [],
-   "offers": [
-    {
-     "id": "web:biedronka:869572335-1-7",
-     "storeId": "biedronka",
-     "name": "Masło Ekstra z Polskiej Mleczarni, 200 g lub Masło ekstra Polmlek, 200 g",
-     "price": 1.99,
-     "packaging": "200 g",
-     "url": "https://www.biedronka.pl/pl/press,id,j3y7aw8iu,title,tani-weekend-od-11-12,page,1",
-     "category": "sery-nabial-i-jaja",
-     "regularPrice": 5.99,
-     "promo": {
-      "type": "MULTI_BUY",
-      "qty": 3,
-      "loyalty": true
-     },
-     "validFrom": "2026-12-11",
-     "validTo": "2026-12-13",
-     "note": "z kartą lub aplikacją Moja Biedronka · limit 3 szt. dziennie · Tani weekend od 11.12, str. 1"
-    },
-    {
-     "id": "web:biedronka:869572335-2-0",
-     "storeId": "biedronka",
-     "name": "Dorsz czarny filet bez skóry Marinero, 475 g",
-     "price": 17.5,
-     "packaging": "475 g",
-     "url": "https://www.biedronka.pl/pl/press,id,j3y7aw8iu,title,tani-weekend-od-11-12,page,1",
-     "category": "ryby-i-owoce-morza",
-     "regularPrice": 29.99,
-     "promo": {
-      "type": "MULTI_BUY",
-      "qty": 2,
-      "loyalty": true
-     },
-     "validFrom": "2026-12-11",
-     "validTo": "2026-12-13",
-     "note": "drugi za 5 zł – cena za 1 szt. przy zakupie 2 · z kartą lub aplikacją Moja Biedronka · limit 2 szt. dziennie · Tani weekend od 11.12, str. 2"
-    },
-    {
-     "id": "web:biedronka:869572335-1-6",
-     "storeId": "biedronka",
-     "name": "Szynka klasyczna Kraina Wędlin",
-     "price": 19.9,
-     "url": "https://www.biedronka.pl/pl/press,id,j3y7aw8iu,title,tani-weekend-od-11-12,page,1",
-     "category": "mieso-i-drob",
-     "regularPrice": 34.9,
-     "promo": {
-      "type": "DISCOUNT",
-      "percent": 42,
-      "loyalty": true
-     },
-     "perKg": true,
-     "validFrom": "2026-12-11",
-     "validTo": "2026-12-13",
-     "note": "cena za 100 g: 1,99 zł · z kartą lub aplikacją Moja Biedronka · limit 3 kg dziennie · Tani weekend od 11.12, str. 1"
-    }
-   ]
-  },
-  "kaufland": {
-   "fetchedAt": 1797020342593,
-   "flyers": [],
-   "offers": [
-    {
-     "id": "web:kaufland:2954171-2-2",
-     "storeId": "kaufland",
-     "name": "Ser żółty w plastrach Serenada",
-     "price": 3.79,
-     "packaging": "135 g",
-     "category": "sery-nabial-i-jaja",
-     "regularPrice": 5.49,
-     "promo": {
-      "type": "MULTI_BUY",
-      "qty": 2
-     },
-     "validFrom": "2026-12-10",
-     "validTo": "2026-12-16",
-     "note": "drugi produkt 60% taniej – cena za 1 szt. przy zakupie 2 · różne rodzaje · Gazetka tygodnia, str. 2"
-    },
-    {
-     "id": "web:kaufland:2954171-1-1",
-     "storeId": "kaufland",
-     "name": "Banany",
-     "price": 3.49,
-     "category": "owoce-i-warzywa",
-     "regularPrice": 6.99,
-     "promo": {
-      "type": "DISCOUNT",
-      "percent": 50,
-      "loyalty": true
-     },
-     "perKg": true,
-     "validFrom": "2026-12-10",
-     "validTo": "2026-12-16",
-     "note": "z kartą Kaufland (aplikacja) · cena do 2 kg · Gazetka tygodnia, str. 1"
-    },
-    {
-     "id": "web:kaufland:2954171-16-0",
-     "storeId": "kaufland",
-     "name": "Deser mleczny Monte",
-     "price": 2.99,
-     "packaging": "150 g",
-     "category": "slodycze-i-przekaski",
-     "regularPrice": 4.19,
-     "promo": {
-      "type": "DISCOUNT",
-      "percent": 28
-     },
-     "validFrom": "2026-12-10",
-     "validTo": "2026-12-16",
-     "note": "od 3 szt.: 2,69 zł/szt.; od 5 szt.: 2,39 zł/szt. · różne rodzaje · Gazetka tygodnia, str. 16"
-    }
-   ]
-  },
-  "lidl": {
-   "fetchedAt": 1796999375968,
-   "offers": [
-    {
-     "id": "web:lidl:869633868-3-1",
-     "storeId": "lidl",
-     "name": "Masło ekstra 83% Pilos",
-     "price": 1.99,
-     "packaging": "200 g",
-     "category": "sery-nabial-i-jaja",
-     "regularPrice": 4.99,
-     "promo": {
-      "type": "MULTI_BUY",
-      "qty": 3,
-      "loyalty": true
-     },
-     "validFrom": "2026-12-11",
-     "validTo": "2026-12-13",
-     "note": "cena za 1 szt. przy zakupie 3 szt. lub wielokrotności · z kuponem w aplikacji Lidl Plus · limit 3 opak. · Gazetka 10.12, str. 3"
-    },
-    {
-     "id": "web:lidl:869633868-28-0",
-     "storeId": "lidl",
-     "name": "Pieguski z czekoladą Milka",
-     "price": 5.99,
-     "packaging": "135 g",
-     "category": "slodycze-i-przekaski",
-     "regularPrice": 6.99,
-     "promo": {
-      "type": "DISCOUNT",
-      "percent": 14
-     },
-     "validFrom": "2026-12-10",
-     "validTo": "2026-12-13",
-     "note": "Gazetka 10.12, str. 28"
-    },
-    {
-     "id": "web:lidl:869633868-13-1",
-     "storeId": "lidl",
-     "name": "Cytryny, luzem",
-     "price": 4.99,
-     "category": "owoce-i-warzywa",
-     "regularPrice": 11.99,
-     "promo": {
-      "type": "DISCOUNT",
-      "percent": 58,
-      "loyalty": true
-     },
-     "perKg": true,
-     "validFrom": "2026-12-13",
-     "validTo": "2026-12-13",
-     "note": "z kuponem w aplikacji Lidl Plus · limit 2 kg · Gazetka 10.12, str. 13"
-    }
-   ],
-   "flyers": []
   }
- }
 }

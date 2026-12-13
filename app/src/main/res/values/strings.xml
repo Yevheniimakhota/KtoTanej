@@ -161,10 +161,12 @@
     <string name="no_limit">bez limitu</string>
     <string name="move_up">W górę</string>
     <string name="move_down">W dół</string>
+    <string name="language_title">Język aplikacji</string>
+    <string name="language_system">Jak w telefonie</string>
+    <string name="language_pl" translatable="false">Polski</string>
+    <string name="language_ru" translatable="false">Русский</string>
     <string name="about_data_title">Skąd są ceny?</string>
-    <string name="about_data_text">1. Gazetki i promocje sieci, pobierane automatycznie: Dino i Stokrotka – z ich gazetek i stron ofert, Lidl i Aldi – z ich stron i gazetek w PDF, Biedronka, Kaufland, Auchan i Carrefour – z gazetek w PDF odczytanych automatycznie (zbierane dwa razy dziennie, z warunkami i datami). Liczą się tylko w dniach, w których obowiązują.
-2. Twoje ceny – z gazetek, cenówek i paragonów (zakładka „Gazetki”), z warunkami typu „przy zakupie 2 szt.”, „2+1”, „z aplikacją”.
-Ceny innych sieci dodajesz z gazetki jednym dotknięciem. Nazwy i zdjęcia produktów pochodzą z Open Food Facts.</string>
+    <string name="about_data_text">1. Gazetki i promocje sieci, pobierane automatycznie: Dino i Stokrotka – z ich gazetek i stron ofert, Lidl i Aldi – z ich stron i gazetek w PDF, Biedronka, Kaufland, Auchan i Carrefour – z gazetek w PDF odczytanych automatycznie (zbierane dwa razy dziennie, z warunkami i datami). Liczą się tylko w dniach, w których obowiązują. Promocje bez jednej ceny (np. „wszystkie jogurty 3+3”) nie wchodzą do porównania, ale widać je w wyszukiwarce, przy produkcie i w zakładce „Gazetki”.\n\n2. Twoje ceny – z gazetek, cenówek i paragonów (zakładka „Gazetki”), z warunkami typu „przy zakupie 2 szt.”, „2+1”, „z aplikacją”.\n\nCeny innych sieci dodajesz z gazetki jednym dotknięciem. Nazwy i zdjęcia produktów pochodzą z Open Food Facts.\n\nJak to działa: PDF-y gazetek zbiera osobny program (repozytorium Gazetki), dwa razy dziennie GitHub odczytuje z nich ceny i publikuje jeden plik z ofertami, a aplikacja pobiera ten plik przy starcie (najwyżej raz na godzinę) i trzyma go w telefonie.</string>
 
     <!-- zdjęcia produktów -->
     <string name="close">Zamknij</string>
@@ -279,4 +281,19 @@ Ceny innych sieci dodajesz z gazetki jednym dotknięciem. Nazwy i zdjęcia produ
     <string name="filter_all_categories">Wszystkie kategorie</string>
     <string name="price_disclaimer">Ceny z gazetek i stron sieci – w sklepie mogą się różnić.</string>
     <string name="off_attribution">Część zdjęć produktów: Open Food Facts (openfoodfacts.org), licencja CC BY-SA.</string>
+    <string name="deals_title">Promocje na całe grupy produktów</string>
+    <string name="deals_no_prices">Cen nie znaleźliśmy, ale są promocje</string>
+    <string name="deals_product_title">Promocje, które obejmują ten produkt</string>
+    <string name="deals_hint">Każdy produkt ma tu inną cenę, więc ich nie porównujemy – pokazujemy samą promocję. Dotknij, aby otworzyć gazetkę.</string>
+    <string name="deals_more">Pokaż więcej (%1$d)</string>
+    <string name="deals_less">Zwiń</string>
+    <string name="deals_chip">Bez ceny (%1$d)</string>
+    <string name="deals_section">Promocje bez ceny jednego produktu</string>
+    <string name="deal_second_for">drugi za %1$s</string>
+    <string name="deal_up_to">do −%1$d%%</string>
+    <string name="deal_at_least">min. −%1$d%%</string>
+    <string name="deal_percent">−%1$d%%</string>
+    <string name="deal_nth_up_to">%1$d. szt. do −%2$d%%</string>
+    <string name="deal_each">każdy po %1$s</string>
+    <string name="deal_open_flyer">gazetka ›</string>
 </resources>

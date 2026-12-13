@@ -236,6 +236,29 @@ class Repository(
         return own.map { if (amount != null && it.amount == null && !it.perKg) it.copy(amount = amount) else it } + related
     }
 
+    /** Bieżące i przyszłe promocje bez ceny w wybranych sieciach – kolejność: trwające, po sieciach, kończące się. */
+    private fun liveDeals(d: AppData, w: WebOffers, today: LocalDate): List<Deal> {
+        val order = d.settings.selectedStores.withIndex().associate { it.value to it.index }
+        return w.deals.filter { it.storeId in order && !it.isEnded(today) }
+            .sortedWith(compareBy<Deal>({ it.isUpcoming(today) }, { order[it.storeId] }, { it.validTo ?: "9999" }))
+    }
+
+    /** Promocje bez ceny pasujące do zapytania (także po rosyjsku i ukraińsku – jak wyszukiwarka). */
+    fun deals(query: String, d: AppData, w: WebOffers, today: LocalDate): List<Deal> {
+        val q = query.trim()
+        if (q.length < 2) return emptyList()
+        val live = liveDeals(d, w, today)
+        if (live.isEmpty()) return emptyList()
+        val polish = QueryTranslate.toPolish(q)
+        val found = DealMatch.forQuery(q, live) + (polish?.let { DealMatch.forQuery(it, live) } ?: emptyList())
+        val ids = found.map { it.id }.toSet()
+        return live.filter { it.id in ids }
+    }
+
+    /** Promocje bez ceny, które obejmują produkt („Wszystkie jogurty Danone” dla „Jogurt Danone Activia”). */
+    fun productDeals(product: Product, d: AppData, w: WebOffers, today: LocalDate): List<Deal> =
+        if (product.name.isBlank()) emptyList() else DealMatch.forProduct(product.name, liveDeals(d, w, today))
+
     fun offers(
         key: String,
         d: AppData,

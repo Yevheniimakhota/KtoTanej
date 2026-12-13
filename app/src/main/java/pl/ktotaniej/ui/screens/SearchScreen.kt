@@ -64,6 +64,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import pl.ktotaniej.R
+import pl.ktotaniej.ui.components.DealsCard
+import pl.ktotaniej.data.FlyerLinks
+import pl.ktotaniej.data.Deal
+import androidx.compose.ui.platform.LocalContext
 import pl.ktotaniej.data.Product
 import pl.ktotaniej.data.ProductOffers
 import pl.ktotaniej.data.Repository
@@ -146,7 +150,11 @@ class SearchViewModel(private val repo: Repository) : ViewModel() {
 }
 
 @Composable
-fun SearchScreen(onOpen: (Product) -> Unit) {
+fun SearchScreen(
+    onOpen: (Product) -> Unit,
+    /** Gazetka z promocją bez ceny: adres (ze stroną), tytuł, sieć. */
+    onOpenFlyer: (url: String, title: String, storeId: String?) -> Unit = { _, _, _ -> },
+) {
     val repo = LocalRepo.current
     val vm: SearchViewModel = viewModel { SearchViewModel(repo) }
     val state by vm.state.collectAsStateWithLifecycle()
@@ -164,6 +172,14 @@ fun SearchScreen(onOpen: (Product) -> Unit) {
     val today = LocalToday.current
     val offers: Map<String, ProductOffers> = remember(list, data, web, today) {
         list.associate { p -> p.key to repo.offers(p.key, data, web, today) }
+    }
+    // „3+3 na wszystkie jogurty” – promocje bez ceny jednego produktu pasujące do zapytania
+    val deals = remember(state.query, data.settings.selectedStores, web, today) {
+        if (showRecent) emptyList() else repo.deals(state.query, data, web, today)
+    }
+    val context = LocalContext.current
+    val openDeal: (Deal, FlyerLinks.Link) -> Unit = { d, link ->
+        onOpenFlyer(link.url, flyerTitle(context, Stores.byId(d.storeId)?.name ?: d.storeId, link), d.storeId)
     }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
@@ -198,7 +214,7 @@ fun SearchScreen(onOpen: (Product) -> Unit) {
         when {
             showRecent && data.recent.isEmpty() -> EmptySearch()
             !showRecent && state.error -> Message(stringResource(R.string.error_network), stringResource(R.string.retry)) { vm.submit() }
-            !showRecent && state.searched && !state.loading && state.results.isEmpty() ->
+            !showRecent && state.searched && !state.loading && state.results.isEmpty() && deals.isEmpty() ->
                 Message(stringResource(R.string.search_no_results), null, stringResource(R.string.search_no_results_try)) {}
             else -> LazyColumn(
                 contentPadding = PaddingValues(start = 12.dp, end = 12.dp, top = 4.dp, bottom = 16.dp),
@@ -210,6 +226,21 @@ fun SearchScreen(onOpen: (Product) -> Unit) {
                             SectionTitle(stringResource(R.string.search_recent), Modifier.weight(1f))
                             TextButton(onClick = { repo.clearRecent() }) { Text(stringResource(R.string.search_clear_recent)) }
                         }
+                    }
+                }
+                if (deals.isNotEmpty()) {
+                    item(key = "deals") {
+                        DealsCard(
+                            title = stringResource(
+                                if (state.searched && !state.loading && state.results.isEmpty()) R.string.deals_no_prices
+                                else R.string.deals_title,
+                            ),
+                            deals = deals,
+                            today = today,
+                            onOpenFlyer = openDeal,
+                            key = state.query.trim(),
+                            shown = if (state.results.isEmpty()) 8 else 3,
+                        )
                     }
                 }
                 items(list, key = { it.key }) { p ->

@@ -31,6 +31,8 @@ data class RemoteStore(
     val fetchedAt: Long = 0,
     val offers: List<WebOffer> = emptyList(),
     val flyers: List<StoreFlyer> = emptyList(),
+    /** Promocje bez ceny jednego produktu („3+3 na wszystkie jogurty”). */
+    val deals: List<Deal> = emptyList(),
     /** Ostatnie pobranie się nie udało – w pliku zostały oferty z poprzedniego. */
     val error: String? = null,
 )
@@ -80,6 +82,8 @@ class FeedOfferProvider(override val storeId: String, private val feed: OfferFee
         return store.offers.map(::withProduce)
     }
 
+    override suspend fun fetchDeals(): List<Deal> = feed.feed().stores[storeId]?.deals.orEmpty()
+
     companion object {
         /**
          * Owoce i warzywa na wagę łączymy z ogólną kartą („Jabłka”), tak jak oferty Lidla. „Pomarańcza kg”
@@ -112,6 +116,10 @@ class MergedOfferProvider(private val main: OfferProvider, private val extra: Of
         if (mainOffers == null && extraOffers == null) throw first.exceptionOrNull()!!
         return OfferMerge.merge(mainOffers.orEmpty(), extraOffers.orEmpty())
     }
+
+    override suspend fun fetchDeals(): List<Deal> =
+        (attempt { main.fetchDeals() }.getOrNull().orEmpty() + attempt { extra.fetchDeals() }.getOrNull().orEmpty())
+            .distinctBy { it.id }
 
     private inline fun <T> attempt(block: () -> T): Result<T> = try {
         Result.success(block())

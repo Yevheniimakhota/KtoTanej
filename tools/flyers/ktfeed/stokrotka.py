@@ -21,7 +21,7 @@ STORE_ID = "stokrotka"
 BASE = "https://stokrotka.pl"
 LIST_URL = BASE + "/oferta/gazetki-promocyjne/"
 # zmiana sposobu odczytu = ponowne przetworzenie gazetek z pamięci podręcznej
-PARSER_VERSION = 1
+PARSER_VERSION = 2  # 2: promocje bez ceny
 
 _LINK = re.compile(r'href="(https://stokrotka\.pl/oferta/gazetki-promocyjne/([a-z0-9-]+)-(\d+)\.html)"\s+title="([^"]*)"')
 _DATES = re.compile(r"OD\s+(\d{2})-(\d{2})-(\d{4})\s+DO\s+(\d{2})-(\d{2})-(\d{4})", re.I)
@@ -280,6 +280,25 @@ def flyer_offers(pages, flyer):
                 continue
             seen.add(key)
             out.append(res)
+        out += _page_deals(pg, page_no, flyer, around)
+    return out
+
+
+def _page_deals(pg, page_no, flyer, around):
+    """Promocje bez ceny („2+1 gratis na wszystkie …”) – ze słów strony, ważne w dniach gazetki."""
+    from . import deals as D
+    from . import tiles as T
+    words = [T.Line(dict(text=w["text"], x0=w["x0"], y0=w["y0"], x1=w["x1"], y1=w["y1"])) for w in pg["words"]
+             if w["text"].strip()]
+    start = date.fromisoformat(flyer["validFrom"]) if flyer.get("validFrom") else around
+    end = date.fromisoformat(flyer["validTo"]) if flyer.get("validTo") else start
+    meta = {"title": flyer["title"] if flyer["title"].lower().startswith("gazetka") else f"Gazetka {flyer['title']}",
+            "url": flyer.get("url")}
+    out = []
+    for i, d in enumerate(D.page_deals(words)):
+        dl = D.to_deal(STORE_ID, f"{flyer['id']}-{page_no}-d{i}", d, flyer=meta, page_no=page_no, days=(start, end))
+        if dl:
+            out.append(dl)
     return out
 
 
@@ -325,7 +344,7 @@ def fetch(fetcher, today, cache=None, photos=None, log=print):
         log(f"stokrotka: gazetka {f['id']} ({len(pages)} stron, {len(data) // 1024 // 1024} MB) – {len(fo)} ofert")
         offers += fo
         new_cache[f["id"]] = {"v": PARSER_VERSION, "offers": fo}
-    add_photos(offers, photos)
+    add_photos([o for o in offers if not o["id"].startswith("deal:")], photos)
     return offers, [feed_flyer(f) for f in flyers], new_cache
 
 

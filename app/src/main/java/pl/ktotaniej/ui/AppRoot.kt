@@ -173,7 +173,10 @@ fun AppRoot() {
                 modifier = Modifier.padding(bottom).consumeWindowInsets(bottom),
             ) {
                 composable("search") {
-                    SearchScreen(onOpen = { nav.navigate(Routes.product(it.key)) })
+                    SearchScreen(
+                        onOpen = { nav.navigate(Routes.product(it.key)) },
+                        onOpenFlyer = { url, title, store -> nav.navigate(Routes.flyer(url, title, store, null)) },
+                    )
                 }
                 composable(
                     "scan?pick={pick}",

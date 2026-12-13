@@ -26,6 +26,9 @@ interface OfferProvider {
     val maxAgeMs: Long get() = WebOffersStore.MAX_AGE_MS
 
     suspend fun fetch(): List<WebOffer>
+
+    /** Promocje bez ceny jednego produktu (tylko z pliku ofert). */
+    suspend fun fetchDeals(): List<Deal> = emptyList()
 }
 
 /**
@@ -134,7 +137,16 @@ class WebOffersStore(
                 val now = clock()
                 val old = _offers.value.feeds[storeId]
                 val feed = try {
-                    val offers = providers.firstOrNull { it.storeId == storeId }?.fetch().orEmpty()
+                    val provider = providers.firstOrNull { it.storeId == storeId }
+                    val offers = provider?.fetch().orEmpty()
+                    // promocje bez ceny są dodatkiem – ich błąd nie psuje ofert
+                    val deals = try {
+                        provider?.fetchDeals().orEmpty()
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        old?.deals.orEmpty()
+                    }
                     val flyerProvider = flyerProviders.firstOrNull { it.storeId == storeId }
                     // plik ofert sprawdzamy co godzinę, ale listę gazetek ze strony sieci – rzadziej
                     val keepFlyers = !force && flyersFresh(old, now)
@@ -142,6 +154,7 @@ class WebOffersStore(
                         storeId,
                         fetchedAt = now,
                         offers = offers,
+                        deals = deals,
                         flyers = when {
                             flyerProvider == null -> emptyList()
                             keepFlyers -> old!!.flyers

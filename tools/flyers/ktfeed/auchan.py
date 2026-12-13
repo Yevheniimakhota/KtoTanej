@@ -18,12 +18,13 @@ Pasy „CZWARTEK-PIĄTEK 10-11.12” zawężają daty ofert pod nimi. Cenówki b
 import re
 from datetime import date, timedelta
 
+from . import deals as D
 from . import tiles as T
 from .biedronka import ALCOHOL, _clean_name
 from .model import category_for, offer, promo
 
 STORE_ID = "auchan"
-PARSER_VERSION = 1
+PARSER_VERSION = 2  # 2: promocje bez ceny
 SKIP_FLYER = re.compile(r"katalog|zabawk|alkohol|\bwin[oa]?\b|piwn|przemys|non.?food|ogr[oó]d|elektro|"
                         r"zabawki|prezenty", re.I)
 
@@ -547,8 +548,10 @@ def flyer_offers(pages, flyer):
     flyer = {id, title, url, start, end, vocab}."""
     default_days = (flyer["start"], flyer["end"])
     found = {}
+    deals = []
     for pg in pages:
         no = pg["page"]
+        deals += D.ocr_page(pg["lines"], no, flyer, STORE_ID, default_days)
         for r in parse_page(pg["lines"], no, flyer, flyer["start"], pg.get("reread")):
             o = to_offer(r, flyer, f"{flyer['id']}-{no}-{r['idx']}", default_days)
             if not o:
@@ -556,4 +559,4 @@ def flyer_offers(pages, flyer):
             key = (T.fold(o["name"]), o["price"])
             if key not in found or (r["status"] == "ok" and found[key][0] != "ok"):
                 found[key] = (r["status"], o)
-    return [o for _s, o in found.values()]
+    return [o for _s, o in found.values()] + D.dedupe(deals)

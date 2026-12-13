@@ -155,10 +155,10 @@
     <string name="no_limit">без ограничения</string>
     <string name="move_up">Выше</string>
     <string name="move_down">Ниже</string>
+    <string name="language_title">Язык приложения</string>
+    <string name="language_system">Как в телефоне</string>
     <string name="about_data_title">Откуда цены?</string>
-    <string name="about_data_text">1. Газетки и акции сетей, загружаемые автоматически: Dino и Stokrotka — из их газеток и страниц с предложениями, Lidl и Aldi — с их сайтов и из газеток в PDF, Biedronka, Kaufland, Auchan и Carrefour — из газеток в PDF, которые читаются автоматически (собираются два раза в день, с условиями и датами). Учитываются только в дни действия.
-2. Ваши цены — из газеток, с ценников и чеков (вкладка «Газетки»), с условиями вроде «при покупке 2 шт.», «2+1», «с приложением».
-Цены других сетей добавляются из газетки одним нажатием. Названия и фото товаров — из Open Food Facts.</string>
+    <string name="about_data_text">1. Газетки и акции сетей, загружаемые автоматически: Dino и Stokrotka — из их газеток и страниц с предложениями, Lidl и Aldi — с их сайтов и из газеток в PDF, Biedronka, Kaufland, Auchan и Carrefour — из газеток в PDF, которые читаются автоматически (собираются два раза в день, с условиями и датами). Учитываются только в дни действия. Акции без одной цены (например, «все йогурты 3+3») в сравнение не входят, но видны в поиске, в карточке товара и во вкладке «Газетки».\n\n2. Ваши цены — из газеток, с ценников и чеков (вкладка «Газетки»), с условиями вроде «при покупке 2 шт.», «2+1», «с приложением».\n\nЦены других сетей добавляются из газетки одним нажатием. Названия и фото товаров — из Open Food Facts.\n\nКак это работает: PDF газеток собирает отдельная программа (репозиторий Gazetki), два раза в день GitHub читает из них цены и публикует один файл с акциями, а приложение скачивает этот файл при запуске (не чаще раза в час) и хранит его в телефоне.</string>
 
     <!-- фото товаров -->
     <string name="close">Закрыть</string>
@@ -273,4 +273,19 @@
     <string name="filter_all_categories">Все категории</string>
     <string name="price_disclaimer">Цены из газеток и сайтов сетей — в магазине могут отличаться.</string>
     <string name="off_attribution">Часть фото товаров: Open Food Facts (openfoodfacts.org), лицензия CC BY-SA.</string>
+    <string name="deals_title">Акции на группы товаров</string>
+    <string name="deals_no_prices">Цен не нашли, но есть акции</string>
+    <string name="deals_product_title">Акции, которые касаются этого товара</string>
+    <string name="deals_hint">Здесь у каждого товара своя цена, поэтому их не сравниваем — показываем саму акцию. Нажмите, чтобы открыть газетку.</string>
+    <string name="deals_more">Показать ещё (%1$d)</string>
+    <string name="deals_less">Свернуть</string>
+    <string name="deals_chip">Без цены (%1$d)</string>
+    <string name="deals_section">Акции без цены отдельного товара</string>
+    <string name="deal_second_for">второй за %1$s</string>
+    <string name="deal_up_to">до −%1$d%%</string>
+    <string name="deal_at_least">мин. −%1$d%%</string>
+    <string name="deal_percent">−%1$d%%</string>
+    <string name="deal_nth_up_to">%1$d-я шт. до −%2$d%%</string>
+    <string name="deal_each">каждый по %1$s</string>
+    <string name="deal_open_flyer">газетка ›</string>
 </resources>

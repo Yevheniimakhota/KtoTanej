@@ -20,13 +20,14 @@ import subprocess
 from collections import Counter
 from datetime import date, timedelta
 
+from . import deals as D
 from . import flyertext as F
 from . import tiles as T
 from .model import category_for, offer, promo
 from .stokrotka import nice_name
 
 STORE_ID = "kaufland"
-PARSER_VERSION = 2  # 2: nowe kategorie (model.py)
+PARSER_VERSION = 3  # 2: nowe kategorie (model.py), 3: promocje bez ceny
 TEXT = True  # czytamy warstwę tekstu PDF, nie obrazek
 SKIP_FLYER = re.compile(r"barek|alkohol|wino|win\b|piw|przemys|zabawk|non.?food|ogr[oó]d|dom\b|odzie|elektro", re.I)
 
@@ -649,6 +650,7 @@ def flyer_offers_text(pages, flyer):
     if sizes[0] is None:
         return []  # gazetka z samych obrazków
     found = {}
+    deals = []
     for no, page in enumerate(pages, 1):
         for r in parse_page(page, sizes, no, flyer):
             o = to_offer(r, flyer, f"{flyer['id']}-{no}-{r['idx']}")
@@ -657,7 +659,10 @@ def flyer_offers_text(pages, flyer):
             key = (T.fold(o["name"]), o["price"])
             if key not in found or (r["ok"] and not found[key][0]):
                 found[key] = (bool(r["ok"]), o)
-    return [o for _ok, o in found.values()]
+        segs = [s for ws in page["lines"] for s in segments(ws)]
+        days = page_days(segs, page["height"], flyer)
+        deals += D.text_page(page, no, flyer, STORE_ID, lambda _box, days=days: days)
+    return [o for _ok, o in found.values()] + D.dedupe(deals)
 
 
 def flyer_offers_pdf(pdf, flyer):

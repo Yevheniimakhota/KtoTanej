@@ -83,6 +83,7 @@ import pl.ktotaniej.data.OfferLogic
 import pl.ktotaniej.data.PromoMath
 import pl.ktotaniej.data.PromoType
 import pl.ktotaniej.R
+import pl.ktotaniej.ui.components.DealsCard
 import pl.ktotaniej.ui.components.validityText
 import androidx.compose.material.icons.automirrored.outlined.OpenInNew
 import androidx.compose.material3.TextButton
@@ -178,6 +179,9 @@ fun ProductScreen(
     val stores = data.settings.selectedStores.mapNotNull(Stores::byId)
     val inCompare = data.compare.any { it.product.key == productKey }
     val product = state.product
+    val productDeals = remember(product, data.settings.selectedStores, web, today) {
+        product?.let { repo.productDeals(it, data, web, today) }.orEmpty()
+    }
 
     // ---- zdjęcie produktu ----
     var showPhoto by remember { mutableStateOf(false) }
@@ -345,6 +349,22 @@ fun ProductScreen(
                         )
                         TextButton(onClick = { onAddPrice(null) }) { Text(stringResource(R.string.add_price)) }
                     }
+                }
+            }
+            // „3+3 na wszystkie jogurty Danone” – promocje bez ceny, które obejmują ten produkt
+            if (productDeals.isNotEmpty()) {
+                item(key = "deals") {
+                    val context = LocalContext.current
+                    DealsCard(
+                        title = stringResource(R.string.deals_product_title),
+                        deals = productDeals,
+                        today = today,
+                        onOpenFlyer = { d, link ->
+                            onOpenFlyer(link.url, flyerTitle(context, Stores.byId(d.storeId)?.name ?: d.storeId, link), d.storeId)
+                        },
+                        key = productKey,
+                        shown = 3,
+                    )
                 }
             }
             item {

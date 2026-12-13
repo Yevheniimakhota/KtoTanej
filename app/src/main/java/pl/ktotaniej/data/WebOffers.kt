@@ -312,6 +312,8 @@ data class StoreFeed(
     val storeId: String,
     val fetchedAt: Long = 0,
     val offers: List<WebOffer> = emptyList(),
+    /** Promocje bez ceny jednego produktu („3+3 na wszystkie jogurty”). */
+    val deals: List<Deal> = emptyList(),
     /** Gazetki do obejrzenia (sieci, których ofert nie da się pobrać jako danych). */
     val flyers: List<StoreFlyer> = emptyList(),
     /** Błąd ostatniej próby – wtedy pokazujemy oferty z poprzedniego pobrania. */
@@ -328,6 +330,7 @@ data class WebOffersFile(val feeds: Map<String, StoreFeed> = emptyMap())
 class WebOffers(val feeds: Map<String, StoreFeed>) {
     val all: List<WebOffer> = feeds.values.flatMap { it.offers }
     val flyers: List<StoreFlyer> = feeds.values.flatMap { it.flyers }
+    val deals: List<Deal> = feeds.values.flatMap { it.deals }
     private val byId: Map<String, WebOffer> = all.associateBy { it.id }
     private val byEan: Map<String, WebOffer> = all.filter { it.ean != null }.associateBy { it.ean!! }
     private val byKey: Map<String, List<WebOffer>> = buildMap<String, MutableList<WebOffer>> {

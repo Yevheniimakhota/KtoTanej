@@ -70,6 +70,8 @@ import pl.ktotaniej.data.BiedronkaFlyers
 import pl.ktotaniej.data.FlyerPages
 import pl.ktotaniej.data.StoreFlyer
 import pl.ktotaniej.R
+import pl.ktotaniej.ui.components.DealRow
+import pl.ktotaniej.data.Deal
 import pl.ktotaniej.data.LidlParser
 import pl.ktotaniej.data.PromoType
 import pl.ktotaniej.data.StoreFeed
@@ -146,6 +148,7 @@ fun FlyersScreen(
     var sort by rememberSaveable { mutableStateOf(OfferSort.CATEGORY) }
     var categoryFilter by rememberSaveable { mutableStateOf<String?>(null) }
     var statusOpen by rememberSaveable { mutableStateOf(false) }
+    var onlyDeals by rememberSaveable { mutableStateOf(false) }
     val deletedText = stringResource(R.string.deleted)
     val undoText = stringResource(R.string.undo)
     val refreshedText = stringResource(R.string.web_refreshed)
@@ -164,6 +167,22 @@ fun FlyersScreen(
         }
     }
     val soonOffers = remember(allSoon, storeFilter) { allSoon.filter { storeFilter == null || it.storeId == storeFilter } }
+    // promocje bez ceny jednego produktu („3+3 na wszystkie jogurty”) – w tych samych działach co oferty
+    val dealsToday = remember(web, today, storeFilter, categoryFilter, data.settings.selectedStores) {
+        web.deals.filter {
+            it.isCurrent(today) && it.storeId in data.settings.selectedStores && (storeFilter == null || it.storeId == storeFilter) &&
+                (categoryFilter == null || it.category == categoryFilter)
+        }.sortedWith(compareBy<Deal>({ dealCategoryIndex(it) }, { it.validTo ?: "9999" }, { it.name }))
+    }
+    val dealsSoon = remember(web, today, storeFilter, data.settings.selectedStores) {
+        web.deals.filter {
+            it.isUpcoming(today) && it.storeId in data.settings.selectedStores && (storeFilter == null || it.storeId == storeFilter)
+        }.sortedWith(compareBy<Deal>({ it.validFrom }, { dealCategoryIndex(it) }, { it.name }))
+    }
+    val context = LocalContext.current
+    val openDeal: (Deal, FlyerLinks.Link) -> Unit = { d, link ->
+        onOpenFlyer(link.url, flyerTitle(context, Stores.byId(d.storeId)?.name ?: d.storeId, link), d.storeId, null)
+    }
     val storeFlyers = remember(web, today) { BiedronkaFlyers.relevant(web.flyers, today) }
     val mine = data.userPrices
         .filter { !onlyCurrent || !it.isExpired(today) }
@@ -250,10 +269,17 @@ fun FlyersScreen(
                     if (tab == FlyerTab.TODAY) {
                         item(key = "sort") {
                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (dealsToday.isNotEmpty() || onlyDeals) {
+                                    FilterChip(
+                                        selected = onlyDeals,
+                                        onClick = { onlyDeals = !onlyDeals },
+                                        label = { Text(stringResource(R.string.deals_chip, dealsToday.size)) },
+                                    )
+                                }
                                 OfferSort.entries.forEach { option ->
                                     FilterChip(
-                                        selected = sort == option,
-                                        onClick = { sort = option },
+                                        selected = sort == option && !onlyDeals,
+                                        onClick = { sort = option; onlyDeals = false },
                                         label = {
                                             Text(
                                                 stringResource(
@@ -270,8 +296,10 @@ fun FlyersScreen(
                                 }
                             }
                         }
-                        val categories = allToday.filter { storeFilter == null || it.storeId == storeFilter }
-                            .groupingBy { it.category }.eachCount()
+                        val categories = (allToday.filter { storeFilter == null || it.storeId == storeFilter }.map { it.category } +
+                            web.deals.filter { it.isCurrent(today) && it.storeId in data.settings.selectedStores && (storeFilter == null || it.storeId == storeFilter) }
+                                .map { it.category })
+                            .groupingBy { it }.eachCount()
                         if (categories.size > 1) {
                             item(key = "categories") {
                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -292,7 +320,8 @@ fun FlyersScreen(
                             }
                         }
                     }
-                    if (list.isEmpty() && !refreshing) {
+                    val shownDeals = if (tab == FlyerTab.TODAY) dealsToday else dealsSoon
+                    if (list.isEmpty() && shownDeals.isEmpty() && !refreshing) {
                         item {
                             Text(
                                 stringResource(if (tab == FlyerTab.TODAY) R.string.web_empty_today else R.string.web_empty_soon),
@@ -301,19 +330,27 @@ fun FlyersScreen(
                             )
                         }
                     }
-                    if (tab == FlyerTab.TODAY && sort == OfferSort.CATEGORY) {
-                        var lastCategory: String? = "\u0000"
-                        list.forEach { o ->
-                            if (o.category != lastCategory) {
-                                lastCategory = o.category
-                                item(key = "cat-${o.category}") {
-                                    SectionTitle(categoryName(o.category), Modifier.padding(top = 4.dp))
-                                }
+                    if (tab == FlyerTab.TODAY && onlyDeals) {
+                        items(dealsToday, key = { it.id }) { d -> DealCard(d, today, openDeal) }
+                    } else if (tab == FlyerTab.TODAY && sort == OfferSort.CATEGORY) {
+                        // działy z ofert i z promocji bez ceny; w dziale najpierw ceny, potem „3+3 na wszystkie …”
+                        val byCat = list.groupBy { it.category }
+                        val dealsByCat = dealsToday.groupBy { it.category }
+                        val cats = (byCat.keys + dealsByCat.keys).distinct()
+                            .sortedBy { c -> categoryOrder.indexOf(c).let { if (it < 0) categoryOrder.size else it } }
+                        cats.forEach { cat ->
+                            item(key = "cat-$cat") { SectionTitle(categoryName(cat), Modifier.padding(top = 4.dp)) }
+                            byCat[cat].orEmpty().forEach { o ->
+                                item(key = o.id) { WebOfferRow(o, web, today, onOpen = { onOpen(o.productKey) }, onOpenFlyer = onOpenFlyer) }
                             }
-                            item(key = o.id) { WebOfferRow(o, web, today, onOpen = { onOpen(o.productKey) }, onOpenFlyer = onOpenFlyer) }
+                            dealsByCat[cat].orEmpty().forEach { d -> item(key = d.id) { DealCard(d, today, openDeal) } }
                         }
                     } else {
                         items(list, key = { it.id }) { o -> WebOfferRow(o, web, today, onOpen = { onOpen(o.productKey) }, onOpenFlyer = onOpenFlyer) }
+                        if (shownDeals.isNotEmpty()) {
+                            item(key = "deals-head") { SectionTitle(stringResource(R.string.deals_section), Modifier.padding(top = 8.dp)) }
+                            items(shownDeals, key = { it.id }) { d -> DealCard(d, today, openDeal) }
+                        }
                     }
                     item { InfoCard(stringResource(R.string.web_info) + "\n\n" + stringResource(R.string.price_disclaimer), Modifier.padding(top = 8.dp)) }
                 }
@@ -427,6 +464,19 @@ private fun StoreFilterRow(counts: Map<String, Int>, total: Int, selected: Strin
 }
 
 private fun categoryIndex(o: WebOffer): Int = categoryOrder.indexOf(o.category).let { if (it < 0) categoryOrder.size else it }
+
+private fun dealCategoryIndex(d: Deal): Int = categoryOrder.indexOf(d.category).let { if (it < 0) categoryOrder.size else it }
+
+/** Promocja bez ceny na liście promocji – w karcie jak oferta. */
+@Composable
+private fun DealCard(deal: Deal, today: LocalDate, onOpenFlyer: (Deal, FlyerLinks.Link) -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+    ) {
+        DealRow(deal, today, onOpenFlyer, Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
+    }
+}
 
 /** Kategoriami; w kategorii najpierw największe obniżki, potem reszta alfabetycznie. */
 private fun sortOffers(list: List<WebOffer>): List<WebOffer> = list.sortedWith(

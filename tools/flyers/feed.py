@@ -22,7 +22,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from ktfeed import aldi, aldi_pdf, auchan, biedronka, carrefour, dino, gazetki, kaufland, lidl_pdf  # noqa: E402
+from ktfeed import aldi, aldi_pdf, auchan, biedronka, carrefour, deals, dino, gazetki, kaufland, lidl_pdf  # noqa: E402
 from ktfeed import offphoto, stokrotka  # noqa: E402
 from ktfeed import textflyer  # noqa: E402
 from ktfeed.http import Fetcher  # noqa: E402
@@ -76,8 +76,12 @@ def main(argv=None):
         started = time.time()
         try:
             offers, flyers = fn()
+            # promocje bez ceny („3+3 na wszystkie jogurty”) osobno – stare wersje aplikacji ich nie znają
+            offers, found = deals.split(offers)
             stores[store_id] = {"fetchedAt": int(time.time() * 1000), "offers": offers, "flyers": flyers}
-            print(f"{store_id}: OK w {time.time() - started:.0f} s")
+            if found:
+                stores[store_id]["deals"] = deals.dedupe(found)
+            print(f"{store_id}: OK w {time.time() - started:.0f} s ({len(offers)} ofert, {len(found)} promocji bez ceny)")
         except Exception as e:  # sieć nie odpowiedziała – zostaje poprzednie pobranie
             old = (previous.get("stores") or {}).get(store_id) or {"fetchedAt": 0, "offers": [], "flyers": []}
             stores[store_id] = {**old, "error": f"{type(e).__name__}: {e}"[:300]}
@@ -112,6 +116,8 @@ def main(argv=None):
         engine = gazetki.O.Ocr()
         deadline = time.time() + args.ocr_minutes * 60
         names = [o["name"] for k in TEXT_STORES for o in (stores.get(k) or {}).get("offers") or []]
+        # marki do nazw promocji bez ceny: także z nazw wszystkich sieci z poprzedniego pliku
+        names += [o["name"] for s in (previous.get("stores") or {}).values() for o in s.get("offers") or []]
         vocab = biedronka.build_vocab(names)
         for shop, parser in GAZETKI_PARSERS.items():
             web = stores.get(shop) if shop in WEB_AND_FLYERS else None
@@ -134,7 +140,8 @@ def main(argv=None):
                 if web is None:
                     return offers, []
                 # po błędzie strony web ma poprzednie oferty (razem z gazetkowymi) – powtórki odpadają w merge
-                return textflyer.merge_with_web(web.get("offers") or [], offers), web.get("flyers") or []
+                priced, found = deals.split(offers)
+                return textflyer.merge_with_web(web.get("offers") or [], priced) + found, web.get("flyers") or []
 
             run(shop, run_shop)
             if web is not None and web.get("error") and shop in stores:
@@ -170,7 +177,9 @@ def main(argv=None):
         with open(args.cache_out, "w", encoding="utf-8") as f:
             json.dump(new_cache, f, ensure_ascii=False, separators=(",", ":"))
     total = sum(len(s.get("offers") or []) for s in stores.values())
-    print(f"feed: {total} ofert, {fetcher.requests} zapytań, plik {os.path.getsize(args.out) // 1024} KB")
+    total_deals = sum(len(s.get("deals") or []) for s in stores.values())
+    print(f"feed: {total} ofert, {total_deals} promocji bez ceny, {fetcher.requests} zapytań, "
+          f"plik {os.path.getsize(args.out) // 1024} KB")
     # błąd wszystkich sieci = coś poważnego (np. brak sieci) – nie publikujemy
     return 1 if stores and all(s.get("error") for s in stores.values()) else 0
 

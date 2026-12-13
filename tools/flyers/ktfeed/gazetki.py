@@ -183,7 +183,7 @@ def collect(shop, parser, release, cache, today, *, repo, ocr, deadline, vocab=N
     for o in offers:
         if (o.get("validTo") or "9999") < today.isoformat():
             continue
-        key = (o["name"].lower(), o["price"], o.get("validFrom"), o.get("validTo"))
+        key = (str(o.get("id", "")).startswith("deal:"), o["name"].lower(), o.get("price"), o.get("validFrom"), o.get("validTo"))
         if key not in seen:
             seen.add(key)
             out.append(o)

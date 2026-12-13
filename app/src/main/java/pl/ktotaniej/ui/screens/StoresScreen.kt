@@ -1,5 +1,8 @@
 package pl.ktotaniej.ui.screens
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,6 +34,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -42,6 +49,7 @@ import pl.ktotaniej.data.Stores
 import pl.ktotaniej.ui.LocalRepo
 import pl.ktotaniej.ui.components.SectionTitle
 import pl.ktotaniej.ui.components.StoreBadge
+import pl.ktotaniej.util.AppLanguage
 
 @OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -50,6 +58,8 @@ fun StoresScreen() {
     val data by repo.data.collectAsStateWithLifecycle()
     val selected = data.settings.selectedStores
     val others = Stores.all.filter { it.id !in selected }
+    val context = LocalContext.current
+    var language by remember { mutableStateOf(AppLanguage.current(context)) }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -99,6 +109,25 @@ fun StoresScreen() {
                     }
                 }
             }
+            item { SectionTitle(stringResource(R.string.language_title), Modifier.padding(top = 16.dp, bottom = 8.dp)) }
+            item {
+                androidx.compose.foundation.layout.FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        AppLanguage.Lang.SYSTEM to R.string.language_system,
+                        AppLanguage.Lang.PL to R.string.language_pl,
+                        AppLanguage.Lang.RU to R.string.language_ru,
+                    ).forEach { (lang, label) ->
+                        FilterChip(
+                            selected = language == lang,
+                            onClick = {
+                                language = lang
+                                context.findActivity()?.let { AppLanguage.set(it, lang) }
+                            },
+                            label = { Text(stringResource(label)) },
+                        )
+                    }
+                }
+            }
             item {
                 Card(
                     Modifier.fillMaxWidth().padding(top = 16.dp),
@@ -117,6 +146,12 @@ fun StoresScreen() {
             }
         }
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
 
 private fun List<String>.swap(a: Int, b: Int): List<String> {
