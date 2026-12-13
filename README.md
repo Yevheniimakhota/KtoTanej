@@ -321,7 +321,8 @@ Run workflow.
 
 ```bash
 ./gradlew :app:assembleRelease        # APK: app/build/outputs/apk/release/app-release.apk
-./gradlew :app:testDebugUnitTest      # тесты: парсер газеток, страниц Lidl и списка газеток Biedronki, файл акций, логика по датам, API, фото, скриншоты
+./gradlew :app:testDebugUnitTest      # все тесты, кроме скриншотных: парсеры, файл акций, логика сравнения, акции без цены, алкоголь, API, фото
+./gradlew :app:testDebugUnitTest -Pscreenshots   # только скриншотные тесты (ScreenshotTest)
 python3 -m unittest discover -s tools/flyers/tests -t tools/flyers    # тесты сборщика акций Dino, Aldi, Stokrotki и Biedronki
 pip install -r tools/flyers/requirements-ocr.txt                      # OCR для газеток Biedronki
 GAZETKI_TOKEN=… python3 tools/flyers/feed.py --out out/feed.json      # собрать файл акций вручную

@@ -160,7 +160,14 @@ if (releaseKey == null) {
 // używamy go offline.
 val robolectricDir = rootProject.file(".robolectric")
 
+// -Pscreenshots: tylko testy zrzutów ekranu (kategoria ScreenshotTests); bez niego – wszystkie pozostałe
+val screenshotTests = providers.gradleProperty("screenshots").isPresent
+
 tasks.withType<Test>().configureEach {
+    useJUnit {
+        if (screenshotTests) includeCategories("pl.ktotaniej.ScreenshotTests")
+        else excludeCategories("pl.ktotaniej.ScreenshotTests")
+    }
     systemProperty("roborazzi.test.record", "true")
     if (robolectricDir.listFiles()?.any { it.name.endsWith(".jar") } == true) {
         systemProperty("robolectric.offline", "true")

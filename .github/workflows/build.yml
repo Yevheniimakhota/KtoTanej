@@ -35,19 +35,18 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
           echo "KTOTANIEJ_KEYSTORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
 
-      - name: Testy i budowa APK
+      - name: Testy
+        run: ./gradlew --no-daemon :app:testDebugUnitTest
+
+      - name: Testy zrzutów ekranu
+        run: ./gradlew --no-daemon :app:testDebugUnitTest -Pscreenshots
+
+      - name: Budowa APK
         env:
           KTOTANIEJ_KEYSTORE_PASSWORD: ${{ secrets.KTOTANIEJ_KEYSTORE_PASSWORD }}
           KTOTANIEJ_KEY_ALIAS: ${{ secrets.KTOTANIEJ_KEY_ALIAS }}
           KTOTANIEJ_KEY_PASSWORD: ${{ secrets.KTOTANIEJ_KEY_PASSWORD }}
-        run: >
-          ./gradlew --no-daemon
-          :app:testDebugUnitTest
-          --tests 'pl.ktotaniej.FlyerParserTest'
-          --tests 'pl.ktotaniej.LogicTest'
-          --tests 'pl.ktotaniej.ApiParsingTest'
-          --tests 'pl.ktotaniej.OfferFeedTest'
-          :app:assembleRelease
+        run: ./gradlew --no-daemon :app:assembleRelease
 
       - name: Przygotuj plik
         run: |
