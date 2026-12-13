@@ -1,0 +1,34 @@
+name: Sprawdzenie lidl.pl z GitHub Actions (tymczasowe)
+
+# Jednorazowe sprawdzenie, czy lidl.pl odpowiada zadaniom GitHub (bez sekretów, bez publikacji).
+on:
+  push:
+    branches: [check/lidl-actions]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: lidl.pl
+        working-directory: tools/flyers
+        run: |
+          python - <<'PY'
+          from collections import Counter
+          from ktfeed import lidl_web
+          from ktfeed.http import Fetcher
+          f = Fetcher()
+          try:
+              offers = lidl_web.fetch(f)
+              print("OK", len(offers), "ofert,", f.requests, "zapytań")
+              print(Counter(o.get("category") for o in offers))
+          except Exception as e:
+              print("BŁĄD", type(e).__name__, e, "po", f.requests, "zapytaniach")
+          PY
